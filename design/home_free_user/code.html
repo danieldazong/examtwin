@@ -1,0 +1,508 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Home – free user — ExamTwin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0B1F4D',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EEF0FF',
+        'on-primary-container': '#0B1F4D',
+        'accent': '#FFC627',
+        'on-accent': '#0B1F4D',
+        'accent-container': '#FFEFD2',
+        'on-accent-container': '#251A00',
+        'surface': '#F5F6FA',
+        'surface-card': '#FFFFFF',
+        'on-surface': '#0B1C30',
+        'on-surface-variant': '#505F76',
+        'outline': '#E1E2EC',
+        'outline-strong': '#C5C6D0',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#E8F7EE',
+        'on-success-container': '#003916',
+        'error': '#B91C1C',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#690005',
+        'streak': '#C2410C',
+        'streak-container': '#FFF3E0',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '20px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-surface flex flex-col justify-between relative" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top App Header -->
+    <header class="sticky top-0 z-20 bg-surface border-b border-outline px-page-margin py-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="relative">
+          <button id="exam-switcher-btn" type="button" aria-expanded="false" aria-haspopup="listbox" data-component-id="button-pill-dropdown" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center gap-gutter-xs bg-surface-card border border-outline rounded-full px-gutter-md py-gutter-xs text-primary transition-colors duration-state-change hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span class="w-2 h-2 rounded-full bg-accent" aria-hidden="true"></span>
+            <span id="current-exam-label" data-design-text-token="title-md" class="font-title text-title-md text-primary">PTCE</span>
+            <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">expand_more</span>
+          </button>
+
+          <!-- Exam Switcher Dropdown -->
+          <div id="exam-dropdown" role="listbox" aria-label="Select certification exam" hidden class="absolute left-0 mt-gutter-xs w-56 bg-surface-card border border-outline rounded-md shadow-lg p-gutter-xs z-30">
+            <button type="button" role="option" aria-selected="true" data-exam="PTCE" data-days="23 days to your exam" class="exam-option w-full flex items-center justify-between px-gutter-md py-gutter-sm rounded-sm bg-primary-container text-primary text-left">
+              <span class="flex flex-col">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">PTCE</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">PTCB Pharmacy Tech</span>
+              </span>
+              <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">check</span>
+            </button>
+            <button type="button" role="option" aria-selected="false" data-exam="ExCPT" data-days="41 days to your exam" class="exam-option w-full flex items-center justify-between px-gutter-md py-gutter-sm rounded-sm text-on-surface hover:bg-surface text-left">
+              <span class="flex flex-col">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">ExCPT</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">NHA Certification</span>
+              </span>
+            </button>
+            <button type="button" role="option" aria-selected="false" data-exam="MPJE" data-days="58 days to your exam" class="exam-option w-full flex items-center justify-between px-gutter-md py-gutter-sm rounded-sm text-on-surface hover:bg-surface text-left">
+              <span class="flex flex-col">
+                <span data-design-text-token="label-lg" class="font-label text-label-lg">MPJE</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Pharmacy Law Prep</span>
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <div class="inline-flex items-center gap-gutter-xs bg-primary-container text-on-primary-container px-gutter-md py-gutter-xs rounded-full">
+          <span class="material-symbols-outlined text-body-md text-primary" aria-hidden="true">event</span>
+          <span id="exam-countdown" data-design-text-token="label-md" class="font-label text-label-md text-primary tabular-nums">23 days to your exam</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Study Content -->
+    <main class="flex-1 px-page-margin pt-gutter-lg pb-gutter-xl flex flex-col gap-gutter-lg">
+
+      <!-- Question of the Day Card -->
+      <section aria-labelledby="qotd-heading">
+        <article data-component-id="card-interactive" data-component-type="card" data-component-variant="interactive" class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <div class="flex items-center gap-gutter-sm min-w-0">
+              <span class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-accent-container text-on-accent-container shrink-0">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">lightbulb</span>
+              </span>
+              <h2 id="qotd-heading" data-design-text-token="title-md" class="font-title text-title-md text-on-surface text-balance">Question of the Day</h2>
+            </div>
+
+            <!-- 5-day streak flame badge -->
+            <span data-component-id="badge-streak" data-component-type="badge" data-component-variant="warning" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-streak-container text-streak font-label shrink-0">
+              <span class="material-symbols-outlined text-body-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">local_fire_department</span>
+              <span data-design-text-token="label-sm" class="text-label-sm tabular-nums">5-day streak</span>
+            </span>
+          </header>
+
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface text-pretty">
+            Which DEA schedule includes acetaminophen with codeine #3 (Tylenol #3) for outpatient dispensing?
+          </p>
+
+          <!-- Interactive Quick Answer Choices (2x2 Grid) -->
+          <div id="qotd-options" class="grid grid-cols-2 gap-gutter-sm">
+            <button type="button" data-correct="false" class="qotd-choice flex items-center justify-between gap-gutter-xs px-gutter-md py-gutter-sm rounded-sm border border-outline bg-surface text-on-surface text-left transition-colors duration-state-change hover:border-primary">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Schedule II</span>
+              <span class="qotd-icon material-symbols-outlined text-title-md hidden" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">cancel</span>
+            </button>
+            <button type="button" data-correct="true" class="qotd-choice flex items-center justify-between gap-gutter-xs px-gutter-md py-gutter-sm rounded-sm border border-outline bg-surface text-on-surface text-left transition-colors duration-state-change hover:border-primary">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Schedule III</span>
+              <span class="qotd-icon material-symbols-outlined text-title-md hidden" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+            </button>
+            <button type="button" data-correct="false" class="qotd-choice flex items-center justify-between gap-gutter-xs px-gutter-md py-gutter-sm rounded-sm border border-outline bg-surface text-on-surface text-left transition-colors duration-state-change hover:border-primary">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Schedule IV</span>
+              <span class="qotd-icon material-symbols-outlined text-title-md hidden" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">cancel</span>
+            </button>
+            <button type="button" data-correct="false" class="qotd-choice flex items-center justify-between gap-gutter-xs px-gutter-md py-gutter-sm rounded-sm border border-outline bg-surface text-on-surface text-left transition-colors duration-state-change hover:border-primary">
+              <span data-design-text-token="label-md" class="font-label text-label-md">Schedule V</span>
+              <span class="qotd-icon material-symbols-outlined text-title-md hidden" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">cancel</span>
+            </button>
+          </div>
+
+          <!-- Explanation Reveal (hidden until answered) -->
+          <div id="qotd-feedback" hidden class="rounded-sm p-gutter-md border flex items-start gap-gutter-sm">
+            <span id="qotd-feedback-icon" class="material-symbols-outlined text-title-lg shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+            <div class="flex flex-col gap-gutter-xs">
+              <span id="qotd-feedback-title" data-design-text-token="label-md" class="font-label text-label-md">Correct — Schedule III</span>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant text-pretty">
+                Codeine combinations containing ≤90 mg of codeine per dosage unit (such as Tylenol #3) are classified as C-III controlled substances.
+              </p>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Today's Plan Card (Free Tier) -->
+      <section aria-labelledby="todays-plan-heading">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-card border border-outline rounded-md p-gutter-lg flex items-center gap-gutter-lg shadow-sm">
+          <!-- Small Progress Ring (12 of 25 = 48%) -->
+          <div class="relative w-16 h-16 flex items-center justify-center shrink-0">
+            <svg class="w-16 h-16 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="6" class="text-outline"></circle>
+              <circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-dasharray="163.36" stroke-dashoffset="84.95" class="text-accent"></circle>
+            </svg>
+            <span data-design-text-token="mono-sm" class="absolute font-mono text-mono-sm text-primary tabular-nums">48%</span>
+          </div>
+
+          <div class="flex flex-col gap-gutter-xs min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <h2 id="todays-plan-heading" data-design-text-token="title-md" class="font-title text-title-md text-primary">Today&#39;s plan</h2>
+              <span data-design-text-token="label-md" class="font-label text-label-md text-primary tabular-nums">12 of 25 questions</span>
+            </div>
+            <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Based on your exam date</p>
+            <div class="flex items-center justify-between gap-gutter-sm pt-gutter-xs border-t border-outline flex-wrap">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">7 of 10 free questions left today</span>
+              <a href="#paywall" data-design-text-token="label-sm" class="font-label text-label-sm text-primary underline hover:opacity-80">Go Premium</a>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Continue Simulation 2 Hero Card -->
+      <section aria-labelledby="sim-heading">
+        <article data-component-id="card-action" data-component-type="card" data-component-variant="action" class="bg-primary text-on-primary rounded-lg p-gutter-xl flex flex-col gap-gutter-lg shadow-sm">
+          <header class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-accent">Active Timed Exam</span>
+              <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-on-primary/10 text-on-primary">
+                <span class="material-symbols-outlined text-body-md text-accent" aria-hidden="true">timer</span>
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm tabular-nums">62 minutes left</span>
+              </span>
+            </div>
+            <h1 id="sim-heading" data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-primary text-balance">Continue Simulation 2</h1>
+          </header>
+
+          <div class="flex flex-col gap-gutter-sm">
+            <div class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="body-md" class="font-body text-body-md text-primary-container tabular-nums">34 of 90 answered</span>
+              <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-accent tabular-nums">38%</span>
+            </div>
+            <div class="w-full bg-on-primary/20 rounded-full h-2.5 overflow-hidden" role="progressbar" aria-valuenow="34" aria-valuemin="0" aria-valuemax="90" aria-label="Simulation 2 progress: 34 of 90 answered">
+              <div class="bg-accent h-2.5 rounded-full" style="width: 38%;"></div>
+            </div>
+          </div>
+
+          <footer>
+            <button data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="w-full inline-flex items-center justify-center gap-gutter-sm bg-accent text-on-accent font-label px-gutter-xl py-gutter-md rounded transition-colors duration-state-change hover:opacity-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-on-primary">
+              <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">play_arrow</span>
+              <span data-design-text-token="label-lg" class="text-label-lg">Continue Simulation 2</span>
+            </button>
+          </footer>
+        </article>
+      </section>
+
+      <!-- Simulations 3–40 Upsell Card -->
+      <section aria-label="Upgrade to Premium">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-card border border-outline rounded-md p-gutter-lg flex items-center justify-between gap-gutter-md shadow-sm">
+          <div class="flex items-center gap-gutter-md min-w-0">
+            <span class="inline-flex items-center justify-center w-10 h-10 rounded-sm bg-primary-container text-primary shrink-0">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">lock</span>
+            </span>
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <h2 data-design-text-token="title-md" class="font-title text-title-md text-primary">Simulations 3–40</h2>
+              <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Unlock all 40 timed PTCE exams</p>
+            </div>
+          </div>
+
+          <button type="button" data-component-id="button-soft" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center bg-primary-container text-on-primary-container font-label px-gutter-md py-gutter-sm rounded-sm shrink-0 transition-colors duration-state-change hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span data-design-text-token="label-sm" class="font-label text-label-sm">Go Premium</span>
+          </button>
+        </article>
+      </section>
+
+      <!-- Estimated Readiness & 4 Domain Bars -->
+      <section aria-labelledby="readiness-heading" class="flex flex-col gap-gutter-md">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-lg shadow-sm">
+          <header class="flex items-start justify-between gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Estimated readiness</span>
+              <div class="flex items-center gap-gutter-sm flex-wrap">
+                <h2 id="readiness-heading" data-design-text-token="headline-md" class="font-headline text-headline-md text-primary">Getting close</h2>
+                <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent-container text-on-accent-container">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Target 75%</span>
+                </span>
+              </div>
+            </div>
+            <span data-design-text-token="display-lg-mobile" class="font-display text-display-lg-mobile text-primary tabular-nums">71%</span>
+          </header>
+
+          <!-- Overall Readiness Bar -->
+          <div class="w-full bg-surface rounded-full h-2.5 overflow-hidden border border-outline" role="progressbar" aria-valuenow="71" aria-valuemin="0" aria-valuemax="100" aria-label="Estimated readiness: Getting close, 71%">
+            <div class="bg-primary h-2.5 rounded-full" style="width: 71%;"></div>
+          </div>
+
+          <!-- Row of 4 Small Domain Bars -->
+          <div class="grid grid-cols-4 gap-gutter-xs items-stretch pt-gutter-xs border-t border-outline">
+            <div class="flex flex-col justify-between gap-gutter-sm pt-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">78%</span>
+                <div class="w-full bg-surface rounded-full h-2 overflow-hidden">
+                  <div class="bg-primary h-2 rounded-full" style="width: 78%;"></div>
+                </div>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant leading-tight">Medications</span>
+            </div>
+
+            <div class="flex flex-col justify-between gap-gutter-sm pt-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">74%</span>
+                <div class="w-full bg-surface rounded-full h-2 overflow-hidden">
+                  <div class="bg-primary h-2 rounded-full" style="width: 74%;"></div>
+                </div>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant leading-tight">Patient Safety</span>
+            </div>
+
+            <div class="flex flex-col justify-between gap-gutter-sm pt-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">69%</span>
+                <div class="w-full bg-surface rounded-full h-2 overflow-hidden">
+                  <div class="bg-accent h-2 rounded-full" style="width: 69%;"></div>
+                </div>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant leading-tight">Order Entry</span>
+            </div>
+
+            <div class="flex flex-col justify-between gap-gutter-sm pt-gutter-sm">
+              <div class="flex flex-col gap-gutter-xs">
+                <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">62%</span>
+                <div class="w-full bg-surface rounded-full h-2 overflow-hidden">
+                  <div class="bg-accent h-2 rounded-full" style="width: 62%;"></div>
+                </div>
+              </div>
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant leading-tight">Federal Requirements</span>
+            </div>
+          </div>
+        </article>
+      </section>
+
+    </main>
+
+    <!-- Bottom Tab Bar (5 Tabs) -->
+    <nav data-component-id="tabs-with-icon" data-component-type="tabs" data-component-variant="with-icon" aria-label="Primary navigation" class="sticky bottom-0 z-20 bg-surface-card border-t border-outline px-gutter-xs py-gutter-sm">
+      <div role="tablist" class="grid grid-cols-5 items-center">
+        <button role="tab" id="tab-home" aria-selected="true" tabindex="0" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-primary">
+          <span class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full bg-accent-container text-primary">
+            <span class="material-symbols-outlined text-title-lg" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">home</span>
+          </span>
+          <span data-design-text-token="label-sm" class="text-label-sm text-primary">Home</span>
+        </button>
+
+        <button role="tab" id="tab-exams" aria-selected="false" tabindex="-1" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-on-surface-variant hover:text-primary transition-colors duration-state-change">
+          <span class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">assignment</span>
+          </span>
+          <span data-design-text-token="label-sm" class="text-label-sm">Exams</span>
+        </button>
+
+        <button role="tab" id="tab-practice" aria-selected="false" tabindex="-1" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-on-surface-variant hover:text-primary transition-colors duration-state-change">
+          <span class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">quiz</span>
+          </span>
+          <span data-design-text-token="label-sm" class="text-label-sm">Practice</span>
+        </button>
+
+        <button role="tab" id="tab-flashcards" aria-selected="false" tabindex="-1" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-on-surface-variant hover:text-primary transition-colors duration-state-change">
+          <span class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">style</span>
+          </span>
+          <span data-design-text-token="label-sm" class="text-label-sm">Flashcards</span>
+        </button>
+
+        <button role="tab" id="tab-progress" aria-selected="false" tabindex="-1" class="flex flex-col items-center justify-center gap-gutter-xs py-gutter-xs text-on-surface-variant hover:text-primary transition-colors duration-state-change">
+          <span class="inline-flex items-center justify-center px-gutter-md py-gutter-xs rounded-full">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">bar_chart</span>
+          </span>
+          <span data-design-text-token="label-sm" class="text-label-sm">Progress</span>
+        </button>
+      </div>
+    </nav>
+
+  </div>
+
+  <script>
+    (function () {
+      var switcherBtn = document.getElementById('exam-switcher-btn');
+      var dropdown = document.getElementById('exam-dropdown');
+      var examLabel = document.getElementById('current-exam-label');
+      var countdown = document.getElementById('exam-countdown');
+      var options = document.querySelectorAll('.exam-option');
+
+      if (switcherBtn && dropdown) {
+        switcherBtn.addEventListener('click', function () {
+          var isHidden = dropdown.hasAttribute('hidden');
+          if (isHidden) {
+            dropdown.removeAttribute('hidden');
+            switcherBtn.setAttribute('aria-expanded', 'true');
+          } else {
+            dropdown.setAttribute('hidden', '');
+            switcherBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+
+        options.forEach(function (opt) {
+          opt.addEventListener('click', function () {
+            examLabel.textContent = opt.getAttribute('data-exam');
+            countdown.textContent = opt.getAttribute('data-days');
+            options.forEach(function (o) {
+              o.setAttribute('aria-selected', 'false');
+              o.classList.remove('bg-primary-container', 'text-primary');
+              var chk = o.querySelector('.material-symbols-outlined');
+              if (chk) chk.remove();
+            });
+            opt.setAttribute('aria-selected', 'true');
+            opt.classList.add('bg-primary-container', 'text-primary');
+            var icon = document.createElement('span');
+            icon.className = 'material-symbols-outlined text-title-lg text-primary';
+            icon.setAttribute('aria-hidden', 'true');
+            icon.textContent = 'check';
+            opt.appendChild(icon);
+            dropdown.setAttribute('hidden', '');
+            switcherBtn.setAttribute('aria-expanded', 'false');
+          });
+        });
+
+        document.addEventListener('click', function (e) {
+          if (!switcherBtn.contains(e.target) && !dropdown.contains(e.target)) {
+            dropdown.setAttribute('hidden', '');
+            switcherBtn.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      var choices = document.querySelectorAll('.qotd-choice');
+      var feedback = document.getElementById('qotd-feedback');
+      var feedbackIcon = document.getElementById('qotd-feedback-icon');
+      var feedbackTitle = document.getElementById('qotd-feedback-title');
+
+      choices.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var isCorrect = btn.getAttribute('data-correct') === 'true';
+          choices.forEach(function (c) {
+            var cCorrect = c.getAttribute('data-correct') === 'true';
+            var iconEl = c.querySelector('.qotd-icon');
+            c.classList.remove('bg-surface', 'border-outline', 'bg-success-container', 'border-success', 'text-on-success-container', 'bg-error-container', 'border-error', 'text-on-error-container');
+            if (cCorrect) {
+              c.classList.add('bg-success-container', 'border-success', 'text-on-success-container');
+              if (iconEl) {
+                iconEl.classList.remove('hidden');
+                iconEl.classList.add('text-success');
+              }
+            } else if (c === btn && !cCorrect) {
+              c.classList.add('bg-error-container', 'border-error', 'text-on-error-container');
+              if (iconEl) {
+                iconEl.classList.remove('hidden');
+                iconEl.classList.add('text-error');
+              }
+            } else {
+              c.classList.add('bg-surface', 'border-outline');
+              if (iconEl) iconEl.classList.add('hidden');
+            }
+          });
+
+          if (feedback && feedbackIcon && feedbackTitle) {
+            feedback.removeAttribute('hidden');
+            feedback.classList.remove('bg-success-container', 'border-success', 'text-on-success-container', 'bg-error-container', 'border-error', 'text-on-error-container');
+            feedbackIcon.classList.remove('text-success', 'text-error');
+            if (isCorrect) {
+              feedback.classList.add('bg-success-container', 'border-success', 'text-on-success-container');
+              feedbackIcon.classList.add('text-success');
+              feedbackIcon.textContent = 'check_circle';
+              feedbackTitle.textContent = 'Correct — Schedule III';
+            } else {
+              feedback.classList.add('bg-error-container', 'border-error', 'text-on-error-container');
+              feedbackIcon.classList.add('text-error');
+              feedbackIcon.textContent = 'cancel';
+              feedbackTitle.textContent = 'Not quite — Schedule III is correct';
+            }
+          }
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

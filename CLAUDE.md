@@ -1,0 +1,42 @@
+# CLAUDE.md — Rules for working on ExamTwin
+
+## Source of truth
+- docs/PRD.md is the product spec. Section 13 (Engineering decisions) overrides earlier sections where they conflict.
+- docs/DECISIONS.md records approved decisions. Do not contradict them. If you think one is wrong, say so and ask.
+- docs/DEVELOPMENT_STATUS.md says where the project is. Read it at the start of every session.
+- The approved UI is in /design. Match its layout, colours, typography, spacing and copy. Never make visual or navigation changes that are not in /design without approval.
+
+## How we work
+- Work only on the current numbered prompt (PROMPT 001, 002, ...). Never expand scope or start the next milestone.
+- Plan before large changes. If a requirement is unclear or conflicts with the PRD or designs, stop and ask.
+- After each prompt, return the structured implementation report the prompt asks for.
+- Never fabricate test results, command output or completed work. Say clearly what was not verified.
+- Explain changes in plain language and how the owner can test them on a phone.
+
+## Tech stack (approved; do not change without approval)
+Expo (latest stable SDK), React Native, TypeScript strict, Expo Router (src/app), Zustand (UI/session state only), expo-sqlite + Drizzle ORM, zod, Supabase (Postgres, Auth, Storage, Edge Functions), RevenueCat, Sentry, PostHog, Jest + React Native Testing Library, Maestro, EAS Build/Submit/Update, GitHub Actions. Website: Astro on Cloudflare Pages. Package manager: npm.
+
+## Code rules
+- No exam- or field-specific values (90, 110, PTCE, domain names, prices) in /src. They come from /exams and /fields configs, validated with zod.
+- Saved data goes through repositories in src/data. Components never query SQLite or Supabase directly.
+- All user-facing text lives in src/strings.
+- Add packages with "npx expo install" (Expo/React Native) and state the reason for every new dependency.
+- Keep functions small and typed. No "any" without a comment explaining why.
+
+## Security rules
+- Never put secrets in code, commits, logs or chat. Only EXPO_PUBLIC_ public keys may reach the app.
+- The Supabase service role key exists only in edge function secrets.
+- Every table has Row Level Security, denying by default. The app never writes to entitlements.
+- Premium content is only delivered after a server-side access check (decision D1).
+- Validate all external input with zod. Webhooks must verify their secret.
+- No personal data or question text in analytics or crash reports.
+
+## Testing rules
+- Write tests with every change. Run "npm run check" before reporting a task as done.
+- Never delete, skip or weaken an existing test to make new code pass.
+- Test unhappy paths: invalid input, unauthorized access, offline, duplicate requests, time running out.
+
+## Git rules
+- Small, focused commits with conventional messages (feat:, fix:, chore:, docs:, test:).
+- Never commit .env files, keys or certificates. Check "git status" before every commit.
+- Never force-push, rewrite history or touch production without the owner's explicit approval.

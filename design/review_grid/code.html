@@ -1,0 +1,307 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Review Grid — ExamTwin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0B1F4D',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EEF0FF',
+        'on-primary-container': '#0B1F4D',
+        'accent': '#FFC627',
+        'on-accent': '#0B1F4D',
+        'accent-container': '#FFEFD2',
+        'on-accent-container': '#251A00',
+        'surface': '#F5F6FA',
+        'surface-card': '#FFFFFF',
+        'on-surface': '#0B1C30',
+        'on-surface-variant': '#505F76',
+        'outline': '#E1E2EC',
+        'outline-strong': '#C5C6D0',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#E8F7EE',
+        'on-success-container': '#003916',
+        'error': '#B91C1C',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#690005',
+        'streak': '#C2410C',
+        'streak-container': '#FFF3E0',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '20px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-surface flex flex-col justify-between relative" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-20 bg-surface-card border-b border-outline px-page-margin py-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <div class="flex items-center gap-gutter-sm min-w-0">
+          <button type="button" aria-label="Back to question" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface border border-outline text-primary shrink-0 transition-colors duration-state-change hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+          </button>
+          <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-primary text-balance">Review your answers</h1>
+        </div>
+
+        <div class="inline-flex items-center gap-gutter-xs bg-primary-container text-on-primary-container px-gutter-md py-gutter-xs rounded-full shrink-0" role="timer" aria-label="62 minutes 14 seconds remaining">
+          <span class="material-symbols-outlined text-body-md text-primary" aria-hidden="true">timer</span>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-primary tabular-nums">62:14</span>
+        </div>
+      </div>
+
+      <!-- Legend (each state with its own icon) -->
+      <div class="mt-gutter-md pt-gutter-sm border-t border-outline flex items-center justify-between gap-gutter-sm">
+        <div class="inline-flex items-center gap-gutter-xs">
+          <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-primary text-on-primary">
+            <span class="material-symbols-outlined text-label-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check</span>
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Answered</span>
+        </div>
+
+        <div class="inline-flex items-center gap-gutter-xs">
+          <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-surface-card border border-dashed border-outline-strong text-on-surface-variant">
+            <span class="material-symbols-outlined text-label-sm" aria-hidden="true">radio_button_unchecked</span>
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Unanswered</span>
+        </div>
+
+        <div class="inline-flex items-center gap-gutter-xs">
+          <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-accent text-on-accent">
+            <span class="material-symbols-outlined text-label-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">flag</span>
+          </span>
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface">Flagged</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- 90 Numbered Question Circles -->
+    <main class="flex-1 px-page-margin py-gutter-lg">
+      <div class="bg-surface-card border border-outline rounded-md p-gutter-md shadow-sm">
+        <div id="question-grid" class="grid grid-cols-6 gap-gutter-sm" role="grid" aria-label="90 exam questions">
+          <!-- Questions 1-90 rendered cleanly -->
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">1</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">2</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">3</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">4</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">5</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">6</button>
+
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">7</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">8</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">9</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">10</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">11</button>
+          <button type="button" aria-label="Question 12, Flagged" class="relative h-11 rounded-full bg-accent-container border-2 border-accent text-on-accent-container font-mono text-mono-sm tabular-nums flex items-center justify-center">
+            12
+            <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-accent text-on-accent flex items-center justify-center">
+              <span class="material-symbols-outlined text-label-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">flag</span>
+            </span>
+          </button>
+
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">13</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">14</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">15</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">16</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">17</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">18</button>
+
+          <button type="button" aria-label="Question 19, Unanswered" class="relative h-11 rounded-full bg-surface border border-dashed border-outline-strong text-on-surface-variant font-mono text-mono-sm tabular-nums flex items-center justify-center">19</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">20</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">21</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">22</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">23</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">24</button>
+
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">25</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">26</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">27</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">28</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">29</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">30</button>
+
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">31</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">32</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">33</button>
+          <button type="button" aria-label="Question 34, Flagged" class="relative h-11 rounded-full bg-accent-container border-2 border-accent text-on-accent-container font-mono text-mono-sm tabular-nums flex items-center justify-center">
+            34
+            <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-accent text-on-accent flex items-center justify-center">
+              <span class="material-symbols-outlined text-label-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">flag</span>
+            </span>
+          </button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">35</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">36</button>
+
+          <button type="button" aria-label="Question 37, Unanswered" class="relative h-11 rounded-full bg-surface border border-dashed border-outline-strong text-on-surface-variant font-mono text-mono-sm tabular-nums flex items-center justify-center">37</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">38</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">39</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">40</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">41</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">42</button>
+
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">43</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">44</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">45</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">46</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">47</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">48</button>
+
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">49</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">50</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">51</button>
+          <button type="button" aria-label="Question 52, Unanswered" class="relative h-11 rounded-full bg-surface border border-dashed border-outline-strong text-on-surface-variant font-mono text-mono-sm tabular-nums flex items-center justify-center">52</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">53</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">54</button>
+
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">55</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">56</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">57</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">58</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">59</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">60</button>
+
+          <button type="button" aria-label="Question 61, Flagged" class="relative h-11 rounded-full bg-accent-container border-2 border-accent text-on-accent-container font-mono text-mono-sm tabular-nums flex items-center justify-center">
+            61
+            <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-accent text-on-accent flex items-center justify-center">
+              <span class="material-symbols-outlined text-label-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">flag</span>
+            </span>
+          </button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">62</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">63</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">64</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">65</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">66</button>
+
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">67</button>
+          <button type="button" aria-label="Question 68, Unanswered" class="relative h-11 rounded-full bg-surface border border-dashed border-outline-strong text-on-surface-variant font-mono text-mono-sm tabular-nums flex items-center justify-center">68</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">69</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">70</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">71</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">72</button>
+
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">73</button>
+          <button type="button" aria-label="Question 74, Unanswered" class="relative h-11 rounded-full bg-surface border border-dashed border-outline-strong text-on-surface-variant font-mono text-mono-sm tabular-nums flex items-center justify-center">74</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">75</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">76</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">77</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">78</button>
+
+          <button type="button" aria-label="Question 79, Flagged" class="relative h-11 rounded-full bg-accent-container border-2 border-accent text-on-accent-container font-mono text-mono-sm tabular-nums flex items-center justify-center">
+            79
+            <span class="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-accent text-on-accent flex items-center justify-center">
+              <span class="material-symbols-outlined text-label-sm" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">flag</span>
+            </span>
+          </button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">80</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">81</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">82</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">83</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">84</button>
+
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">85</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">86</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">87</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">88</button>
+          <button type="button" aria-label="Question 89, Unanswered" class="relative h-11 rounded-full bg-surface border border-dashed border-outline-strong text-on-surface-variant font-mono text-mono-sm tabular-nums flex items-center justify-center">89</button>
+          <button type="button" class="relative h-11 rounded-full bg-primary text-on-primary font-mono text-mono-sm tabular-nums flex items-center justify-center">90</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Summary & Submit Bar -->
+    <footer class="sticky bottom-0 z-20 bg-surface-card border-t border-outline px-page-margin py-gutter-md flex flex-col gap-gutter-md">
+      <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface text-center tabular-nums">
+        84 answered · 6 unanswered · 4 flagged
+      </p>
+
+      <button type="button" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-gutter-sm bg-accent text-on-accent font-label px-gutter-xl py-gutter-md rounded shadow-sm transition-colors duration-state-change ease-state-change hover:opacity-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Submit exam</span>
+      </button>
+    </footer>
+
+  </div>
+
+
+</body></html>

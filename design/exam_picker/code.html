@@ -1,0 +1,269 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Exam Picker — ExamTwin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0B1F4D',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EEF0FF',
+        'on-primary-container': '#0B1F4D',
+        'accent': '#FFC627',
+        'on-accent': '#0B1F4D',
+        'accent-container': '#FFEFD2',
+        'on-accent-container': '#251A00',
+        'surface': '#F5F6FA',
+        'surface-card': '#FFFFFF',
+        'on-surface': '#0B1C30',
+        'on-surface-variant': '#505F76',
+        'outline': '#E1E2EC',
+        'outline-strong': '#C5C6D0',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#E8F7EE',
+        'on-success-container': '#003916',
+        'error': '#B91C1C',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#690005',
+        'streak': '#C2410C',
+        'streak-container': '#FFF3E0',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '20px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-surface flex flex-col justify-between px-page-margin py-gutter-xl gap-gutter-xl" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Onboarding Progress -->
+    <div class="flex flex-col gap-gutter-lg">
+      <header class="flex flex-col gap-gutter-md">
+        <div class="flex items-center justify-between gap-gutter-sm">
+          <div class="flex items-center gap-gutter-sm">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-primary text-on-primary">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">local_pharmacy</span>
+            </span>
+            <span data-design-text-token="title-md" class="font-title text-title-md text-primary">ExamTwin</span>
+          </div>
+          <span data-design-text-token="mono-sm" class="font-mono text-mono-sm text-on-surface-variant tabular-nums">Step 1 of 2</span>
+        </div>
+
+        <!-- Step Progress Bar -->
+        <div class="w-full bg-outline rounded-full h-1.5 overflow-hidden" role="progressbar" aria-valuenow="50" aria-valuemin="0" aria-valuemax="100" aria-label="Onboarding step 1 of 2">
+          <div class="bg-primary h-1.5 rounded-full w-1/2"></div>
+        </div>
+      </header>
+
+      <!-- Main Onboarding Content -->
+      <main class="flex flex-col gap-gutter-xl">
+        <div class="flex flex-col gap-gutter-xs">
+          <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-primary text-balance">
+            Which exam are you studying for?
+          </h1>
+          <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">
+            We will tailor your practice simulations, flashcards, and readiness score to your exam blueprint.
+          </p>
+        </div>
+
+        <!-- Exam Cards List -->
+        <section aria-label="Available exams" class="flex flex-col gap-gutter-md">
+
+          <!-- Selected Exam Card: PTCE -->
+          <div role="button" tabindex="0" aria-pressed="true" data-component-id="card-interactive-2" data-component-type="card" data-component-variant="interactive" class="bg-surface-card border-2 border-accent rounded-md p-gutter-lg flex flex-col gap-gutter-md shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <div class="flex items-start justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <div class="flex items-center gap-gutter-sm flex-wrap">
+                  <span class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-accent-container text-on-accent-container">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm">Selected</span>
+                  </span>
+                </div>
+                <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-primary text-balance">
+                  PTCE · Pharmacy Technician Certification Exam
+                </h2>
+              </div>
+              <span class="material-symbols-outlined text-headline-md text-primary shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+            </div>
+
+            <div class="flex items-center gap-gutter-md pt-gutter-sm border-t border-outline">
+              <span class="inline-flex items-center gap-gutter-xs text-on-surface-variant">
+                <span class="material-symbols-outlined text-body-md text-primary" aria-hidden="true">quiz</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm tabular-nums">90 questions</span>
+              </span>
+              <span class="inline-flex items-center gap-gutter-xs text-on-surface-variant">
+                <span class="material-symbols-outlined text-body-md text-primary" aria-hidden="true">schedule</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm tabular-nums">110 min</span>
+              </span>
+              <span class="inline-flex items-center gap-gutter-xs text-on-surface-variant">
+                <span class="material-symbols-outlined text-body-md text-primary" aria-hidden="true">category</span>
+                <span data-design-text-token="body-sm" class="font-body text-body-sm">4 domains</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Coming Soon Exam Card: ExCPT -->
+          <article data-component-id="card-action-light" data-component-type="card" data-component-variant="action" class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
+            <div class="flex items-start justify-between gap-gutter-md">
+              <div class="flex flex-col gap-gutter-xs min-w-0">
+                <div class="flex items-center gap-gutter-sm flex-wrap">
+                  <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center px-gutter-sm py-gutter-xs rounded-full bg-primary-container text-on-primary-container">
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm">Coming soon</span>
+                  </span>
+                </div>
+                <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface text-balance">
+                  ExCPT · Exam for the Certification of Pharmacy Technicians
+                </h2>
+              </div>
+            </div>
+
+            <footer class="flex items-center justify-between gap-gutter-md pt-gutter-sm border-t border-outline">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant">Coming 2027</span>
+              <button id="notify-excpt-btn" type="button" aria-pressed="false" data-component-id="button-soft" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-xs bg-primary-container text-on-primary-container border border-outline font-label px-gutter-md py-gutter-sm rounded-sm shrink-0 transition-colors duration-state-change hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                <span id="notify-excpt-icon" class="material-symbols-outlined text-body-md" aria-hidden="true">notifications</span>
+                <span id="notify-excpt-label" data-design-text-token="label-md" class="font-label text-label-md">Notify me</span>
+              </button>
+            </footer>
+          </article>
+
+        </section>
+
+        <!-- Optional Exam Date Picker -->
+        <section aria-labelledby="exam-date-label" class="bg-surface-card border border-outline rounded-md p-gutter-lg flex flex-col gap-gutter-sm shadow-sm">
+          <div class="flex items-center justify-between gap-gutter-sm">
+            <label id="exam-date-label" for="exam-date-input" data-design-text-token="title-md" class="font-title text-title-md text-on-surface">
+              When is your exam?
+            </label>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Optional</span>
+          </div>
+
+          <div class="relative">
+            <input id="exam-date-input" type="date" value="2027-01-03" class="w-full bg-surface border border-outline rounded-sm px-gutter-md py-gutter-md font-body text-body-md text-on-surface focus:border-primary focus:ring-primary">
+          </div>
+
+          <p id="exam-date-hint" data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums">
+            23 days away. We&#39;ll set a daily study goal for you.
+          </p>
+        </section>
+      </main>
+    </div>
+
+    <!-- Bottom Primary CTA -->
+    <footer class="pt-gutter-sm">
+      <button id="continue-btn" type="button" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="w-full inline-flex items-center justify-center gap-gutter-sm bg-accent text-on-accent font-label px-gutter-xl py-gutter-lg rounded shadow-sm transition-colors duration-state-change ease-state-change hover:opacity-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Continue</span>
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_forward</span>
+      </button>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var notifyBtn = document.getElementById('notify-excpt-btn');
+      var notifyIcon = document.getElementById('notify-excpt-icon');
+      var notifyLabel = document.getElementById('notify-excpt-label');
+      var notified = false;
+
+      if (notifyBtn && notifyIcon && notifyLabel) {
+        notifyBtn.addEventListener('click', function () {
+          notified = !notified;
+          notifyBtn.setAttribute('aria-pressed', notified ? 'true' : 'false');
+          notifyBtn.classList.remove('bg-primary-container', 'text-on-primary-container', 'bg-success-container', 'text-on-success-container', 'border-success');
+          if (notified) {
+            notifyBtn.classList.add('bg-success-container', 'text-on-success-container', 'border-success');
+            notifyIcon.textContent = 'check_circle';
+            notifyIcon.style.fontVariationSettings = "'FILL' 1";
+            notifyLabel.textContent = 'Notified';
+          } else {
+            notifyBtn.classList.add('bg-primary-container', 'text-on-primary-container');
+            notifyIcon.textContent = 'notifications';
+            notifyIcon.style.fontVariationSettings = "'FILL' 0";
+            notifyLabel.textContent = 'Notify me';
+          }
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

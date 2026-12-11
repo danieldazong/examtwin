@@ -1,0 +1,66 @@
+# ExamTwin
+
+ExamTwin is a medical exam prep mobile app. Users practise under real exam conditions (timer,
+fixed question counts, review before submit) and get explained, sourced answers with a breakdown by
+domain and subtopic. One engine runs many exams; each field gets its own app.
+
+The first app is **ExamTwin Pharmacy** (PTCE), bundle ID `com.examtwin.pharmacy`. Status: milestone
+M0 (project skeleton only, no features yet). See [docs/DEVELOPMENT_STATUS.md](docs/DEVELOPMENT_STATUS.md).
+
+## Prerequisites
+
+- Node.js 26 (current LTS; see `.nvmrc`) and npm
+- Git
+- Expo Go on your phone (iOS or Android), on the same Wi-Fi as your computer
+
+## Install
+
+```bash
+npm install
+```
+
+Copy `.env.example` to `.env` when you start using backend features. Not needed yet.
+
+## Run
+
+```bash
+npx expo start            # scan the QR code with Expo Go
+npx expo start --tunnel   # if the phone cannot reach your computer (different network, firewall)
+```
+
+The `--tunnel` option may ask to install `@expo/ngrok` the first time. You should see a screen with
+the word "ExamTwin" in the centre.
+
+## Test and check
+
+```bash
+npm test           # Jest
+npm run check      # typecheck, lint, format:check and test
+npm run format     # auto-format with Prettier
+```
+
+See [docs/TESTING.md](docs/TESTING.md).
+
+## Folder map
+
+| Folder            | Purpose                                            |
+| ----------------- | -------------------------------------------------- |
+| `src/app`         | Expo Router screens and navigation (routes only)   |
+| `src/engine`      | Pure TypeScript exam engine (no UI, no database)   |
+| `src/data`        | Repositories over SQLite and Supabase, sync outbox |
+| `src/store`       | Zustand stores (screen and session state only)     |
+| `src/components`  | Reusable UI components following the design system |
+| `src/config`      | Loads and validates field and exam configs         |
+| `src/lib`         | Small shared utilities                             |
+| `src/strings`     | All user-facing text                               |
+| `exams/ptce`      | PTCE config and free starter questions             |
+| `fields/pharmacy` | Pharmacy app config                                |
+| `supabase`        | Migrations, RLS, edge functions, SQL tests         |
+| `website`         | Separate Astro website                             |
+| `scripts`         | Question bank tooling                              |
+| `design`          | Approved UI designs (read-only reference)          |
+| `docs`            | PRD and project documentation                      |
+
+## Documentation
+
+Start with [docs/README.md](docs/README.md). Working rules are in [CLAUDE.md](CLAUDE.md).

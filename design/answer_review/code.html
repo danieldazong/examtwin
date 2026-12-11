@@ -1,0 +1,272 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Answer Review — ExamTwin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0B1F4D',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EEF0FF',
+        'on-primary-container': '#0B1F4D',
+        'accent': '#FFC627',
+        'on-accent': '#0B1F4D',
+        'accent-container': '#FFEFD2',
+        'on-accent-container': '#251A00',
+        'surface': '#F5F6FA',
+        'surface-card': '#FFFFFF',
+        'on-surface': '#0B1C30',
+        'on-surface-variant': '#505F76',
+        'outline': '#E1E2EC',
+        'outline-strong': '#C5C6D0',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#E8F7EE',
+        'on-success-container': '#003916',
+        'error': '#B91C1C',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#690005',
+        'streak': '#C2410C',
+        'streak-container': '#FFF3E0',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '20px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-surface flex flex-col justify-between relative" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Review Header -->
+    <header class="sticky top-0 z-20 bg-surface-card border-b border-outline px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex items-center gap-gutter-sm min-w-0">
+        <button type="button" aria-label="Back to results" data-component-id="button-icon-surface" data-component-type="button" data-component-variant="icon" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface border border-outline text-primary shrink-0 transition-colors duration-state-change hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_back</span>
+        </button>
+        <div class="flex flex-col min-w-0">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">Patient Safety</span>
+          <h1 data-design-text-token="title-md" class="font-title text-title-md text-primary tabular-nums">Question 12 of 90</h1>
+        </div>
+      </div>
+
+      <span data-component-id="badge-error" data-component-type="badge" data-component-variant="error" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-error-container text-on-error-container shrink-0">
+        <span class="material-symbols-outlined text-body-md text-error" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">cancel</span>
+        <span data-design-text-token="label-sm" class="font-label text-label-sm">Incorrect</span>
+      </span>
+    </header>
+
+    <!-- Main Review Content -->
+    <main class="flex-1 px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- Question Card -->
+      <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-card border border-outline rounded-md p-gutter-lg shadow-sm">
+        <p data-design-text-token="body-lg" class="font-body text-body-lg text-on-surface text-pretty">
+          Which counseling point is emphasized on the FDA Medication Guide when dispensing lamotrigine (Lamictal) for the first time?
+        </p>
+      </article>
+
+      <!-- Answer Choices (Wrong marked with red cross, Correct marked with green tick) -->
+      <section aria-label="Answer comparison" class="flex flex-col gap-gutter-sm">
+
+        <!-- Option A: User's Wrong Answer -->
+        <div class="bg-error-container border-2 border-error rounded-md p-gutter-md flex items-start justify-between gap-gutter-md">
+          <div class="flex items-start gap-gutter-md min-w-0">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-error text-on-error shrink-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md">A</span>
+            </span>
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-error-container">Your answer</span>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-on-error-container text-pretty">Take with grapefruit juice to improve oral absorption</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-headline-md text-error shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-label="Incorrect">cancel</span>
+        </div>
+
+        <!-- Option B: Unselected -->
+        <div class="bg-surface-card border border-outline rounded-md p-gutter-md flex items-center gap-gutter-md">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-surface border border-outline text-on-surface-variant shrink-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md">B</span>
+          </span>
+          <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">Store unopened blister packs in the refrigerator</span>
+        </div>
+
+        <!-- Option C: Correct Answer -->
+        <div class="bg-success-container border-2 border-success rounded-md p-gutter-md flex items-start justify-between gap-gutter-md">
+          <div class="flex items-start gap-gutter-md min-w-0">
+            <span class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-success text-on-success shrink-0">
+              <span data-design-text-token="label-md" class="font-label text-label-md">C</span>
+            </span>
+            <div class="flex flex-col gap-gutter-xs min-w-0">
+              <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-success-container">Correct answer</span>
+              <span data-design-text-token="body-md" class="font-body text-body-md text-on-success-container text-pretty">Seek immediate medical attention for any unexplained rash</span>
+            </div>
+          </div>
+          <span class="material-symbols-outlined text-headline-md text-success shrink-0" style="font-variation-settings: &#39;FILL&#39; 1;" aria-label="Correct">check_circle</span>
+        </div>
+
+        <!-- Option D: Unselected -->
+        <div class="bg-surface-card border border-outline rounded-md p-gutter-md flex items-center gap-gutter-md">
+          <span class="inline-flex items-center justify-center w-8 h-8 rounded-sm bg-surface border border-outline text-on-surface-variant shrink-0">
+            <span data-design-text-token="label-md" class="font-label text-label-md">D</span>
+          </span>
+          <span data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">Avoid all dairy products within 2 hours of dosing</span>
+        </div>
+
+      </section>
+
+      <!-- Explanation Section (3 short paragraphs + Source line) -->
+      <section aria-labelledby="explanation-heading">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-card border border-outline rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <h2 id="explanation-heading" data-design-text-token="title-lg" class="font-title text-title-lg text-primary">Explanation</h2>
+
+          <div class="flex flex-col gap-gutter-sm">
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface text-pretty">
+              Lamotrigine carries an FDA boxed warning for serious, potentially life-threatening skin reactions—including Stevens-Johnson syndrome (SJS) and toxic epidermal necrolysis—most often occurring within the first 2 to 8 weeks of therapy.
+            </p>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface text-pretty">
+              Patients should be instructed to contact their prescriber immediately at the first sign of any rash, fever, or swollen lymph nodes. Following the manufacturer&#39;s gradual titration schedule helps lower this risk.
+            </p>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant text-pretty">
+              Grapefruit juice, refrigeration, and dairy spacing do not apply to lamotrigine tablets, which are stored at controlled room temperature.
+            </p>
+          </div>
+
+          <div class="pt-gutter-sm border-t border-outline">
+            <a href="https://www.accessdata.fda.gov/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-gutter-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-sm">
+              <span data-design-text-token="body-sm" class="font-body text-body-sm text-primary">Source: FDA Medication Guide, Lamictal (lamotrigine)</span>
+              <span class="material-symbols-outlined text-body-md text-primary shrink-0" aria-hidden="true">open_in_new</span>
+            </a>
+          </div>
+        </article>
+      </section>
+
+      <!-- Add to Flashcards Button -->
+      <button id="add-flashcard-btn" type="button" data-component-id="button-outline" data-component-type="button" data-component-variant="secondary" class="w-full inline-flex items-center justify-center gap-gutter-sm bg-surface-card border border-outline text-primary font-label px-gutter-lg py-gutter-md rounded shadow-sm transition-colors duration-state-change hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">style</span>
+        <span id="add-flashcard-label" data-design-text-token="label-lg" class="font-label text-label-lg">Add to flashcards</span>
+      </button>
+
+      <!-- Report a Problem Link above Bottom Bar -->
+      <div class="flex justify-center">
+        <button id="report-btn" type="button" class="inline-flex items-center gap-gutter-xs text-on-surface-variant hover:text-primary py-gutter-xs px-gutter-md rounded-sm transition-colors duration-state-change focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-body-md" aria-hidden="true">flag</span>
+          <span id="report-label" data-design-text-token="label-md" class="font-label text-label-md">Report a problem</span>
+        </button>
+      </div>
+
+    </main>
+
+    <!-- Fixed Bottom Review Navigation Bar -->
+    <footer class="sticky bottom-0 z-20 bg-surface-card border-t border-outline px-page-margin py-gutter-md">
+      <div class="flex items-center justify-between gap-gutter-sm">
+        <button type="button" data-component-id="button-nav-prev" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-xs bg-surface border border-outline text-on-surface font-label px-gutter-md py-gutter-sm rounded transition-colors duration-state-change hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">chevron_left</span>
+          <span data-design-text-token="label-md" class="font-label text-label-md">Previous</span>
+        </button>
+
+        <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary tabular-nums">12 of 90</span>
+
+        <button type="button" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-xs bg-accent text-on-accent font-label px-gutter-lg py-gutter-sm rounded transition-colors duration-state-change hover:opacity-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+          <span data-design-text-token="label-md" class="font-label text-label-md">Next</span>
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">chevron_right</span>
+        </button>
+      </div>
+    </footer>
+
+  </div>
+
+  <script>
+    (function () {
+      var reportBtn = document.getElementById('report-btn');
+      var reportLabel = document.getElementById('report-label');
+      if (reportBtn && reportLabel) {
+        reportBtn.addEventListener('click', function () {
+          reportLabel.textContent = 'Issue flagged — thank you';
+          reportBtn.classList.remove('text-on-surface-variant');
+          reportBtn.classList.add('text-primary');
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

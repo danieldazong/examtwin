@@ -1,0 +1,33 @@
+node_modules/
+.expo/
+dist/
+web-build/
+expo-env.d.ts
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+.DS_Store
+*.log
+coverage/
+
+# Native build output
+/android/
+/ios/
+
+# Secrets and signing material
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+google-services*.json
+GoogleService-Info.plist
+
+# Supabase local state
+supabase/.temp/
+
+# TypeScript
+*.tsbuildinfo

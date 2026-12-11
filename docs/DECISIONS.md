@@ -1,0 +1,119 @@
+# Decisions
+
+All decisions below were approved by the owner. Source: PRD section 13 and 13.1. Do not contradict
+them; if one looks wrong, raise it and ask.
+
+| ID           | Date       | Status   |
+| ------------ | ---------- | -------- |
+| D1-D12, 13.1 | 2026-12-11 | Approved |
+
+## D1. Only free content ships in the app
+
+- Date: 2026-12-11. Status: Approved.
+- Decision: The premium bank is downloaded after a server-side access check, through a short-lived
+  signed URL from a private Supabase Storage bucket, stored in the app's private storage (no
+  on-device encryption, as the key would have to live on the phone). It is deleted when access ends.
+- Reason: A bank shipped in the app bundle can be unzipped and copied. The questions are the product.
+
+## D2. The server is the source of truth for access
+
+- Date: 2026-12-11. Status: Approved.
+- Decision: RevenueCat decides store subscriptions; a verified webhook writes `entitlements`. Book
+  access is written only by the redemption edge function. The app reads `entitlements` but never
+  writes it.
+- Reason: A check that lives only in the app can be bypassed.
+
+## D3. Anonymous accounts, then linked sign-in
+
+- Date: 2026-12-11. Status: Approved.
+- Decision: Every user gets a Supabase anonymous account on first launch. Signing in later (email
+  one-time code, Apple or Google) links to that account. No magic links.
+- Reason: Guests sync from day one and lose nothing at sign-up. Magic links depend on deep links
+  that often break; a 6-digit code does not.
+
+## D4. Offline-first sync
+
+- Date: 2026-12-11. Status: Approved.
+- Decision: SQLite is the working copy. Every change goes into a local outbox with a client UUID and
+  is sent with idempotent upserts. Answers are append-only; settings are last-write-wins on
+  `updated_at`.
+- Reason: Exams must work offline, and retries must never create duplicates.
+
+## D5. One repository
+
+- Date: 2026-12-11. Status: Approved.
+- Decision: Expo app at the root, code in `/src` (routes in `/src/app`), plus `/exams`, `/fields`,
+  `/supabase`, `/website`, `/scripts`, `/design`. Database types come from `supabase gen types`.
+- Reason: One place for everything; app types always match the database.
+
+## D6. zod validation of configs and content
+
+- Date: 2026-12-11. Status: Approved.
+- Decision: All exam configs, field configs and question files are checked with zod, at import time
+  and when the app loads them.
+- Reason: A config typo must fail loudly in testing, not silently in a user's exam.
+
+## D7. Security baseline
+
+- Date: 2026-12-11. Status: Approved.
+- Decision: Only public keys in the app (`EXPO_PUBLIC_` variables). Service role key only in edge
+  function secrets. RLS on every table, deny by default. Webhooks check a shared secret. Edge
+  functions validate input with zod. No personal data or question text to analytics; Sentry scrubs
+  emails.
+- Reason: Standard protection for user data and payments. See SECURITY.md.
+
+## D8. Two Supabase projects
+
+- Date: 2026-12-11. Status: Approved.
+- Decision: `examtwin-dev` (free, separate organization) and `examtwin-prod` (Pro). EAS profiles
+  point to the right one.
+- Reason: Testing never touches real users' data. Supabase cannot mix free and paid projects in one
+  organization.
+
+## D9. Testing strategy
+
+- Date: 2026-12-11. Status: Approved.
+- Decision: Jest for engine and data layer, React Native Testing Library for key screens, Maestro
+  end-to-end flows, SQL tests for security rules. GitHub Actions runs type check, lint and tests on
+  every push.
+- Reason: Catches breakage before it reaches a build. See TESTING.md.
+
+## D10. Releases
+
+- Date: 2026-12-11. Status: Approved.
+- Decision: EAS Update channels per profile, `runtimeVersion` set by fingerprint, semver versions.
+- Reason: Prevents an over-the-air update from crashing older installs.
+
+## D11. State, data and text separation
+
+- Date: 2026-12-11. Status: Approved.
+- Decision: Zustand holds only screen and session state. Saved data goes through a repository layer
+  over SQLite. All user-facing text lives in one strings location.
+- Reason: Clear separation, easier tests, ready for other languages.
+
+## D12. Dependencies
+
+- Date: 2026-12-11. Status: Approved.
+- Decision: Add dependencies with `npx expo install` so versions match the Expo SDK. No new package
+  without a stated reason.
+- Reason: Fewer broken builds and a smaller security risk.
+
+## 13.1 Approved scope and additions
+
+- Date: 2026-12-11. Status: Approved (owner approval, 11 Dec 2026).
+- Stack additions: Drizzle ORM over expo-sqlite; Astro (static) on Cloudflare Pages; Resend as
+  Supabase SMTP provider; npm as package manager.
+- Deferred to v1.1: Random Exam generator (F6), study reminders (F8), "Notify me" and
+  `exam_interest`, web version of the app, tablet layouts. Phone-only at launch
+  (`supportsTablet: false`).
+- Identity: brand ExamTwin; bundle ID and package `com.examtwin.pharmacy`; business store accounts
+  under Nouvrix Med Publishers.
+- Launch content: all 40 PTCE simulations reviewed and live at launch.
+- Infrastructure: `examtwin-prod` on Supabase Pro, `examtwin-dev` on a free plan in a separate
+  organization.
+- Documentation: the doc set listed in docs/README.md. "PRD.md" means `docs/PRD.md`.
+- Added requirements: loading/empty/error/offline/downloading states on data screens; local-midnight
+  day boundaries and UTC storage; subscription lifecycle via webhook with premium content removed
+  when access ends; one account-deletion server function (within 30 days); resolved error reports
+  kept 12 months; question spreadsheet is the master source and no admin app at launch.
+- Reason: Owner scope and risk decisions for the first release.

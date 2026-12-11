@@ -1,0 +1,9 @@
+design/
+website/
+node_modules/
+.expo/
+dist/
+coverage/
+package-lock.json
+docs/PRD.md
+CLAUDE.md

@@ -1,0 +1,263 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Exam Results — ExamTwin</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#0B1F4D',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#EEF0FF',
+        'on-primary-container': '#0B1F4D',
+        'accent': '#FFC627',
+        'on-accent': '#0B1F4D',
+        'accent-container': '#FFEFD2',
+        'on-accent-container': '#251A00',
+        'surface': '#F5F6FA',
+        'surface-card': '#FFFFFF',
+        'on-surface': '#0B1C30',
+        'on-surface-variant': '#505F76',
+        'outline': '#E1E2EC',
+        'outline-strong': '#C5C6D0',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#E8F7EE',
+        'on-success-container': '#003916',
+        'error': '#B91C1C',
+        'on-error': '#FFFFFF',
+        'error-container': '#FFEDEA',
+        'on-error-container': '#690005',
+        'streak': '#C2410C',
+        'streak-container': '#FFF3E0',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '16px',
+        'lg': '20px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '20px',
+        'page-margin': '16px',
+      },
+      fontFamily: {
+        'display': ['"Red Hat Text"', 'sans-serif'],
+        'headline': ['"Red Hat Text"', 'sans-serif'],
+        'title': ['"Red Hat Text"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.4px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '-0.1px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '17px', letterSpacing: '0.1px', fontWeight: '400' }],
+        'label-lg': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'label-md': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-md': ['14px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Red+Hat+Text:wght@600;700&amp;family=Spline+Sans+Mono:wght@500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-[884px] max-w-md mx-auto bg-surface flex flex-col justify-between relative" data-stitch-vh="min-h-[884px]===min-h-screen">
+
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-20 bg-surface-card border-b border-outline px-page-margin py-gutter-md flex items-center justify-between gap-gutter-sm">
+      <div class="flex flex-col">
+        <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">PTCE · Simulation 3</span>
+        <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-primary">Exam Results</h1>
+      </div>
+
+      <button type="button" aria-label="Close results" data-component-id="button-icon-surface" data-component-type="button" data-component-variant="icon" class="inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface border border-outline text-primary transition-colors duration-state-change hover:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <!-- Main Results Content -->
+    <main class="flex-1 px-page-margin py-gutter-lg flex flex-col gap-gutter-lg">
+
+      <!-- Large Score Circle Card -->
+      <section aria-label="Overall score">
+        <article data-component-id="card-elevated-hero" data-component-type="card" data-component-variant="elevated" class="bg-surface-card border border-outline rounded-lg p-gutter-xl shadow-sm flex flex-col items-center gap-gutter-md text-center">
+          <!-- SVG Score Ring (78%) -->
+          <div class="relative w-40 h-40 flex items-center justify-center">
+            <svg class="w-40 h-40 -rotate-90" viewBox="0 0 120 120" aria-hidden="true">
+              <circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-width="10" class="text-outline"></circle>
+              <circle cx="60" cy="60" r="52" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round" stroke-dasharray="326.73" stroke-dashoffset="71.88" class="text-success"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center gap-gutter-xs">
+              <span data-design-text-token="display-lg" class="font-display text-display-lg text-primary tabular-nums">78%</span>
+            </div>
+          </div>
+
+          <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container">
+            <span class="material-symbols-outlined text-body-md text-success" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">check_circle</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md">Estimated readiness: Ready</span>
+          </span>
+
+          <p data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant text-pretty max-w-xs">
+            An estimate based on your practice scores, not an official PTCE score.
+          </p>
+
+          <!-- Time Used -->
+          <div class="inline-flex items-center gap-gutter-xs bg-primary-container text-on-primary-container px-gutter-md py-gutter-xs rounded-full">
+            <span class="material-symbols-outlined text-body-md text-primary" aria-hidden="true">schedule</span>
+            <span data-design-text-token="label-md" class="font-label text-label-md text-primary tabular-nums">96 of 110 minutes</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- Four Horizontal Domain Bars -->
+      <section aria-labelledby="domain-heading">
+        <article data-component-id="card-elevated" data-component-type="card" data-component-variant="elevated" class="bg-surface-card border border-outline rounded-md p-gutter-lg shadow-sm flex flex-col gap-gutter-md">
+          <header class="flex items-center justify-between gap-gutter-sm">
+            <h2 id="domain-heading" data-design-text-token="title-lg" class="font-title text-title-lg text-primary">Domain Breakdown</h2>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-on-surface-variant">PTCE Blueprint</span>
+          </header>
+
+          <div class="flex flex-col gap-gutter-md">
+            <!-- Medications 82% -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Medications</span>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary tabular-nums">82%</span>
+              </div>
+              <div class="w-full bg-surface rounded-full h-2.5 overflow-hidden border border-outline" role="progressbar" aria-valuenow="82" aria-valuemin="0" aria-valuemax="100" aria-label="Medications 82%">
+                <div class="bg-primary h-2.5 rounded-full" style="width: 82%;"></div>
+              </div>
+            </div>
+
+            <!-- Patient Safety 74% -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Patient Safety</span>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary tabular-nums">74%</span>
+              </div>
+              <div class="w-full bg-surface rounded-full h-2.5 overflow-hidden border border-outline" role="progressbar" aria-valuenow="74" aria-valuemin="0" aria-valuemax="100" aria-label="Patient Safety 74%">
+                <div class="bg-primary h-2.5 rounded-full" style="width: 74%;"></div>
+              </div>
+            </div>
+
+            <!-- Order Entry 80% -->
+            <div class="flex flex-col gap-gutter-xs">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface">Order Entry</span>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md text-primary tabular-nums">80%</span>
+              </div>
+              <div class="w-full bg-surface rounded-full h-2.5 overflow-hidden border border-outline" role="progressbar" aria-valuenow="80" aria-valuemin="0" aria-valuemax="100" aria-label="Order Entry 80%">
+                <div class="bg-primary h-2.5 rounded-full" style="width: 80%;"></div>
+              </div>
+            </div>
+
+            <!-- Federal Requirements 69% (Weakest Highlighted) -->
+            <div class="bg-accent-container border border-accent rounded-sm p-gutter-md flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-xs min-w-0">
+                  <span data-design-text-token="label-md" class="font-label text-label-md text-on-accent-container">Federal Requirements</span>
+                  <span class="inline-flex items-center gap-gutter-xs px-gutter-sm py-gutter-xs rounded-full bg-surface-card text-primary shrink-0">
+                    <span class="material-symbols-outlined text-label-sm text-streak" style="font-variation-settings: &#39;FILL&#39; 1;" aria-hidden="true">priority_high</span>
+                    <span data-design-text-token="label-sm" class="font-label text-label-sm">Weakest</span>
+                  </span>
+                </div>
+                <span data-design-text-token="mono-md" class="font-mono text-mono-md text-on-accent-container tabular-nums shrink-0">69%</span>
+              </div>
+              <div class="w-full bg-surface-card rounded-full h-2.5 overflow-hidden border border-outline" role="progressbar" aria-valuenow="69" aria-valuemin="0" aria-valuemax="100" aria-label="Federal Requirements 69%, weakest domain">
+                <div class="bg-accent h-2.5 rounded-full" style="width: 69%;"></div>
+              </div>
+              <div class="flex justify-end pt-gutter-xs">
+                <button type="button" data-component-id="button-primary-sm" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-xs bg-accent text-on-accent font-label px-gutter-md py-gutter-xs rounded-sm transition-colors duration-state-change hover:opacity-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+                  <span data-design-text-token="label-sm" class="font-label text-label-sm">Practise this domain</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="pt-gutter-xs border-t border-outline flex justify-center">
+            <a href="#subtopic-breakdown" class="inline-flex items-center gap-gutter-xs text-primary hover:underline py-gutter-xs">
+              <span data-design-text-token="label-md" class="font-label text-label-md">See subtopic breakdown</span>
+              <span class="material-symbols-outlined text-body-md" aria-hidden="true">chevron_right</span>
+            </a>
+          </div>
+        </article>
+      </section>
+
+      <!-- Average Time Per Question Stat Row -->
+      <div class="bg-surface-card border border-outline rounded-md px-gutter-lg py-gutter-md flex items-center justify-center gap-gutter-xs shadow-sm">
+        <span class="material-symbols-outlined text-body-md text-primary shrink-0" aria-hidden="true">speed</span>
+        <span data-design-text-token="body-sm" class="font-body text-body-sm text-on-surface-variant tabular-nums text-center">Avg time per question: 64 sec (real exam pace: 73 sec)</span>
+      </div>
+
+    </main>
+
+    <!-- Bottom Action Buttons -->
+    <footer class="sticky bottom-0 z-20 bg-surface-card border-t border-outline px-page-margin py-gutter-md flex flex-col gap-gutter-sm">
+      <button type="button" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="w-full inline-flex items-center justify-center gap-gutter-sm bg-accent text-on-accent font-label px-gutter-xl py-gutter-md rounded shadow-sm transition-colors duration-state-change ease-state-change hover:opacity-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">fact_check</span>
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Review answers</span>
+      </button>
+
+      <button type="button" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="w-full inline-flex items-center justify-center gap-gutter-sm bg-primary text-on-primary font-label px-gutter-xl py-gutter-md rounded transition-colors duration-state-change ease-state-change hover:opacity-95 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <span class="material-symbols-outlined text-title-lg" aria-hidden="true">replay</span>
+        <span data-design-text-token="label-lg" class="font-label text-label-lg">Retake wrong answers</span>
+      </button>
+    </footer>
+
+  </div>
+
+
+</body></html>
