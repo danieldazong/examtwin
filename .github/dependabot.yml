@@ -1,0 +1,8 @@
+version: 2
+updates:
+  # GitHub Actions only. npm updates are intentionally NOT enabled: Expo SDK
+  # packages must be upgraded together with "npx expo install --fix".
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
