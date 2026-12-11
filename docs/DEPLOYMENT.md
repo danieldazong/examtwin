@@ -2,6 +2,12 @@
 
 Placeholder. Each section is completed in the milestone named.
 
+## Dependency updates
+
+Dependabot covers GitHub Actions only (`.github/dependabot.yml`). Do not enable npm updates: Expo
+SDK packages are upgraded together with `npx expo install --fix`, never one by one. CI and EAS
+builds must use Node 26 (`.nvmrc`).
+
 ## Environments (dev, prod)
 
 To be completed in milestone M6 (Backend and auth) and M11 (Staging and beta).

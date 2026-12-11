@@ -61,6 +61,16 @@ See [docs/TESTING.md](docs/TESTING.md).
 | `design`          | Approved UI designs (read-only reference)          |
 | `docs`            | PRD and project documentation                      |
 
+## Branching and CI
+
+- Each prompt is done on its own branch named `prompt-XXX-short-title`, created from an up-to-date
+  `main`. Never commit directly to `main`.
+- Every push runs GitHub Actions (`.github/workflows/ci.yml`): `npm run check`, a dependency audit
+  (fails on high or critical) and a gitleaks secret scan of the full history.
+- Merge to `main` only after CI passes and the owner approves. Merge with a fast-forward or a merge
+  commit; never rebase or rewrite pushed history.
+- See the results in the repository's **Actions** tab on GitHub.
+
 ## Documentation
 
 Start with [docs/README.md](docs/README.md). Working rules are in [CLAUDE.md](CLAUDE.md).
