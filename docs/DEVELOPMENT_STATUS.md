@@ -1,8 +1,9 @@
 # Development status
 
 - Current milestone: M1 Domain and exam engine
-- Last prompt completed: PROMPT 004 (config and question schemas). CI passed on the branch and the
-  owner approved; merged to `main` by fast-forward.
+- Last prompt completed: PROMPT 004 (config and question schemas). CI passed on the branch; the
+  owner approved it with conditions (see "Carried items from reviews"); merged to `main` by
+  fast-forward.
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - Open M0 item: owner phone test in Expo Go. Must pass before M3.
@@ -57,6 +58,14 @@
   `expo-env.d.ts`. That change is expected and must be committed; `expo-env.d.ts` itself stays
   git-ignored, as Expo recommends. While typed routes are off, Expo removes those entries, which is
   why `tsconfig.json` does not list them.
+
+## Carried items from reviews
+
+From the PROMPT 004 review (approved with conditions):
+
+- Question id pattern and text length limits in the question schema: PROMPT 006.
+- Production builds must fail if `EXPO_PUBLIC_FIELD_ID` is unset: M11 release checklist.
+- Call the config loader at app startup: M3.
 
 ## Open risks
 
