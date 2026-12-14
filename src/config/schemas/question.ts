@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { findDuplicates, nonEmptyText, positiveInt, slugSchema } from './common';
+import { boundedText, contentIdSchema, findDuplicates, positiveInt, slugSchema } from './common';
 import type { ExamConfig } from './examConfig';
 
 /**
@@ -14,8 +14,22 @@ export const QUESTION_STATUSES = ['draft', 'reviewed', 'live', 'retired'] as con
 /** Statuses that require a named expert reviewer (PRD 9). */
 const STATUSES_NEEDING_REVIEWER: ReadonlySet<string> = new Set(['reviewed', 'live']);
 
+/**
+ * Maximum lengths (in characters) of question text fields. These are app-wide limits so every
+ * screen can lay the text out safely; they are not exam-specific.
+ */
+export const QUESTION_TEXT_LIMITS = {
+  stem: 1000,
+  option: 300,
+  explanation: 3000,
+  sourceRef: 300,
+  flashcardFront: 200,
+  flashcardBack: 500,
+  reviewedBy: 100,
+} as const;
+
 const questionObjectSchema = z.strictObject({
-  id: nonEmptyText(),
+  id: contentIdSchema,
   exam: slugSchema,
   domain: slugSchema,
   subtopic: slugSchema,
@@ -23,17 +37,33 @@ const questionObjectSchema = z.strictObject({
     QUESTION_TYPES,
     `question_type must be one of: ${QUESTION_TYPES.join(', ')}`,
   ),
-  stem: nonEmptyText('stem must not be empty'),
+  stem: boundedText('stem', QUESTION_TEXT_LIMITS.stem),
   options: z
-    .array(nonEmptyText('options must not be empty'))
+    .array(boundedText('option', QUESTION_TEXT_LIMITS.option, 'options must not be empty'))
     .min(2, 'a question needs at least 2 options'),
   correct_index: z.number().int('must be a whole number').min(0, 'must be 0 or more'),
-  explanation: nonEmptyText('explanation must not be empty: every answer needs grounded feedback'),
-  source_ref: nonEmptyText('source_ref must not be empty: every fact needs a primary source'),
-  flashcard: z.strictObject({ front: nonEmptyText(), back: nonEmptyText() }),
+  explanation: boundedText(
+    'explanation',
+    QUESTION_TEXT_LIMITS.explanation,
+    'explanation must not be empty: every answer needs grounded feedback',
+  ),
+  source_ref: boundedText(
+    'source_ref',
+    QUESTION_TEXT_LIMITS.sourceRef,
+    'source_ref must not be empty: every fact needs a primary source',
+  ),
+  flashcard: z.strictObject({
+    front: boundedText('flashcard.front', QUESTION_TEXT_LIMITS.flashcardFront),
+    back: boundedText('flashcard.back', QUESTION_TEXT_LIMITS.flashcardBack),
+  }),
   difficulty: z.enum(QUESTION_DIFFICULTIES),
   status: z.enum(QUESTION_STATUSES),
-  reviewed_by: z.string(),
+  reviewed_by: z
+    .string()
+    .max(
+      QUESTION_TEXT_LIMITS.reviewedBy,
+      `reviewed_by must be at most ${QUESTION_TEXT_LIMITS.reviewedBy} characters`,
+    ),
   version: positiveInt,
 });
 

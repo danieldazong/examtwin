@@ -12,6 +12,34 @@ export function nonEmptyText(message = 'must not be empty') {
   return z.string().refine((value) => value.trim().length > 0, message);
 }
 
+/**
+ * Content id for questions and exam forms, such as "MED-0142": uppercase letters, digits, "-" and
+ * "_", starting with a letter or digit, at most 64 characters.
+ */
+export const CONTENT_ID_PATTERN = /^[A-Z0-9][A-Z0-9_-]{0,63}$/;
+
+export const contentIdSchema = z
+  .string()
+  .regex(
+    CONTENT_ID_PATTERN,
+    'must be 1 to 64 characters: uppercase letters, digits, "-" or "_", starting with a letter or digit',
+  );
+
+/**
+ * Text that is not empty or only whitespace and at most `max` characters. The value is not
+ * changed. `field` names the value in messages, for example "stem".
+ */
+export function boundedText(
+  field: string,
+  max: number,
+  emptyMessage = `${field} must not be empty`,
+) {
+  return nonEmptyText(emptyMessage).refine(
+    (value) => value.length <= max,
+    `${field} must be at most ${max} characters`,
+  );
+}
+
 /** Whole number greater than zero. */
 export const positiveInt = z
   .number()

@@ -1,10 +1,10 @@
 import { z } from 'zod';
 
-import { nonEmptyText, positiveInt, slugSchema } from './common';
+import { contentIdSchema, positiveInt, slugSchema } from './common';
 
 const examFormItemSchema = z.strictObject({
   position: positiveInt,
-  questionId: nonEmptyText(),
+  questionId: contentIdSchema,
   isPretest: z.boolean(),
 });
 
@@ -13,7 +13,7 @@ const examFormItemSchema = z.strictObject({
  * `exam_form_items`). Rules that need the exam config are checked by the engine (validateExamForm).
  */
 export const examFormSchema = z.strictObject({
-  id: nonEmptyText(),
+  id: contentIdSchema,
   exam: slugSchema,
   number: positiveInt,
   isFree: z.boolean(),

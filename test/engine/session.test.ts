@@ -38,7 +38,7 @@ describe.each(ENGINE_EXAMS)('exam session (%s)', (_name, exam) => {
     it('sets startedAt, endsAt = startedAt + minutes, status and empty answers', () => {
       const session = start();
       expect(session.examId).toBe(exam.id);
-      expect(session.formId).toBe(`${exam.id}-form-1`);
+      expect(session.formId).toBe(`${exam.id.toUpperCase()}-FORM-1`);
       expect(session.startedAt).toBe(START);
       expect(session.endsAt).toBe(START + durationMs);
       expect(session.status).toBe('in_progress');

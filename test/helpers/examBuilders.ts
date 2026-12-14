@@ -93,7 +93,7 @@ export function buildValidForm(exam: ExamConfig, number = 1): FormFixture {
   items.sort((a, b) => a.position - b.position);
   return {
     form: {
-      id: `${exam.id}-form-${number}`,
+      id: `${exam.id.toUpperCase()}-FORM-${number}`,
       exam: exam.id,
       number,
       isFree: exam.freeSimulations.includes(number),

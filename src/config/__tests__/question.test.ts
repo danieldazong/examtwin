@@ -2,7 +2,19 @@ import { describe, expect, it } from '@jest/globals';
 
 import { fakeExamConfig } from '../../../test/fixtures/fakeExam.config';
 import { formatZodIssues } from '../schemas/common';
-import { questionSchema, validateQuestionForExam, type Question } from '../schemas/question';
+import {
+  QUESTION_TEXT_LIMITS,
+  questionSchema,
+  validateQuestionForExam,
+  type Question,
+} from '../schemas/question';
+
+/** Marker placed in over-long text to prove messages never echo question text. */
+const STEM_MARKER = 'SECRET-TEXT-MARKER';
+
+function setField(field: 'stem' | 'explanation' | 'source_ref') {
+  return (question: Question, text: string): Question => ({ ...question, [field]: text });
+}
 
 /** A valid question for the fake exam. Neutral placeholder text, not real content. */
 function validQuestion(): Question {
@@ -105,6 +117,108 @@ describe('questionSchema', () => {
   it('rejects a version of 0', () => {
     expect(problemsOf({ ...validQuestion(), version: 0 })).toEqual([
       'version: must be greater than 0',
+    ]);
+  });
+});
+
+const ID_MESSAGE =
+  'must be 1 to 64 characters: uppercase letters, digits, "-" or "_", starting with a letter or digit';
+
+describe('questionSchema id rule', () => {
+  it.each(['MED-0142', 'A', 'SAF_D001', '9-LIVES', 'X'.repeat(64)])('accepts id %s', (id) => {
+    expect(problemsOf({ ...validQuestion(), id })).toEqual([]);
+  });
+
+  it.each([
+    ['lowercase', 'med-0142'],
+    ['mixed case', 'Med-0142'],
+    ['a space', 'MED 0142'],
+    ['a leading dash', '-MED-0142'],
+    ['a leading underscore', '_MED'],
+    ['65 characters', 'X'.repeat(65)],
+    ['an empty string', ''],
+    ['a dot', 'MED.0142'],
+    ['a trailing newline', 'MED-0142\n'],
+  ])('rejects an id with %s', (_label, id) => {
+    expect(problemsOf({ ...validQuestion(), id })).toEqual([`id: ${ID_MESSAGE}`]);
+  });
+});
+
+describe('questionSchema length limits', () => {
+  const limits = [
+    { label: 'stem', max: QUESTION_TEXT_LIMITS.stem, path: 'stem', set: setField('stem') },
+    {
+      label: 'option',
+      max: QUESTION_TEXT_LIMITS.option,
+      path: 'options.2',
+      set: (q: Question, text: string) => ({
+        ...q,
+        options: q.options.map((o, i) => (i === 2 ? text : o)),
+      }),
+    },
+    {
+      label: 'explanation',
+      max: QUESTION_TEXT_LIMITS.explanation,
+      path: 'explanation',
+      set: setField('explanation'),
+    },
+    {
+      label: 'source_ref',
+      max: QUESTION_TEXT_LIMITS.sourceRef,
+      path: 'source_ref',
+      set: setField('source_ref'),
+    },
+    {
+      label: 'flashcard.front',
+      max: QUESTION_TEXT_LIMITS.flashcardFront,
+      path: 'flashcard.front',
+      set: (q: Question, text: string) => ({ ...q, flashcard: { ...q.flashcard, front: text } }),
+    },
+    {
+      label: 'flashcard.back',
+      max: QUESTION_TEXT_LIMITS.flashcardBack,
+      path: 'flashcard.back',
+      set: (q: Question, text: string) => ({ ...q, flashcard: { ...q.flashcard, back: text } }),
+    },
+  ];
+
+  it('has the limits from the PROMPT 006 spec', () => {
+    expect(QUESTION_TEXT_LIMITS).toEqual({
+      stem: 1000,
+      option: 300,
+      explanation: 3000,
+      sourceRef: 300,
+      flashcardFront: 200,
+      flashcardBack: 500,
+      reviewedBy: 100,
+    });
+  });
+
+  describe.each(limits)('$label (max $max)', ({ label, max, path, set }) => {
+    it('accepts exactly the limit', () => {
+      expect(problemsOf(set(validQuestion(), 'Q'.repeat(max)))).toEqual([]);
+    });
+
+    it('accepts 1 character', () => {
+      expect(problemsOf(set(validQuestion(), 'Q'))).toEqual([]);
+    });
+
+    it('rejects the limit + 1, without echoing the text', () => {
+      const text = `${STEM_MARKER}${'Q'.repeat(max + 1 - STEM_MARKER.length)}`;
+      const problems = problemsOf(set(validQuestion(), text));
+      expect(problems).toEqual([`${path}: ${label} must be at most ${max} characters`]);
+      expect(problems.join('\n')).not.toContain(STEM_MARKER);
+    });
+  });
+
+  it('accepts reviewed_by at exactly 100 characters', () => {
+    const reviewed_by = 'R'.repeat(100);
+    expect(problemsOf({ ...validQuestion(), status: 'live', reviewed_by })).toEqual([]);
+  });
+
+  it('rejects reviewed_by at 101 characters', () => {
+    expect(problemsOf({ ...validQuestion(), reviewed_by: 'R'.repeat(101) })).toEqual([
+      'reviewed_by: reviewed_by must be at most 100 characters',
     ]);
   });
 });
