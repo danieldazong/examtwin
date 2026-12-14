@@ -35,28 +35,51 @@ excluded from ESLint and Prettier (and `website/` from the app's TypeScript proj
 
 ## Continuous integration (GitHub Actions)
 
-`.github/workflows/ci.yml` runs on every push and on pull requests to `main`. Older runs on the same
-branch are cancelled. It uses Node from `.nvmrc` (26) and read-only permissions.
+`.github/workflows/ci.yml` runs on every push to any branch, on pull requests to `main`, every
+Monday at 04:00 UTC, and on demand (**Actions** tab → **CI** → **Run workflow**). A newer push
+cancels an older run on the same branch. It uses Node from `.nvmrc` (26) and read-only
+permissions.
 
-| Job                           | What it runs                                                         | Fails when                                                                                                                             |
-| ----------------------------- | -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck, lint, format, test | `npm ci`, `npm run check`, `npm audit --omit=dev --audit-level=high` | A type, lint, format or test error, or a high/critical audit finding. The 20 moderate tooling findings are accepted and do not fail CI |
-| Secret scan (gitleaks)        | gitleaks over the full git history                                   | A secret-like string is found anywhere in history                                                                                      |
+| Job                           | What it runs                                                          | Fails when                                                                                                                              |
+| ----------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck, lint, format, test | `npm ci`, `npm run check`, `npm audit --omit=dev --audit-level=high`  | A type, lint, format or test error, or a high/critical audit finding in runtime dependencies. Accepted moderate findings do not fail CI |
+| Secret scan (gitleaks)        | Official `gitleaks/gitleaks-action` with the full history checked out | gitleaks finds a secret-like string in the commits it scans (see below)                                                                 |
+
+### What gitleaks scans
+
+- **Push and pull request runs:** only the new commits (the pushed range, or the pull request's
+  commits). The job checks out the full history, but the action limits the scan to those commits.
+- **Weekly and manual runs:** the whole git history of the branch.
+- GitHub runs scheduled workflows only from the default branch (`main`), so the weekly full scan
+  starts once this workflow is merged to `main`. Before that, run a full scan by hand with
+  **Run workflow** on the branch.
 
 ### Reading a failure
 
-1. Open the repository's **Actions** tab and click the failed run, then the red job.
-2. Expand the red step. The step name tells you the check: `npm run check` (shows which of
-   typecheck, lint, format or test failed), `npm audit`, or the gitleaks step.
-3. Reproduce locally with `npm run check`. For a format failure run `npm run format`.
-4. For a gitleaks failure, the log lists the rule and file. Treat it as a real leak: rotate the
-   secret first, then ask the owner before changing any history. Add a `.gitleaks.toml` allowlist
-   entry only for a proven false positive, with a comment explaining it.
+1. Open the repository's **Actions** tab, click the failed run, then the red job.
+2. Expand the red step. Each step is named:
+   - **Install dependencies** (`npm ci`): `package.json` and `package-lock.json` are out of sync,
+     or a package needs a different Node version. Run `npm install` locally, check the diff and
+     commit the lockfile. Do not change package versions without approval.
+   - **Run checks** (`npm run check`): the log shows which script failed (`typecheck`, `lint`,
+     `format:check` or `test`). Reproduce locally with `npm run check`. Fix formatting with
+     `npm run format`.
+   - **Audit runtime dependencies**: a high or critical advisory in an app (runtime) dependency.
+     Never run `npm audit fix --force`. Upgrade the Expo SDK as a set (see below) or report it to
+     the owner.
+   - **Scan for secrets**: gitleaks found something that looks like a secret. The job summary lists
+     the rule, file, line and commit (the value is redacted). Treat it as a real leak: rotate the
+     secret first, then ask the owner before changing any history. Add a `.gitleaks.toml`
+     allowlist entry only for a proven false positive, with a comment explaining it.
+   - **Check out** or **Set up Node**: usually a GitHub outage or a `.nvmrc` problem. Re-run the job
+     once; if it fails again, report it.
+3. After fixing, push again. The new run replaces the old one.
 
 ### Dependency updates
 
-Dependabot is enabled for GitHub Actions only (weekly). npm updates are deliberately not automated:
-Expo SDK packages must be upgraded together with `npx expo install --fix`, never one by one.
+Dependabot is enabled for GitHub Actions only (weekly, `chore:` commit prefix). npm updates are
+deliberately not automated: Expo SDK packages must be upgraded together with
+`npx expo install --fix`, never one by one.
 
 ## Current status
 
