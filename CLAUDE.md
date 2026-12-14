@@ -6,6 +6,12 @@
 - docs/DEVELOPMENT_STATUS.md says where the project is. Read it at the start of every session.
 - The approved UI is in /design. Match its layout, colours, typography, spacing and copy. Never make visual or navigation changes that are not in /design without approval.
 
+## Session start (every new session)
+1. Run git fetch --all.
+2. List branches with git branch -a and check for unmerged prompt-* branches on the remote.
+3. Read docs/DEVELOPMENT_STATUS.md.
+4. Report the current branch, any unmerged prompt branches, Node version and the last prompt before doing any work. If remote work exists that is not in your local branch, stop and ask.
+
 ## How we work
 - Work only on the current numbered prompt (PROMPT 001, 002, ...). Never expand scope or start the next milestone.
 - Plan before large changes. If a requirement is unclear or conflicts with the PRD or designs, stop and ask.
@@ -37,7 +43,7 @@ Expo (latest stable SDK), React Native, TypeScript strict, Expo Router (src/app)
 - Test unhappy paths: invalid input, unauthorized access, offline, duplicate requests, time running out.
 
 ## Git rules
-- Small, focused commits with conventional messages (feat:, fix:, chore:, docs:, test:).
+- Small, focused commits with conventional messages (feat:, fix:, chore:, docs:, test:, ci:).
 - Never commit .env files, keys or certificates. Check "git status" before every commit.
 - Never force-push, rewrite history or touch production without the owner's explicit approval.
 - Each prompt is done on its own branch named prompt-XXX-short-title, created from an up-to-date main.
