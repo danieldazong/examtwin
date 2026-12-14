@@ -3,9 +3,10 @@
 All decisions below were approved by the owner. Source: PRD section 13 and 13.1. Do not contradict
 them; if one looks wrong, raise it and ask.
 
-| ID           | Date       | Status   |
-| ------------ | ---------- | -------- |
-| D1-D12, 13.1 | 2026-12-11 | Approved |
+| ID           | Date       | Status            |
+| ------------ | ---------- | ----------------- |
+| D1-D12, 13.1 | 2026-12-11 | Approved          |
+| A10          | 2026-12-14 | Decided (no cost) |
 
 ## D1. Only free content ships in the app
 
@@ -117,3 +118,12 @@ them; if one looks wrong, raise it and ask.
   when access ends; one account-deletion server function (within 30 days); resolved error reports
   kept 12 months; question spreadsheet is the master source and no admin app at launch.
 - Reason: Owner scope and risk decisions for the first release.
+
+## A10. Branch protection
+
+- Date: 2026-12-14. Status: Decided (no cost).
+- Decision: Branch protection: no paid GitHub plan for now. Rule: each prompt on its own branch;
+  merge to main only after CI passes and the owner approves the report. Revisit when a second
+  developer joins.
+- Reason: Branch protection on a private repository needs a paid GitHub plan. With one developer,
+  the branch-per-prompt rule in CLAUDE.md and the CI checks give the same safeguard at no cost.

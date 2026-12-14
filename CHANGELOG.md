@@ -7,6 +7,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- CI work from PROMPT 003 and 003.1 merged to `main` by fast-forward; decision A10 (branch
+  protection: no paid GitHub plan for now) recorded in docs/DECISIONS.md (PROMPT 003.2).
 - GitHub Actions CI (PROMPT 003): `npm ci`, `npm run check` and a runtime dependency audit that
   fails only on high or critical findings, on every push and on pull requests to `main`. Read-only
   token, named steps, job timeouts, and a newer push cancels older runs on the same branch.

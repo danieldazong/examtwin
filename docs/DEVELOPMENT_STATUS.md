@@ -1,10 +1,12 @@
 # Development status
 
 - Current milestone: M0 Foundations
-- Last prompt completed: PROMPT 003.1 (CI corrections before merge), on top of PROMPT 003 (CI
-  pipeline and repository guardrails). Branch `prompt-003-ci` is pushed and awaiting CI and owner
-  approval; it is not merged to `main`
-- Next prompt: PROMPT 004 (not started; scope to be given by the owner)
+- Last prompt completed: PROMPT 003.2 (merge CI work and close M0 repository setup). The CI work
+  from PROMPT 003 and 003.1 is merged to `main` (fast-forward).
+- M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
+  endings, branch-per-prompt workflow).
+- Open M0 item: owner phone test in Expo Go. Must pass before M3.
+- Next prompt: PROMPT 004 (M1 Domain and exam engine)
 - Last updated: 2026-12-14
 
 ## State
@@ -55,12 +57,11 @@
 - PRD open questions still unresolved: PTCE domain counts vs. the official PTCB outline, store
   prices, and whether the app name may include "PTCB" (trademark advice needed before launch).
 - The `ExamTwin` brand and `com.examtwin.pharmacy` identifiers must be available in both stores.
-- Branch protection on `main` is not enabled (pending owner decision A10). Until then the
-  branch-per-prompt rule relies on discipline.
+- Branch protection on `main` is not enabled (decision A10: no paid GitHub plan for now). The
+  branch-per-prompt rule and CI are the safeguard; revisit when a second developer joins.
 
 ## Pending owner decisions
 
 - A9: light mode only for v1. Not yet recorded in docs/DECISIONS.md. It conflicts with the PRD,
   which lists dark mode in screen S14 and in the accessibility requirements; the PRD must be updated
-  if A9 is approved.
-- A10: branch protection on `main`.
+  if A9 is approved. Must be decided before M3.
