@@ -2,8 +2,14 @@ name: CI
 
 on:
   push:
+    branches: ['**']
   pull_request:
     branches: [main]
+  # gitleaks-action scans only the new commits on push and pull_request runs,
+  # and the whole history on these two events. Scheduled runs use main only.
+  schedule:
+    - cron: '0 4 * * 1' # Mondays 04:00 UTC
+  workflow_dispatch:
 
 # Least privilege: jobs can only read repository contents.
 permissions:
@@ -18,29 +24,38 @@ jobs:
   check:
     name: Typecheck, lint, format, test
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up Node (version from .nvmrc)
+        uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
-      - run: npm ci
-      - run: npm run check
+      - name: Install dependencies
+        run: npm ci
+      - name: Run checks
+        run: npm run check
       # Fails only on high or critical findings. The moderate tooling findings are
       # accepted and documented in docs/DEVELOPMENT_STATUS.md.
-      - run: npm audit --omit=dev --audit-level=high
+      - name: Audit runtime dependencies
+        run: npm audit --omit=dev --audit-level=high
 
   secret-scan:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@v7
+      - name: Check out full history
+        uses: actions/checkout@v7
         with:
-          fetch-depth: 0 # scan the full history
-      - uses: gitleaks/gitleaks-action@v3
+          fetch-depth: 0
+      - name: Scan for secrets
+        uses: gitleaks/gitleaks-action@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Keep the job read-only: no PR comments (would need pull-requests: write).
