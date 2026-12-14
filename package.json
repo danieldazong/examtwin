@@ -48,7 +48,9 @@
   "jest": {
     "preset": "jest-expo",
     "moduleNameMapper": {
-      "^@/(.*)$": "<rootDir>/src/$1"
+      "^@/(.*)$": "<rootDir>/src/$1",
+      "^@exams/(.*)$": "<rootDir>/exams/$1",
+      "^@fields/(.*)$": "<rootDir>/fields/$1"
     },
     "testPathIgnorePatterns": [
       "/node_modules/",

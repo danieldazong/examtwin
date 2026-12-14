@@ -4,7 +4,9 @@
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@exams/*": ["./exams/*"],
+      "@fields/*": ["./fields/*"]
     }
   },
   "include": ["**/*.ts", "**/*.tsx"],
