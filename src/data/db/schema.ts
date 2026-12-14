@@ -1,0 +1,164 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  foreignKey,
+  index,
+  integer,
+  primaryKey,
+  sqliteTable,
+  text,
+  unique,
+  uniqueIndex,
+} from 'drizzle-orm/sqlite-core';
+
+/**
+ * Local (on-device) tables. snake_case column names, epoch-millisecond integers for times, TEXT
+ * JSON for structured fields, 0/1 integers for booleans. Changing this file needs a new migration
+ * (docs/DEPLOYMENT.md); merged migrations are never edited.
+ */
+
+/** Which question bank version and tier is installed for each exam. */
+export const contentVersions = sqliteTable(
+  'content_versions',
+  {
+    examId: text('exam_id').primaryKey(),
+    bankVersion: integer('bank_version').notNull(),
+    tier: text('tier', { enum: ['free', 'premium'] }).notNull(),
+    installedAt: integer('installed_at').notNull(),
+  },
+  (t) => [check('content_versions_tier_check', sql`${t.tier} IN ('free', 'premium')`)],
+);
+
+export const questions = sqliteTable(
+  'questions',
+  {
+    id: text('id').primaryKey(),
+    examId: text('exam_id').notNull(),
+    domain: text('domain').notNull(),
+    subtopic: text('subtopic').notNull(),
+    questionType: text('question_type').notNull(),
+    stem: text('stem').notNull(),
+    optionsJson: text('options_json').notNull(),
+    correctIndex: integer('correct_index').notNull(),
+    explanation: text('explanation').notNull(),
+    sourceRef: text('source_ref').notNull(),
+    flashcardFront: text('flashcard_front').notNull(),
+    flashcardBack: text('flashcard_back').notNull(),
+    difficulty: text('difficulty').notNull(),
+    status: text('status').notNull(),
+    reviewedBy: text('reviewed_by').notNull(),
+    version: integer('version').notNull(),
+  },
+  (t) => [
+    index('questions_exam_idx').on(t.examId),
+    index('questions_exam_domain_subtopic_idx').on(t.examId, t.domain, t.subtopic),
+  ],
+);
+
+export const examForms = sqliteTable(
+  'exam_forms',
+  {
+    id: text('id').primaryKey(),
+    examId: text('exam_id').notNull(),
+    number: integer('number').notNull(),
+    isFree: integer('is_free', { mode: 'boolean' }).notNull(),
+  },
+  (t) => [
+    unique('exam_forms_exam_number_unique').on(t.examId, t.number),
+    check('exam_forms_is_free_check', sql`${t.isFree} IN (0, 1)`),
+  ],
+);
+
+export const examFormItems = sqliteTable(
+  'exam_form_items',
+  {
+    formId: text('form_id').notNull(),
+    position: integer('position').notNull(),
+    questionId: text('question_id').notNull(),
+    isPretest: integer('is_pretest', { mode: 'boolean' }).notNull(),
+  },
+  (t) => [
+    primaryKey({ name: 'exam_form_items_pk', columns: [t.formId, t.position] }),
+    unique('exam_form_items_form_question_unique').on(t.formId, t.questionId),
+    index('exam_form_items_question_idx').on(t.questionId),
+    foreignKey({
+      name: 'exam_form_items_form_fk',
+      columns: [t.formId],
+      foreignColumns: [examForms.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'exam_form_items_question_fk',
+      columns: [t.questionId],
+      foreignColumns: [questions.id],
+    }),
+    check('exam_form_items_is_pretest_check', sql`${t.isPretest} IN (0, 1)`),
+  ],
+);
+
+export const ATTEMPT_MODES = ['simulation', 'practice'] as const;
+
+/** One exam attempt. session_json is the engine session (D17); the other columns summarise it. */
+export const attempts = sqliteTable(
+  'attempts',
+  {
+    id: text('id').primaryKey(),
+    examId: text('exam_id').notNull(),
+    formId: text('form_id'),
+    mode: text('mode', { enum: ATTEMPT_MODES }).notNull(),
+    status: text('status').notNull(),
+    startedAt: integer('started_at').notNull(),
+    endsAt: integer('ends_at'),
+    submittedAt: integer('submitted_at'),
+    abandonedAt: integer('abandoned_at'),
+    /** Score in tenths of a percent (750 = 75.0%), or null when not scored. */
+    scorePct: integer('score_pct'),
+    sessionJson: text('session_json').notNull(),
+    schemaVersion: integer('schema_version').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    index('attempts_exam_status_idx').on(t.examId, t.status),
+    index('attempts_exam_started_idx').on(t.examId, t.startedAt),
+    check('attempts_mode_check', sql`${t.mode} IN ('simulation', 'practice')`),
+  ],
+);
+
+/** The exams the user has picked. At most one row has is_current = 1. */
+export const userExams = sqliteTable(
+  'user_exams',
+  {
+    examId: text('exam_id').primaryKey(),
+    isCurrent: integer('is_current', { mode: 'boolean' }).notNull(),
+    /** ISO calendar date (YYYY-MM-DD), or null. */
+    examDate: text('exam_date'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (t) => [
+    check('user_exams_is_current_check', sql`${t.isCurrent} IN (0, 1)`),
+    uniqueIndex('user_exams_one_current_idx')
+      .on(t.isCurrent)
+      .where(sql`${t.isCurrent} = 1`),
+  ],
+);
+
+export const OUTBOX_STATUSES = ['pending', 'sent', 'failed'] as const;
+
+/** Changes waiting to be sent to the server. Table only; sync comes later (D4). */
+export const outbox = sqliteTable(
+  'outbox',
+  {
+    id: text('id').primaryKey(),
+    entity: text('entity').notNull(),
+    operation: text('operation').notNull(),
+    payloadJson: text('payload_json').notNull(),
+    createdAt: integer('created_at').notNull(),
+    attemptCount: integer('attempt_count').notNull().default(0),
+    lastError: text('last_error'),
+    status: text('status', { enum: OUTBOX_STATUSES }).notNull().default('pending'),
+  },
+  (t) => [
+    index('outbox_status_created_idx').on(t.status, t.createdAt),
+    check('outbox_status_check', sql`${t.status} IN ('pending', 'sent', 'failed')`),
+  ],
+);
