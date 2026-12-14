@@ -1,8 +1,8 @@
 # Development status
 
 - Current milestone: M1 Domain and exam engine
-- Last prompt completed: PROMPT 005 (exam engine). CI passed on the branch and the owner approved;
-  merged to `main` by fast-forward.
+- Last prompt completed: PROMPT 005 (exam engine). CI passed on the branch and on `main`; the owner
+  approved it with conditions (see "Carried items from reviews"); merged to `main` by fast-forward.
 - PROMPT 004 (config and question schemas) was approved with conditions (see "Carried items from
   reviews") and merged to `main`.
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
@@ -30,8 +30,7 @@
 - Documentation set complete (see docs/README.md).
 - Private GitHub repository connected; `main` is pushed and tracks `origin/main`.
 - GitHub Actions CI (`npm run check`, high/critical runtime audit) and a gitleaks secret scan run on
-  every push and on pull requests to `main` (first run to be confirmed by the owner in the Actions
-  tab). gitleaks scans the new commits on push and pull request runs, and the full history on the
+  every push and on pull requests to `main`. gitleaks scans the new commits on push and pull request runs, and the full history on the
   weekly (Mondays 04:00 UTC, from `main` only) and manual runs. Dependabot covers GitHub Actions
   only.
 - Line endings are LF (`.gitattributes`). `tsconfig.json` is stable under Expo tooling (typed routes are off).
@@ -71,6 +70,12 @@
 From the PROMPT 004 review (approved with conditions):
 
 - Question id pattern and text length limits in the question schema: PROMPT 006.
+
+From the PROMPT 005 review (approved with conditions), carried into PROMPT 006:
+
+- An "abandoned" session status (PRD F1).
+- JSON-safe sessions with a strict restore schema.
+- Question id pattern and text length limits (also carried from PROMPT 004).
 - Production builds must fail if `EXPO_PUBLIC_FIELD_ID` is unset: M11 release checklist.
 - Call the config loader at app startup: M3.
 
