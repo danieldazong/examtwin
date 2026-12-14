@@ -1,7 +1,7 @@
 # Architecture
 
-Source: PRD sections 6, 7 and 13. Section 13 overrides earlier sections. Nothing below is built
-yet (milestone M0); this describes the target design.
+Source: PRD sections 6, 7 and 13. Section 13 overrides earlier sections. This describes the target
+design. Built so far: the config system (below). Everything else is not built yet.
 
 ## Principles
 
@@ -32,6 +32,49 @@ yet (milestone M0); this describes the target design.
 
 External services: Supabase (Postgres, Auth, Storage, Edge Functions), RevenueCat, Sentry, PostHog,
 Resend (auth emails via Supabase SMTP), EAS (build, submit, update), GitHub Actions (CI).
+
+## Config system (built in PROMPT 004)
+
+Every exam and field value comes from a config file, checked with zod (D6). `/src` holds only the
+schemas and the loader; it never names a real exam or field.
+
+| Part            | Location                            | What it does                                                                                                                                   |
+| --------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Exam schema     | `src/config/schemas/examConfig.ts`  | Counts, minutes, options, simulations, free tier, readiness bands, disclaimer, domains and subtopics, plus cross-field rules                   |
+| Field schema    | `src/config/schemas/fieldConfig.ts` | App name, exam list, RevenueCat entitlement and product ids, support email                                                                     |
+| Question schema | `src/config/schemas/question.ts`    | PRD section 5 format, plus `validateQuestionForExam` (exam, domain, subtopic and option count match the exam)                                  |
+| Exam configs    | `exams/<id>/exam.config.ts`         | One per exam, typed with `satisfies ExamConfig`                                                                                                |
+| Field configs   | `fields/<id>/field.config.ts`       | One per field app, typed with `satisfies FieldConfig`                                                                                          |
+| Registries      | `exams/index.ts`, `fields/index.ts` | Plain objects keyed by id, with static imports (D13). `fields/index.ts` also names the default field                                           |
+| Loader          | `src/config/activeField.ts`         | Reads `EXPO_PUBLIC_FIELD_ID`, validates the field and every exam it lists, and returns typed configs or throws one error listing every problem |
+
+Rules:
+
+- Types are inferred from the zod schemas (`z.infer`); they are never written by hand.
+- Config objects are strict: an unknown key is an error, so typos and stray values (such as a key
+  that does not belong in a config) fail loudly. Configs hold public identifiers only, never secrets.
+- The loader looks ids up as own properties only, cuts long ids short in error messages, and reads
+  no environment value other than `EXPO_PUBLIC_FIELD_ID`.
+- An exam's `blueprintVerified` flag stays `false` until its domains and subtopics are checked
+  against the exam body's official outline (D14).
+- Path aliases: `@/*` (src), `@exams/*` and `@fields/*`, in `tsconfig.json` and the Jest mapper.
+  Metro resolves them through Expo's tsconfig paths support.
+- Tests that name real exams or fields live in `test/config/`; the fake exam fixture lives in
+  `test/fixtures/`. Nothing in `test/` is imported by the app, so it is not bundled.
+
+Adding a new exam:
+
+1. Create `exams/<id>/exam.config.ts` exporting a config that `satisfies ExamConfig`, with
+   `blueprintVerified: false` and the exam's own disclaimer.
+2. Add it to `exams/index.ts` under the same id.
+3. Add the id to the `examIds` of the field app that carries it.
+4. Run `npm run check`. The shipped-config tests validate every registry entry.
+
+Adding a new field app:
+
+1. Create `fields/<id>/field.config.ts` exporting a config that `satisfies FieldConfig`.
+2. Add it to `fields/index.ts` under the same id.
+3. Build with `EXPO_PUBLIC_FIELD_ID=<id>` (EAS build profiles will set this in a later milestone).
 
 ## Data flows
 

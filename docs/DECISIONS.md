@@ -7,6 +7,7 @@ them; if one looks wrong, raise it and ask.
 | ------------ | ---------- | ----------------- |
 | D1-D12, 13.1 | 2026-12-11 | Approved          |
 | A10          | 2026-12-14 | Decided (no cost) |
+| D13, D14     | 2026-12-14 | Approved          |
 
 ## D1. Only free content ships in the app
 
@@ -127,3 +128,26 @@ them; if one looks wrong, raise it and ask.
   developer joins.
 - Reason: Branch protection on a private repository needs a paid GitHub plan. With one developer,
   the branch-per-prompt rule in CLAUDE.md and the CI checks give the same safeguard at no cost.
+
+## D13. Static config registry
+
+- Date: 2026-12-14. Status: Approved (PROMPT 004).
+- Decision: Exam and field configs are TypeScript files listed in plain registry objects
+  (`exams/index.ts`, `fields/index.ts`) with static imports, keyed by id. No dynamic imports by
+  string and no configs fetched at runtime. The loader picks the field with `EXPO_PUBLIC_FIELD_ID`
+  and validates it and its exams with zod (D6).
+- Reason: Metro can only bundle modules it can see statically, so dynamic imports by string are
+  unreliable in React Native. Static imports give compile-time type checks (`satisfies`), work
+  offline on first launch, and make every config visible to the tests. A bad config fails the tests
+  and the loader instead of failing in a user's exam.
+
+## D14. blueprintVerified gate
+
+- Date: 2026-12-14. Status: Approved (PROMPT 004).
+- Decision: Every exam config has a `blueprintVerified` flag. It stays `false` until the
+  domains, scored counts and subtopics have been checked against the exam body's official content
+  outline and the owner has approved the check. The PTCE starts at `false` because its subtopics
+  come from the designs and its domain counts from third-party sites (PRD section 2).
+- Reason: Questions are mapped to domains and subtopics, so a wrong outline means a wrong question
+  bank. The flag makes the unverified state visible in code and tests, so content cannot go live on
+  an unchecked outline by accident.
