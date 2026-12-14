@@ -1,0 +1,345 @@
+import { and, desc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+
+import { contentIdSchema, formatZodIssues, slugSchema } from '@/config/schemas/common';
+import {
+  isPlainJson,
+  restoreSession,
+  SESSION_STATUSES,
+  storedSessionSchema,
+  type ExamSession,
+  type RestoreError,
+} from '@/engine';
+
+import type { AppDatabase } from '../db/database';
+import { ATTEMPT_MODES, attempts } from '../db/schema';
+import { createContentRepository } from './contentRepository';
+import { DATABASE_ERROR_MESSAGE, failure, isEpochMs, type Failure } from './shared';
+
+export type AttemptMode = (typeof ATTEMPT_MODES)[number];
+
+export type AttemptErrorCode =
+  | 'invalid_input'
+  | 'attempt_conflict'
+  | 'attempt_locked'
+  | 'database_error'
+  | 'not_found'
+  | 'content_missing'
+  | 'invalid_stored_data'
+  | 'invalid_session'
+  | 'summary_mismatch';
+
+export type AttemptFailure = Failure<AttemptErrorCode> & {
+  /** Present for 'invalid_session': why restoreSession refused the stored session. */
+  readonly restoreError?: RestoreError;
+};
+
+/** The summary columns of an attempt. No answers and no question data. */
+export interface AttemptSummary {
+  readonly id: string;
+  readonly examId: string;
+  readonly formId: string | null;
+  readonly mode: AttemptMode;
+  readonly status: ExamSession['status'];
+  readonly startedAt: number;
+  readonly endsAt: number | null;
+  readonly submittedAt: number | null;
+  readonly abandonedAt: number | null;
+  /** Tenths of a percent (750 = 75.0%), or null when not scored. */
+  readonly scorePct: number | null;
+  readonly updatedAt: number;
+}
+
+export type AttemptReadResult =
+  | {
+      readonly ok: true;
+      readonly attempt: AttemptSummary;
+      readonly session: ExamSession;
+      /** True when the session is in progress but time is up: submit it at once (D17). */
+      readonly mustAutoSubmit: boolean;
+    }
+  | AttemptFailure;
+
+export interface SaveSessionOptions {
+  /** The attempt id (a UUID from the injected id generator). */
+  readonly id: string;
+  /** Epoch milliseconds, stored as updated_at. */
+  readonly now: number;
+  /** Score in tenths of a percent, only for a submitted session. */
+  readonly scorePct?: number | null;
+}
+
+export interface ReadOptions {
+  /** The exam's config (untrusted; restoreSession validates it). */
+  readonly examConfig: unknown;
+  /** Epoch milliseconds, used to decide mustAutoSubmit. */
+  readonly now: number;
+}
+
+export interface AttemptRepository {
+  /** Saves (inserts or updates) a simulation session by id, with its summary columns. */
+  saveSession(
+    session: ExamSession,
+    options: SaveSessionOptions,
+  ): { readonly ok: true } | AttemptFailure;
+  /** Reads one attempt and restores its session through the engine (stored data is untrusted). */
+  getAttempt(id: string, options: ReadOptions): AttemptReadResult;
+  /** The latest in-progress simulation for an exam, restored, or null if there is none. */
+  getActiveSimulation(examId: string, options: ReadOptions): AttemptReadResult | null;
+  /** Attempt summaries for an exam, newest first. */
+  listAttempts(
+    examId: string,
+    options: { readonly limit: number },
+  ): { readonly ok: true; readonly attempts: readonly AttemptSummary[] } | AttemptFailure;
+}
+
+export const MAX_LIST_LIMIT = 100;
+
+const uuidSchema = z.uuid('must be a UUID');
+
+const saveOptionsSchema = z.object({
+  id: uuidSchema,
+  now: z.number().refine(isEpochMs, 'must be a whole number of milliseconds since the epoch'),
+  scorePct: z.number().int('must be a whole number').min(0).max(1000).nullable().optional(),
+});
+
+const nullableEpoch = z.number().refine(isEpochMs).nullable();
+
+const summarySchema = z.object({
+  id: uuidSchema,
+  examId: slugSchema,
+  formId: contentIdSchema.nullable(),
+  mode: z.enum(ATTEMPT_MODES),
+  status: z.enum(SESSION_STATUSES),
+  startedAt: z.number().refine(isEpochMs),
+  endsAt: nullableEpoch,
+  submittedAt: nullableEpoch,
+  abandonedAt: nullableEpoch,
+  scorePct: z.number().int().min(0).max(1000).nullable(),
+  updatedAt: z.number().refine(isEpochMs),
+});
+
+const SCORED_STATUSES: ReadonlySet<string> = new Set(['submitted', 'expired_submitted']);
+
+type AttemptRow = typeof attempts.$inferSelect;
+
+function rowValues(
+  session: ExamSession,
+  options: SaveSessionOptions,
+): typeof attempts.$inferInsert {
+  return {
+    id: options.id,
+    examId: session.examId,
+    formId: session.formId,
+    mode: 'simulation',
+    status: session.status,
+    startedAt: session.startedAt,
+    endsAt: session.endsAt,
+    submittedAt: session.submittedAt,
+    abandonedAt: session.abandonedAt,
+    scorePct: options.scorePct ?? null,
+    sessionJson: JSON.stringify(session),
+    schemaVersion: session.schemaVersion,
+    updatedAt: options.now,
+  };
+}
+
+/** Checks the session and options before anything is written. */
+function checkSave(session: ExamSession, options: SaveSessionOptions): AttemptFailure | null {
+  const parsedOptions = saveOptionsSchema.safeParse(options);
+  if (!parsedOptions.success) {
+    return failure(
+      'invalid_input',
+      'the save options are not valid',
+      formatZodIssues(parsedOptions.error),
+    );
+  }
+  if (!isPlainJson(session)) return failure('invalid_input', 'the session is not plain JSON data');
+  const parsedSession = storedSessionSchema.safeParse(session);
+  if (!parsedSession.success) {
+    return failure(
+      'invalid_input',
+      'the session is not valid',
+      formatZodIssues(parsedSession.error),
+    );
+  }
+  const scorePct = options.scorePct ?? null;
+  if (scorePct !== null && !SCORED_STATUSES.has(session.status)) {
+    return failure(
+      'invalid_input',
+      `a score can only be saved for a submitted session, not "${session.status}"`,
+    );
+  }
+  return null;
+}
+
+/** An existing attempt may only be updated with the same identity, and only while in progress. */
+function checkExisting(
+  existing: AttemptRow,
+  next: typeof attempts.$inferInsert,
+): AttemptFailure | null {
+  if (
+    existing.examId !== next.examId ||
+    existing.formId !== next.formId ||
+    existing.startedAt !== next.startedAt
+  ) {
+    return failure('attempt_conflict', 'the attempt id already belongs to a different session');
+  }
+  if (existing.status !== 'in_progress' && existing.sessionJson !== next.sessionJson) {
+    return failure('attempt_locked', `the attempt is ${existing.status}; it can no longer change`);
+  }
+  return null;
+}
+
+/** The summary columns must agree with the restored session. */
+function summaryMatches(summary: AttemptSummary, session: ExamSession, row: AttemptRow): boolean {
+  return (
+    summary.examId === session.examId &&
+    summary.formId === session.formId &&
+    summary.status === session.status &&
+    summary.startedAt === session.startedAt &&
+    summary.endsAt === session.endsAt &&
+    summary.submittedAt === session.submittedAt &&
+    summary.abandonedAt === session.abandonedAt &&
+    row.schemaVersion === session.schemaVersion &&
+    (summary.scorePct === null || SCORED_STATUSES.has(session.status))
+  );
+}
+
+export function createAttemptRepository(deps: { readonly db: AppDatabase }): AttemptRepository {
+  const { db } = deps;
+  // Questions and forms are read through the content repository, so they are validated too.
+  const content = createContentRepository({
+    db,
+    clock: () => 0, // never used: this instance only reads
+    getExamConfig: () => undefined,
+  });
+
+  function restoreRow(row: AttemptRow, options: ReadOptions): AttemptReadResult {
+    const summary = summarySchema.safeParse(row);
+    if (!summary.success) {
+      return failure(
+        'invalid_stored_data',
+        'the stored attempt summary is not valid',
+        formatZodIssues(summary.error),
+      );
+    }
+    if (summary.data.formId === null) {
+      return failure('invalid_stored_data', 'the stored simulation attempt has no form');
+    }
+    const form = content.getFormById(summary.data.formId);
+    if (!form.ok) return failure('invalid_stored_data', form.error.message, form.error.problems);
+    if (form.form === null) {
+      return failure('content_missing', `form "${summary.data.formId}" is not installed`);
+    }
+    const loaded = content.getQuestionsByIds(form.form.items.map((item) => item.questionId));
+    if (loaded.invalid.length > 0) {
+      return failure(
+        'invalid_stored_data',
+        `${loaded.invalid.length} stored question(s) are not valid`,
+        loaded.invalid.flatMap((q) => q.problems.map((p) => `question "${q.id}": ${p}`)),
+      );
+    }
+    if (loaded.missing.length > 0) {
+      return failure(
+        'content_missing',
+        `${loaded.missing.length} question(s) of form "${form.form.id}" are not installed`,
+      );
+    }
+    const restored = restoreSession({
+      stored: row.sessionJson,
+      form: form.form,
+      examConfig: options.examConfig,
+      questionsById: new Map(loaded.questions.map((q) => [q.id, q] as const)),
+      now: options.now,
+    });
+    if (!restored.ok) {
+      return {
+        ...failure('invalid_session', restored.error.message),
+        restoreError: restored.error,
+      };
+    }
+    if (!summaryMatches(summary.data, restored.session, row)) {
+      return failure('summary_mismatch', 'the stored attempt summary does not match its session');
+    }
+    return {
+      ok: true,
+      attempt: summary.data,
+      session: restored.session,
+      mustAutoSubmit: restored.mustAutoSubmit,
+    };
+  }
+
+  return {
+    saveSession(session, options) {
+      const problem = checkSave(session, options);
+      if (problem !== null) return problem;
+      const values = rowValues(session, options);
+      try {
+        return db.transaction((tx) => {
+          const existing = tx.select().from(attempts).where(eq(attempts.id, options.id)).get();
+          const blocked = existing === undefined ? null : checkExisting(existing, values);
+          if (blocked !== null) return blocked;
+          tx.insert(attempts)
+            .values(values)
+            .onConflictDoUpdate({ target: attempts.id, set: values })
+            .run();
+          return { ok: true } as const;
+        });
+      } catch {
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
+    },
+
+    getAttempt(id, options) {
+      if (!uuidSchema.safeParse(id).success)
+        return failure('invalid_input', 'the attempt id must be a UUID');
+      const row = db.select().from(attempts).where(eq(attempts.id, id)).get();
+      if (row === undefined) return failure('not_found', 'no attempt has this id');
+      return restoreRow(row, options);
+    },
+
+    getActiveSimulation(examId, options) {
+      const row = db
+        .select()
+        .from(attempts)
+        .where(
+          and(
+            eq(attempts.examId, examId),
+            eq(attempts.mode, 'simulation'),
+            eq(attempts.status, 'in_progress'),
+          ),
+        )
+        .orderBy(desc(attempts.startedAt))
+        .limit(1)
+        .get();
+      return row === undefined ? null : restoreRow(row, options);
+    },
+
+    listAttempts(examId, options) {
+      if (!Number.isInteger(options.limit) || options.limit < 1 || options.limit > MAX_LIST_LIMIT) {
+        return failure('invalid_input', `limit must be a whole number from 1 to ${MAX_LIST_LIMIT}`);
+      }
+      const rows = db
+        .select()
+        .from(attempts)
+        .where(eq(attempts.examId, examId))
+        .orderBy(desc(attempts.startedAt))
+        .limit(options.limit)
+        .all();
+      const summaries: AttemptSummary[] = [];
+      for (const row of rows) {
+        const parsed = summarySchema.safeParse(row);
+        if (!parsed.success) {
+          return failure(
+            'invalid_stored_data',
+            'a stored attempt summary is not valid',
+            formatZodIssues(parsed.error),
+          );
+        }
+        summaries.push(parsed.data);
+      }
+      return { ok: true, attempts: summaries };
+    },
+  };
+}
