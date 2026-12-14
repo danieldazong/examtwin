@@ -1,8 +1,8 @@
 # Development status
 
-- Current milestone: M1 Domain and exam engine: complete (PROMPT 006). Next: M2 Local data layer.
-- Last prompt completed: PROMPT 006 (engine completion and development content), on branch
-  `prompt-006-engine-completion`. Awaiting CI on the branch and the owner's review; not merged.
+- Current milestone: M2 Local data layer. M1 Domain and exam engine is complete (PROMPT 006).
+- Last prompt completed: PROMPT 006 (engine completion and development content). CI passed on the
+  branch; the owner approved it with conditions (see "Carried items from reviews").
 - PROMPT 005 (exam engine) was approved with conditions (carried into PROMPT 006, now done) and
   merged to `main` by fast-forward.
 - PROMPT 004 (config and question schemas) was approved with conditions (see "Carried items from
@@ -87,6 +87,16 @@ From the PROMPT 005 review (approved with conditions), done in PROMPT 006:
 - An "abandoned" session status (PRD F1): `abandon`.
 - JSON-safe sessions with a strict restore schema: `restoreSession`, `storedSessionSchema` (D17).
 - Question id pattern and text length limits (also carried from PROMPT 004).
+
+From the PROMPT 006 review (approved with conditions):
+
+- Duplicate-option rule must keep letter case (Tall Man pairs such as hydrOXYzine and hydrALAZINE
+  must be valid): PROMPT 007.
+- Policy for a phone clock set back before a session's `startedAt`: PROMPT 008.
+- Content style guide and a "correct option is the longest" check: M7.
+- Confirm dilution calculations are in the 2026 PTCE outline: blueprint check (D14).
+- Sample FED-D010's stem must ask which count method the DEA permits, not which is "required":
+  fixed in the dev content in this review commit.
 
 Still open:
 
