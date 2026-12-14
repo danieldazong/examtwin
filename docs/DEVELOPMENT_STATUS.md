@@ -1,9 +1,11 @@
 # Development status
 
 - Current milestone: M0 Foundations
-- Last prompt completed: PROMPT 003 (CI pipeline and repository guardrails). Branch `prompt-003-ci` is pushed and awaiting owner approval; it is not merged to `main`
+- Last prompt completed: PROMPT 003.1 (CI corrections before merge), on top of PROMPT 003 (CI
+  pipeline and repository guardrails). Branch `prompt-003-ci` is pushed and awaiting CI and owner
+  approval; it is not merged to `main`
 - Next prompt: PROMPT 004 (not started; scope to be given by the owner)
-- Last updated: 2026-12-11
+- Last updated: 2026-12-14
 
 ## State
 
@@ -15,15 +17,21 @@
   and tests.
 - Documentation set complete (see docs/README.md).
 - Private GitHub repository connected; `main` is pushed and tracks `origin/main`.
-- GitHub Actions CI (`npm run check`, high/critical audit) and a gitleaks full-history scan run on every push (first run to be confirmed by the owner in the Actions tab). Dependabot covers GitHub Actions only.
+- GitHub Actions CI (`npm run check`, high/critical runtime audit) and a gitleaks secret scan run on
+  every push and on pull requests to `main` (first run to be confirmed by the owner in the Actions
+  tab). gitleaks scans the new commits on push and pull request runs, and the full history on the
+  weekly (Mondays 04:00 UTC, from `main` only) and manual runs. Dependabot covers GitHub Actions
+  only.
 - Line endings are LF (`.gitattributes`). `tsconfig.json` is stable under Expo tooling (typed routes are off).
-- Not set up yet: CI (GitHub Actions), EAS, Supabase, RevenueCat, Sentry, PostHog, Zustand, Drizzle,
+- Not set up yet: EAS, Supabase, RevenueCat, Sentry, PostHog, Zustand, Drizzle,
   zod, Maestro.
 
 ## Known issues
 
-- 20 moderate `npm audit` findings in tooling (minimatch/glob in Jest and Expo build tools):
-  accepted. Recheck at each milestone and never use `npm audit fix --force`.
+- `npm audit` (2026-12-14): 22 moderate in total, 20 in runtime dependencies; none high or
+  critical (minimatch/glob in Jest and Expo build tools). Accepted. CI fails only on high or
+  critical findings in runtime dependencies. Recheck at each milestone and never use
+  `npm audit fix --force`.
 - The app icon and splash image are Expo template placeholders and must be replaced with ExamTwin
   artwork before any store build.
 - `react-dom` is installed because Expo Router lists it as an optional peer; the web version is
@@ -35,6 +43,11 @@
 - `tsconfig.json` has `"types": ["jest"]` globally; scope it to tests in M1.
 - `supabase/functions` must be excluded from `tsconfig.json` in M6.
 - Placeholder icons and the unused `expo-status-bar` dependency are to be handled in M3.
+- Typed routes (`experiments.typedRoutes` in `app.json`) are off. If they are turned on, `expo start`
+  will add `.expo/types/**/*.ts` and `expo-env.d.ts` back to `tsconfig.json#include` and generate
+  `expo-env.d.ts`. That change is expected and must be committed; `expo-env.d.ts` itself stays
+  git-ignored, as Expo recommends. While typed routes are off, Expo removes those entries, which is
+  why `tsconfig.json` does not list them.
 
 ## Open risks
 
@@ -42,4 +55,12 @@
 - PRD open questions still unresolved: PTCE domain counts vs. the official PTCB outline, store
   prices, and whether the app name may include "PTCB" (trademark advice needed before launch).
 - The `ExamTwin` brand and `com.examtwin.pharmacy` identifiers must be available in both stores.
-- Branch protection is not enabled; the branch-per-prompt rule relies on discipline until the owner sets it (not part of PROMPT 003).
+- Branch protection on `main` is not enabled (pending owner decision A10). Until then the
+  branch-per-prompt rule relies on discipline.
+
+## Pending owner decisions
+
+- A9: light mode only for v1. Not yet recorded in docs/DECISIONS.md. It conflicts with the PRD,
+  which lists dark mode in screen S14 and in the accessibility requirements; the PRD must be updated
+  if A9 is approved.
+- A10: branch protection on `main`.

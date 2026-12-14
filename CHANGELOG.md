@@ -7,10 +7,15 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
-- GitHub Actions CI (`npm run check`, high/critical dependency audit) and a gitleaks secret scan of
-  the full history; Dependabot for GitHub Actions only (PROMPT 003).
-- `.gitattributes` enforcing LF line endings; Prettier `endOfLine: lf`.
-- Branch-per-prompt workflow documented in CLAUDE.md and README.md.
+- GitHub Actions CI (PROMPT 003): `npm ci`, `npm run check` and a runtime dependency audit that
+  fails only on high or critical findings, on every push and on pull requests to `main`. Read-only
+  token, named steps, job timeouts, and a newer push cancels older runs on the same branch.
+- gitleaks secret scan (PROMPT 003): scans the new commits on push and pull request runs, and the
+  full history on a weekly run (Mondays 04:00 UTC, from `main` only) and on manual runs.
+- Dependabot for GitHub Actions only, weekly, with the `chore:` prefix (PROMPT 003).
+- `.gitattributes` enforcing LF line endings (PROMPT 003).
+- Branch-per-prompt workflow and a session-start checklist in CLAUDE.md; "Branching and CI" in
+  README.md (PROMPT 003).
 - Project initialization (PROMPT 001, milestone M0): Expo SDK 58 app with TypeScript (strict,
   `noUncheckedIndexedAccess`), Expo Router in `src/app`, and a placeholder "ExamTwin" screen.
 - App config for ExamTwin Pharmacy (`com.examtwin.pharmacy`, portrait only, phone only).
@@ -19,7 +24,14 @@ All notable changes to this project are recorded here. The format follows
 - Documentation set: README, CLAUDE.md, `.env.example` and the files in `docs/`.
 - `.gitignore` covering env files, signing keys and certificates.
 
+### Changed
+
+- Prettier `endOfLine` set to `lf` (PROMPT 003).
+- `ci:` added to the allowed commit prefixes in CLAUDE.md (PROMPT 003).
+
 ### Fixed
 
+- `npm run check` failed on Windows checkouts (`core.autocrlf=true`) because files had CRLF line
+  endings; `.gitattributes` now forces LF (PROMPT 003).
 - `tsconfig.json` is now stored in the form Expo expects when typed routes are off, so `expo lint`
   and `expo start` no longer rewrite it (PROMPT 003).
