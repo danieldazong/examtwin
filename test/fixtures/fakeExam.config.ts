@@ -1,0 +1,58 @@
+/**
+ * Test-only exam that differs from the PTCE in every count. It lives outside /exams and is never
+ * imported by app code, so it is not part of the app bundle.
+ */
+import type { ExamConfig } from '@/config/schemas/examConfig';
+import type { FieldConfig } from '@/config/schemas/fieldConfig';
+
+export const fakeExamConfig = {
+  id: 'fake',
+  field: 'fakefield',
+  name: 'Fake Exam',
+  examBody: 'Fake Exam Board',
+  format: 'fixed',
+  totalQuestions: 20,
+  unscoredQuestions: 0,
+  minutes: 30,
+  optionsPerQuestion: 4,
+  simulationsCount: 3,
+  freeSimulations: [1],
+  readinessBands: { ready: 80, close: 60 },
+  calculatorAllowed: false,
+  blueprintVerified: true,
+  disclaimer: 'Test fixture only. Not a real exam.',
+  freeTier: { dailyPracticeQuestions: 5, flashcardsPerDomain: 10 },
+  domains: [
+    {
+      id: 'alpha',
+      name: 'Alpha',
+      scored: 12,
+      subtopics: [
+        { id: 'alpha-one', name: 'Alpha one' },
+        { id: 'alpha-two', name: 'Alpha two' },
+      ],
+    },
+    {
+      id: 'beta',
+      name: 'Beta',
+      scored: 8,
+      subtopics: [
+        { id: 'beta-one', name: 'Beta one' },
+        { id: 'beta-two', name: 'Beta two' },
+      ],
+    },
+  ],
+} satisfies ExamConfig;
+
+export const fakeFieldConfig = {
+  id: 'fakefield',
+  displayName: 'Fake Field',
+  examIds: ['fake'],
+  entitlementId: 'fakefield_full',
+  productIds: {
+    oneMonth: 'fake_1m',
+    threeMonths: 'fake_3m',
+    twelveMonths: 'fake_12m',
+  },
+  supportEmail: 'support@example.com',
+} satisfies FieldConfig;
