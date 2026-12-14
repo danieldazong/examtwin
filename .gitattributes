@@ -1,3 +1,5 @@
+# Store and check out text files with LF line endings on every OS.
+# This overrides each developer's core.autocrlf setting (true on Windows by default).
 * text=auto eol=lf
 
 # Binary files
