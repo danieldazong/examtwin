@@ -1,9 +1,8 @@
 # Development status
 
 - Current milestone: M1 Domain and exam engine
-- Last prompt completed: PROMPT 004 (config and question schemas). Branch
-  `prompt-004-config-schemas` is pushed and awaiting CI and owner approval; it is not merged to
-  `main`.
+- Last prompt completed: PROMPT 004 (config and question schemas). CI passed on the branch and the
+  owner approved; merged to `main` by fast-forward.
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - Open M0 item: owner phone test in Expo Go. Must pass before M3.
