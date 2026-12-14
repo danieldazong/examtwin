@@ -1,0 +1,2027 @@
+[
+  {
+    "id": "MED-D001",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "question_type": "single_choice",
+    "stem": "What is the generic name of Lipitor?",
+    "options": ["Atorvastatin", "Simvastatin", "Rosuvastatin", "Pravastatin"],
+    "correct_index": 0,
+    "explanation": "Lipitor is the brand name for atorvastatin, an HMG-CoA reductase inhibitor (statin). Rosuvastatin is the most tempting wrong answer because it is also a statin with a similar \"-vastatin\" ending, but its brand name is Crestor.",
+    "source_ref": "FDA label: atorvastatin calcium (Lipitor)",
+    "flashcard": {
+      "front": "Lipitor: generic name?",
+      "back": "Atorvastatin (a statin). Do not confuse with rosuvastatin (Crestor) or simvastatin (Zocor)."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D002",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "question_type": "single_choice",
+    "stem": "Which brand name product is metoprolol succinate extended-release?",
+    "options": ["Lopressor", "Coreg", "Tenormin", "Toprol-XL"],
+    "correct_index": 3,
+    "explanation": "Toprol-XL is metoprolol succinate extended-release, given once daily. Lopressor is the most tempting wrong answer: it is also metoprolol, but it is the immediate-release tartrate salt, and the two are not interchangeable on a prescription.",
+    "source_ref": "FDA label: metoprolol succinate extended-release tablets (Toprol-XL)",
+    "flashcard": {
+      "front": "Toprol-XL vs Lopressor?",
+      "back": "Toprol-XL = metoprolol succinate ER (once daily). Lopressor = metoprolol tartrate IR. Not interchangeable."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D003",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "question_type": "single_choice",
+    "stem": "Which brand name product contains lisinopril?",
+    "options": ["Zestril", "Zetia", "Zocor", "Zyrtec"],
+    "correct_index": 0,
+    "explanation": "Zestril (and Prinivil) contain lisinopril, an ACE inhibitor. Zocor is the most tempting wrong answer because it is another common \"Z\" cardiovascular brand, but it contains simvastatin, a statin. Zetia is ezetimibe and Zyrtec is cetirizine.",
+    "source_ref": "FDA label: lisinopril tablets (Zestril)",
+    "flashcard": {
+      "front": "Zestril: generic name?",
+      "back": "Lisinopril (ACE inhibitor). Look-alike \"Z\" brands: Zocor = simvastatin, Zetia = ezetimibe, Zyrtec = cetirizine."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D004",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "question_type": "single_choice",
+    "stem": "What is the generic name of Synthroid?",
+    "options": ["Liothyronine", "Methimazole", "Propylthiouracil", "Levothyroxine"],
+    "correct_index": 3,
+    "explanation": "Synthroid is levothyroxine sodium, synthetic T4 used for hypothyroidism. Liothyronine is the most tempting wrong answer because it is also a thyroid hormone, but it is synthetic T3 (brand Cytomel). Methimazole and propylthiouracil treat an overactive thyroid.",
+    "source_ref": "FDA label: levothyroxine sodium tablets (Synthroid)",
+    "flashcard": {
+      "front": "Synthroid: generic name?",
+      "back": "Levothyroxine sodium (T4). Liothyronine (Cytomel) is T3."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D005",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "question_type": "single_choice",
+    "stem": "A patient brings in a paper prescription that reads \"Glucophage 500 mg, take 1 tablet by mouth twice daily with meals, #60, refills x5.\" The prescriber has not marked the prescription \"dispense as written\", and the pharmacy stocks only the generic equivalent. Which generic drug should the technician select when entering this prescription?",
+    "options": [
+      "Metformin hydrochloride 500 mg tablets",
+      "Glyburide 5 mg tablets",
+      "Pioglitazone 15 mg tablets",
+      "Glipizide 5 mg tablets"
+    ],
+    "correct_index": 0,
+    "explanation": "Glucophage is the brand name for metformin hydrochloride, a biguanide, and 500 mg is an available strength, so metformin 500 mg tablets match the order. Glipizide is the most tempting wrong answer because it is also an oral diabetes drug that starts with \"Gl\", but it is a sulfonylurea whose brand name is Glucotrol.",
+    "source_ref": "FDA label: metformin hydrochloride tablets (Glucophage)",
+    "flashcard": {
+      "front": "Glucophage: generic name?",
+      "back": "Metformin hydrochloride (biguanide). Glucotrol = glipizide (sulfonylurea)."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D006",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "question_type": "single_choice",
+    "stem": "Which brand name matches sertraline?",
+    "options": ["Paxil", "Celexa", "Prozac", "Zoloft"],
+    "correct_index": 3,
+    "explanation": "Sertraline is sold as Zoloft, a selective serotonin reuptake inhibitor (SSRI). Paxil is the most tempting wrong answer because it is another SSRI, but it contains paroxetine. Prozac is fluoxetine and Celexa is citalopram.",
+    "source_ref": "FDA label: sertraline hydrochloride (Zoloft)",
+    "flashcard": {
+      "front": "Zoloft: generic name?",
+      "back": "Sertraline (SSRI). Paxil = paroxetine, Prozac = fluoxetine, Celexa = citalopram."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D007",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "question_type": "single_choice",
+    "stem": "What is the generic name of Plavix?",
+    "options": ["Clopidogrel", "Ticagrelor", "Prasugrel", "Warfarin"],
+    "correct_index": 0,
+    "explanation": "Plavix is clopidogrel, a P2Y12 platelet inhibitor. Prasugrel is the most tempting wrong answer because it works the same way and is used for similar heart conditions, but its brand name is Effient. Ticagrelor is Brilinta, and warfarin is an anticoagulant, not an antiplatelet.",
+    "source_ref": "FDA label: clopidogrel bisulfate (Plavix)",
+    "flashcard": {
+      "front": "Plavix: generic name?",
+      "back": "Clopidogrel (antiplatelet, P2Y12 inhibitor). Effient = prasugrel, Brilinta = ticagrelor."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D008",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "interactions",
+    "question_type": "single_choice",
+    "stem": "A patient who takes warfarin asks which over-the-counter product to avoid. Which product is most likely to increase the risk of bleeding?",
+    "options": ["Loratadine", "Docusate sodium", "Guaifenesin", "Ibuprofen"],
+    "correct_index": 3,
+    "explanation": "Ibuprofen is an NSAID: it reduces platelet function and can cause stomach bleeding, so with warfarin it raises the risk of serious bleeding. Loratadine is the most tempting wrong answer because many OTC products seem risky, but this antihistamine has no meaningful bleeding interaction with warfarin. The pharmacist should counsel the patient.",
+    "source_ref": "FDA label: warfarin sodium tablets, Warnings (hemorrhage) and Drug Interactions",
+    "flashcard": {
+      "front": "Warfarin + NSAID (ibuprofen, naproxen)?",
+      "back": "Higher bleeding risk: NSAIDs reduce platelet function and can cause GI bleeding. Refer to the pharmacist."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D009",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "interactions",
+    "question_type": "single_choice",
+    "stem": "Sildenafil is contraindicated in patients who use which drug class?",
+    "options": [
+      "Organic nitrates such as nitroglycerin",
+      "Alpha blockers such as tamsulosin",
+      "Statins such as atorvastatin",
+      "Proton pump inhibitors such as omeprazole"
+    ],
+    "correct_index": 0,
+    "explanation": "Sildenafil with any organic nitrate, such as nitroglycerin or isosorbide mononitrate, can cause a sudden, severe drop in blood pressure, so the combination is contraindicated. Alpha blockers are the most tempting wrong answer because they also lower blood pressure, but the label lists them as a caution (start low, be stable first), not a contraindication.",
+    "source_ref": "FDA label: sildenafil citrate (Viagra), Contraindications",
+    "flashcard": {
+      "front": "Sildenafil + nitroglycerin?",
+      "back": "Contraindicated: risk of severe hypotension. Alpha blockers are a caution, not a contraindication."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D010",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "interactions",
+    "question_type": "single_choice",
+    "stem": "Which antibiotic is contraindicated with simvastatin because it greatly raises simvastatin levels and the risk of muscle breakdown?",
+    "options": ["Cephalexin", "Azithromycin", "Amoxicillin", "Clarithromycin"],
+    "correct_index": 3,
+    "explanation": "Clarithromycin is a strong CYP3A4 inhibitor. It sharply raises simvastatin blood levels and the risk of myopathy and rhabdomyolysis, so the simvastatin label lists it as a contraindication. Azithromycin is the most tempting wrong answer because it is also a macrolide, but it does not strongly inhibit CYP3A4 and is not contraindicated.",
+    "source_ref": "FDA label: simvastatin (Zocor), Contraindications (strong CYP3A4 inhibitors)",
+    "flashcard": {
+      "front": "Simvastatin + clarithromycin?",
+      "back": "Contraindicated: strong CYP3A4 inhibitor raises simvastatin levels; risk of myopathy and rhabdomyolysis."
+    },
+    "difficulty": "hard",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D011",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "interactions",
+    "question_type": "single_choice",
+    "stem": "A patient picking up doxycycline asks whether it is fine to take it at the same time as the calcium carbonate antacid they use for heartburn. What is the main concern?",
+    "options": [
+      "The antacid binds doxycycline in the gut and lowers how much of the antibiotic is absorbed, so the doses should be separated",
+      "The antacid makes doxycycline much more likely to cause sunburn, so the patient must stay out of the sun for a week",
+      "Doxycycline raises blood calcium levels, so the antacid could cause dangerous hypercalcemia",
+      "There is no interaction, so the two can always be taken together"
+    ],
+    "correct_index": 0,
+    "explanation": "Calcium, magnesium, aluminum and iron bind tetracyclines such as doxycycline in the gut and reduce absorption, which can make the antibiotic fail, so doses are spaced apart. The sunburn option is the most tempting wrong answer because doxycycline does cause photosensitivity, but that effect is from the drug itself, not from the antacid.",
+    "source_ref": "FDA label: doxycycline hyclate, Drug Interactions (antacids and iron)",
+    "flashcard": {
+      "front": "Doxycycline + calcium, magnesium, aluminum or iron?",
+      "back": "They bind (chelate) doxycycline and lower absorption. Separate the doses."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D012",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "interactions",
+    "question_type": "single_choice",
+    "stem": "Patients taking metronidazole should avoid alcohol during treatment and for at least how long after the last dose?",
+    "options": ["1 hour", "12 hours", "3 days", "6 months"],
+    "correct_index": 2,
+    "explanation": "The metronidazole label says to avoid alcohol during therapy and for at least 3 days afterward, because the combination can cause a disulfiram-like reaction with flushing, nausea, vomiting and cramps. 12 hours is the most tempting wrong answer because the drug seems gone quickly, but the label's warning period is 3 days.",
+    "source_ref": "FDA label: metronidazole tablets (Flagyl), Contraindications (alcohol)",
+    "flashcard": {
+      "front": "Metronidazole + alcohol?",
+      "back": "Disulfiram-like reaction. Avoid alcohol during therapy and for at least 3 days after."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D013",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "interactions",
+    "question_type": "single_choice",
+    "stem": "Taking phenelzine (an MAO inhibitor) together with fluoxetine is contraindicated mainly because of the risk of which reaction?",
+    "options": ["Hypoglycemia", "Serotonin syndrome", "Hyperkalemia", "Ototoxicity"],
+    "correct_index": 1,
+    "explanation": "MAO inhibitors and SSRIs both raise serotonin, and together they can cause serotonin syndrome (agitation, fever, rigidity, fast heart rate). Because fluoxetine stays in the body a long time, its label requires 5 weeks after stopping it before an MAOI is started. Hypoglycemia is the most tempting wrong answer because some interactions affect blood sugar, but it is not the reason for this contraindication.",
+    "source_ref": "FDA label: fluoxetine (Prozac), Contraindications (MAOIs)",
+    "flashcard": {
+      "front": "MAOI + SSRI?",
+      "back": "Contraindicated: serotonin syndrome. Wait 5 weeks after stopping fluoxetine before starting an MAOI."
+    },
+    "difficulty": "hard",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D014",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "dosage-forms",
+    "question_type": "single_choice",
+    "stem": "Which abbreviation after a drug name usually means an extended-release formulation?",
+    "options": ["ODT", "IR", "SL", "XR"],
+    "correct_index": 3,
+    "explanation": "XR (like ER, XL, SR and CR) marks an extended-release formulation that releases the drug over a longer time. ODT is the most tempting wrong answer because it is also a special tablet type, but it means orally disintegrating tablet, which dissolves on the tongue. SL is sublingual and IR is immediate-release.",
+    "source_ref": "USP General Chapter <1151> Pharmaceutical Dosage Forms (modified-release)",
+    "flashcard": {
+      "front": "XR, ER, XL, SR, CR mean?",
+      "back": "Extended (modified) release. ODT = orally disintegrating; SL = sublingual; IR = immediate release."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D015",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "dosage-forms",
+    "question_type": "single_choice",
+    "stem": "Why should enteric-coated aspirin tablets not be crushed?",
+    "options": [
+      "Crushing destroys the coating that keeps the tablet intact in the stomach and releases it in the intestine",
+      "Crushing makes the tablet too bitter to swallow",
+      "Crushing turns aspirin into an extended-release form",
+      "Crushing makes the tablet absorb more slowly"
+    ],
+    "correct_index": 0,
+    "explanation": "An enteric coating stops the tablet dissolving in stomach acid so it releases in the small intestine, which protects the stomach. Crushing destroys the coating. Bitterness is the most tempting wrong answer because it is a real reason some tablets are coated, but for enteric-coated aspirin the point of the coating is stomach protection, not taste.",
+    "source_ref": "ISMP list: Oral Dosage Forms That Should Not Be Crushed",
+    "flashcard": {
+      "front": "Why not crush enteric-coated tablets?",
+      "back": "It destroys the coating that protects the stomach (or the drug) and releases the drug in the intestine."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D016",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "dosage-forms",
+    "question_type": "single_choice",
+    "stem": "How should nitroglycerin sublingual tablets be dispensed and stored?",
+    "options": [
+      "Moved to a plastic amber vial with a child-resistant cap",
+      "In the original glass container, closed tightly after each use",
+      "Moved to a weekly pill organizer for convenience",
+      "In the refrigerator in a zip-top bag"
+    ],
+    "correct_index": 1,
+    "explanation": "Nitroglycerin is volatile and is lost from the tablets when they are moved to plastic or left open, so the label says to keep them in the original glass container, tightly closed. A plastic amber vial is the most tempting wrong answer because it is the standard pharmacy container, but nitroglycerin leaves the tablets in plastic and they lose potency.",
+    "source_ref": "FDA label: nitroglycerin sublingual tablets (Nitrostat), How Supplied/Storage",
+    "flashcard": {
+      "front": "Nitroglycerin SL tablet storage?",
+      "back": "Original glass container, cap tightly closed after each use. Never transfer to plastic vials."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D017",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "dosage-forms",
+    "question_type": "single_choice",
+    "stem": "How often is a fentanyl transdermal system (patch) usually replaced?",
+    "options": ["Every 12 hours", "Every 24 hours", "Every 72 hours", "Every 7 days"],
+    "correct_index": 2,
+    "explanation": "Each fentanyl patch is worn for 72 hours (3 days) and then replaced with a new patch at a different site. Every 24 hours is the most tempting wrong answer because many patches, such as nicotine patches, are changed daily, but changing fentanyl that often would stack doses and risk overdose.",
+    "source_ref": "FDA label: fentanyl transdermal system (Duragesic), Dosage and Administration",
+    "flashcard": {
+      "front": "Fentanyl patch change interval?",
+      "back": "Every 72 hours. Only for opioid-tolerant patients."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D018",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "dosage-forms",
+    "question_type": "single_choice",
+    "stem": "Which auxiliary label applies to every oral suspension?",
+    "options": [
+      "Take with a full glass of milk",
+      "Do not chew or crush",
+      "Avoid prolonged sun exposure",
+      "Shake well before using"
+    ],
+    "correct_index": 3,
+    "explanation": "In a suspension, the drug particles settle on standing, so the bottle must be shaken before every dose to get the right amount of drug. \"Do not chew or crush\" is the most tempting wrong answer because it is a common auxiliary label, but it applies to solid dosage forms such as extended-release tablets, not to liquids.",
+    "source_ref": "USP General Chapter <1151> Pharmaceutical Dosage Forms (suspensions)",
+    "flashcard": {
+      "front": "Suspension auxiliary label?",
+      "back": "\"Shake well before using\": the solid particles settle on standing."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D019",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "dosage-forms",
+    "question_type": "single_choice",
+    "stem": "A prescription reads \"Ciprofloxacin 0.3% ophthalmic solution, instill 1 drop in the right eye every 4 hours while awake.\" Which product may be dispensed?",
+    "options": [
+      "Ciprofloxacin 0.3% ophthalmic solution",
+      "Ciprofloxacin 0.3% otic solution, because the strength is the same",
+      "Either the ophthalmic or the otic product, whichever is in stock",
+      "Ciprofloxacin nasal spray"
+    ],
+    "correct_index": 0,
+    "explanation": "Only an ophthalmic product may go in the eye: ophthalmic products must be sterile and are made to be comfortable and safe for eye tissue. The otic solution is the most tempting wrong answer because the drug and strength match, but ear products are not made or tested for use in the eye.",
+    "source_ref": "USP General Chapter <771> Ophthalmic Products: Quality Tests",
+    "flashcard": {
+      "front": "Can an otic product be used in the eye?",
+      "back": "No. Only ophthalmic (sterile, eye-safe) products go in the eye. Ophthalmic drops may be used in the ear, but never the reverse."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D020",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "strengths-dosage",
+    "question_type": "single_choice",
+    "stem": "Levothyroxine tablet strengths are labeled in which unit?",
+    "options": ["Milligrams (mg)", "Micrograms (mcg)", "Units", "Milliequivalents (mEq)"],
+    "correct_index": 1,
+    "explanation": "Levothyroxine strengths are labeled in micrograms, for example 25 mcg, 50 mcg and 100 mcg. Milligrams is the most tempting wrong answer because most tablets are labeled in mg, but confusing the two would be a 1,000-fold dosing error (for example 0.1 mg = 100 mcg).",
+    "source_ref": "FDA label: levothyroxine sodium tablets (Synthroid), Dosage Forms and Strengths",
+    "flashcard": {
+      "front": "Levothyroxine strength unit?",
+      "back": "Micrograms (mcg). 0.1 mg = 100 mcg."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D021",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "strengths-dosage",
+    "question_type": "single_choice",
+    "stem": "What does \"U-100\" mean on an insulin vial?",
+    "options": [
+      "100 mg of insulin per mL",
+      "100 units of insulin in the whole vial",
+      "100 units of insulin per mL",
+      "The vial lasts 100 days"
+    ],
+    "correct_index": 2,
+    "explanation": "U-100 insulin contains 100 units in each mL, so a 10 mL vial holds 1,000 units. \"100 units in the whole vial\" is the most tempting wrong answer because the number is on the vial label, but it is a concentration per mL, not a total amount.",
+    "source_ref": "FDA label: insulin glargine (Lantus), Dosage Forms and Strengths",
+    "flashcard": {
+      "front": "U-100 insulin means?",
+      "back": "100 units per mL. A 10 mL vial = 1,000 units."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D022",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "strengths-dosage",
+    "question_type": "single_choice",
+    "stem": "Which of these is a commercially available warfarin tablet strength?",
+    "options": ["2.5 mg", "8 mg", "12.5 mg", "15 mg"],
+    "correct_index": 0,
+    "explanation": "Warfarin tablets come in 1, 2, 2.5, 3, 4, 5, 6, 7.5 and 10 mg, each strength in its own color. 12.5 mg is the most tempting wrong answer because it looks like a plausible half-step strength, but it is not made. Doses that are not a tablet strength are given by combining tablets.",
+    "source_ref": "FDA label: warfarin sodium tablets, Dosage Forms and Strengths",
+    "flashcard": {
+      "front": "Warfarin tablet strengths?",
+      "back": "1, 2, 2.5, 3, 4, 5, 6, 7.5 and 10 mg, each a different color."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D023",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "strengths-dosage",
+    "question_type": "single_choice",
+    "stem": "According to the product labeling, what is the maximum recommended daily dose of immediate-release metformin (Glucophage) for adults?",
+    "options": ["1,000 mg", "1,500 mg", "2,000 mg", "2,550 mg"],
+    "correct_index": 3,
+    "explanation": "The Glucophage label gives a maximum adult dose of 2,550 mg per day for the immediate-release tablets. 2,000 mg is the most tempting wrong answer because it is the maximum daily dose of the extended-release product (Glucophage XR), not of the immediate-release tablets.",
+    "source_ref": "FDA label: metformin hydrochloride tablets and extended-release tablets (Glucophage, Glucophage XR), Dosage and Administration",
+    "flashcard": {
+      "front": "Metformin max daily dose (adults)?",
+      "back": "Immediate-release: 2,550 mg/day. Extended-release: 2,000 mg/day."
+    },
+    "difficulty": "hard",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D024",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "strengths-dosage",
+    "question_type": "single_choice",
+    "stem": "A patient's prescription is for amoxicillin/clavulanate 500 mg/125 mg tablets, one tablet every 12 hours. The pharmacy is out of that tablet but has amoxicillin/clavulanate 250 mg/125 mg tablets. Why may the technician NOT simply dispense two 250 mg/125 mg tablets per dose?",
+    "options": [
+      "The 250 mg tablets are chewable and cannot be used for adults",
+      "The 250 mg tablets are only approved for children",
+      "Two tablets per dose would be harder to swallow, which is not allowed for antibiotics",
+      "Two 250 mg tablets give twice the clavulanate (250 mg instead of 125 mg), because every tablet contains 125 mg of clavulanate"
+    ],
+    "correct_index": 3,
+    "explanation": "Both the 250 mg and 500 mg tablets contain 125 mg of clavulanate, so two 250 mg tablets would double the clavulanate dose, and the label says they must not replace one 500 mg tablet. \"Only approved for children\" is the most tempting wrong answer because lower strengths are often pediatric, but the label's reason is the clavulanate content.",
+    "source_ref": "FDA label: amoxicillin/clavulanate potassium (Augmentin), Dosage and Administration",
+    "flashcard": {
+      "front": "Can 2 x Augmentin 250 mg replace 1 x 500 mg?",
+      "back": "No: each tablet has 125 mg clavulanate, so two 250 mg tablets give double the clavulanate."
+    },
+    "difficulty": "hard",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D025",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "strengths-dosage",
+    "question_type": "single_choice",
+    "stem": "What is the usual concentration of children's ibuprofen oral suspension sold over the counter?",
+    "options": ["50 mg per 1.25 mL", "100 mg per 5 mL", "200 mg per 5 mL", "400 mg per 10 mL"],
+    "correct_index": 1,
+    "explanation": "Children's ibuprofen oral suspension is 100 mg per 5 mL (20 mg/mL). 50 mg per 1.25 mL is the most tempting wrong answer because it is a real product, but it is the more concentrated infants' drops (40 mg/mL). Mixing the two up can lead to a large dosing error.",
+    "source_ref": "OTC Drug Facts label: children's ibuprofen oral suspension 100 mg/5 mL",
+    "flashcard": {
+      "front": "Children's ibuprofen suspension vs infant drops?",
+      "back": "Children's: 100 mg/5 mL (20 mg/mL). Infants' drops: 50 mg/1.25 mL (40 mg/mL)."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D026",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "side-effects",
+    "question_type": "single_choice",
+    "stem": "Which side effect is a well-known reason patients stop taking lisinopril?",
+    "options": ["Dry cough", "Weight gain", "Hair loss", "Ringing in the ears"],
+    "correct_index": 0,
+    "explanation": "ACE inhibitors such as lisinopril can cause a persistent dry cough, and it often makes patients switch to another drug. Weight gain is the most tempting wrong answer because many long-term drugs cause it, but it is not a typical ACE inhibitor side effect.",
+    "source_ref": "FDA label: lisinopril tablets (Zestril), Adverse Reactions (cough)",
+    "flashcard": {
+      "front": "Classic ACE inhibitor side effect?",
+      "back": "Dry, persistent cough. Also watch for angioedema and high potassium."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D027",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "side-effects",
+    "question_type": "single_choice",
+    "stem": "A patient taking atorvastatin reports unexplained muscle pain and weakness. Which side effect is the concern?",
+    "options": ["Peripheral edema", "Myopathy", "Photosensitivity", "Drowsiness"],
+    "correct_index": 1,
+    "explanation": "Statins can cause myopathy and, rarely, rhabdomyolysis. Unexplained muscle pain, tenderness or weakness should be reported to the prescriber. Peripheral edema is the most tempting wrong answer because it is a common side effect of other heart drugs, such as amlodipine, but not of statins.",
+    "source_ref": "FDA label: atorvastatin calcium (Lipitor), Warnings and Precautions (myopathy and rhabdomyolysis)",
+    "flashcard": {
+      "front": "Statin + muscle pain?",
+      "back": "Possible myopathy or rhabdomyolysis. Report to the prescriber."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D028",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "side-effects",
+    "question_type": "single_choice",
+    "stem": "Which boxed warning appears on the labeling of fluoroquinolones such as ciprofloxacin?",
+    "options": [
+      "Fetal toxicity in all trimesters",
+      "Severe neutropenia",
+      "Tendinitis and tendon rupture",
+      "Lactic acidosis"
+    ],
+    "correct_index": 2,
+    "explanation": "Fluoroquinolones carry a boxed warning for serious adverse reactions including tendinitis and tendon rupture, peripheral neuropathy and central nervous system effects. Lactic acidosis is the most tempting wrong answer because it is a well-known boxed warning, but it belongs to metformin, not to fluoroquinolones.",
+    "source_ref": "FDA label: ciprofloxacin (Cipro), Boxed Warning",
+    "flashcard": {
+      "front": "Fluoroquinolone boxed warning?",
+      "back": "Tendinitis and tendon rupture, peripheral neuropathy, CNS effects, and myasthenia gravis worsening."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D029",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "side-effects",
+    "question_type": "single_choice",
+    "stem": "Which side effects are most common when a patient starts metformin?",
+    "options": [
+      "Dry cough",
+      "Low blood sugar when it is used alone",
+      "Weight gain and swelling",
+      "Diarrhea and nausea"
+    ],
+    "correct_index": 3,
+    "explanation": "Stomach upset, especially diarrhea and nausea, is the most common side effect of metformin. Starting low and taking it with meals helps. Low blood sugar is the most tempting wrong answer because many diabetes drugs cause it, but metformin used alone rarely does.",
+    "source_ref": "FDA label: metformin hydrochloride (Glucophage), Adverse Reactions",
+    "flashcard": {
+      "front": "Most common metformin side effects?",
+      "back": "GI effects: diarrhea, nausea, vomiting, flatulence. Take with meals. Rarely causes low blood sugar alone."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D030",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "side-effects",
+    "question_type": "single_choice",
+    "stem": "A patient has been taking oxycodone every day for chronic pain for several months. Their pain is controlled, and they no longer feel drowsy from the medicine, but they mention another side effect that has not gone away at all and is bothering them more and more. Which opioid side effect usually does NOT lessen with continued use?",
+    "options": ["Constipation", "Nausea", "Sedation", "Respiratory depression at a steady dose"],
+    "correct_index": 0,
+    "explanation": "Patients usually build tolerance to opioid sedation and nausea, but rarely to constipation, which tends to persist for as long as the opioid is taken, so a bowel regimen is often needed. Nausea is the most tempting wrong answer because it is common at the start, but it usually improves within days to weeks.",
+    "source_ref": "FDA label: oxycodone hydrochloride tablets, Adverse Reactions (constipation)",
+    "flashcard": {
+      "front": "Which opioid side effect persists?",
+      "back": "Constipation: tolerance rarely develops. Sedation and nausea usually improve."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "MED-D031",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "side-effects",
+    "question_type": "single_choice",
+    "stem": "Which lab abnormality is a known risk with spironolactone?",
+    "options": [
+      "Hypokalemia (low potassium)",
+      "Hyperkalemia (high potassium)",
+      "Hypercalcemia (high calcium)",
+      "Hypoglycemia (low blood sugar)"
+    ],
+    "correct_index": 1,
+    "explanation": "Spironolactone is a potassium-sparing diuretic (aldosterone antagonist), so it can raise potassium to dangerous levels, especially with ACE inhibitors, ARBs or potassium supplements. Hypokalemia is the most tempting wrong answer because many diuretics, such as furosemide and hydrochlorothiazide, lower potassium, but spironolactone does the opposite.",
+    "source_ref": "FDA label: spironolactone (Aldactone), Warnings and Precautions (hyperkalemia)",
+    "flashcard": {
+      "front": "Spironolactone lab risk?",
+      "back": "Hyperkalemia (potassium-sparing diuretic). Loop and thiazide diuretics cause hypokalemia."
+    },
+    "difficulty": "hard",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D001",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "question_type": "single_choice",
+    "stem": "Which medication is on the ISMP list of high-alert medications for community and ambulatory care?",
+    "options": ["Amoxicillin", "Loratadine", "Insulin", "Famotidine"],
+    "correct_index": 2,
+    "explanation": "Insulin is a high-alert medication: errors (wrong product, concentration or dose) can cause severe low blood sugar and serious harm. Amoxicillin is the most tempting wrong answer because it is dispensed very often and allergies can be serious, but it is not on the high-alert list.",
+    "source_ref": "ISMP List of High-Alert Medications in Community/Ambulatory Care Settings",
+    "flashcard": {
+      "front": "Is insulin a high-alert medication?",
+      "back": "Yes (ISMP community/ambulatory list). Errors can cause severe hypoglycemia."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D002",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "question_type": "single_choice",
+    "stem": "Which drug name pair is written with FDA-recommended Tall Man lettering to reduce mix-ups?",
+    "options": [
+      "hydroxyZINE and hydralaZINE, with the shared ending capitalized",
+      "HYDROXYZINE and HYDRALAZINE, all in capital letters",
+      "Hydroxyzine and Hydralazine, with only the first letter capitalized",
+      "hydrOXYzine and hydrALAZINE"
+    ],
+    "correct_index": 3,
+    "explanation": "Tall Man lettering capitalizes the parts of look-alike names that differ, here OXY and ALAZINE, so the eye catches the difference. All capitals is the most tempting wrong answer because it looks emphatic, but it highlights nothing: the names still look alike. Capitalizing the shared ending (\"ZINE\") also defeats the purpose.",
+    "source_ref": "FDA and ISMP Lists of Look-Alike Drug Names with Recommended Tall Man Letters",
+    "flashcard": {
+      "front": "What is Tall Man lettering?",
+      "back": "Capitalizing the different letters of look-alike names, e.g. hydrOXYzine vs hydrALAZINE."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D003",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "question_type": "single_choice",
+    "stem": "Why is oral methotrexate for rheumatoid arthritis treated as a high-alert medication in community pharmacy?",
+    "options": [
+      "It is usually dosed once weekly, and taking it daily by mistake has caused fatal toxicity",
+      "It is a Schedule II controlled substance",
+      "It must always be refrigerated",
+      "It causes severe low blood sugar"
+    ],
+    "correct_index": 0,
+    "explanation": "For rheumatoid arthritis and psoriasis, oral methotrexate is usually taken once a week. When it is entered or taken daily by mistake, it can cause severe bone marrow, liver and kidney toxicity, including deaths. \"Schedule II\" is the most tempting wrong answer because high-alert drugs are often controlled, but methotrexate is not a controlled substance.",
+    "source_ref": "ISMP List of High-Alert Medications in Community/Ambulatory Care Settings (methotrexate, oral, non-oncologic use)",
+    "flashcard": {
+      "front": "Oral methotrexate for RA: key safety risk?",
+      "back": "Weekly dosing. Daily dosing errors have been fatal. Confirm \"once weekly\" and the day on every label."
+    },
+    "difficulty": "hard",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D004",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "question_type": "single_choice",
+    "stem": "Celexa is on the ISMP list of confused drug names. Which drug name is it most often confused with?",
+    "options": ["Cozaar", "Celebrex", "Cymbalta", "Crestor"],
+    "correct_index": 1,
+    "explanation": "Celexa (citalopram, an antidepressant) and Celebrex (celecoxib, an NSAID) look and sound alike, and both are on the ISMP confused names list (with Cerebyx). Cymbalta is the most tempting wrong answer because it is also an antidepressant, but the names do not look or sound alike.",
+    "source_ref": "ISMP List of Confused Drug Names (Celexa, Celebrex, Cerebyx)",
+    "flashcard": {
+      "front": "Celexa vs Celebrex?",
+      "back": "Celexa = citalopram (SSRI). Celebrex = celecoxib (NSAID). Look-alike, sound-alike pair."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D005",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "question_type": "single_choice",
+    "stem": "Which pair shows the FDA-recommended Tall Man lettering for two sulfonylureas?",
+    "options": [
+      "GLIPizide and GLYburide, with the first letters capitalized",
+      "Glipizide and Glyburide, with only the first letter capitalized",
+      "glipiZIDE and glyBURIDE",
+      "GLIPIZIDE and GLYBURIDE, all in capital letters"
+    ],
+    "correct_index": 2,
+    "explanation": "The FDA list writes these as glipiZIDE and glyBURIDE, capitalizing the parts that differ. \"GLIPizide and GLYburide\" is the most tempting wrong answer because it also uses capitals, but it capitalizes the wrong segment: the shared \"gl\" start is where the eye already sees similarity.",
+    "source_ref": "FDA and ISMP Lists of Look-Alike Drug Names with Recommended Tall Man Letters (glipiZIDE, glyBURIDE)",
+    "flashcard": {
+      "front": "Tall Man: glipizide and glyburide?",
+      "back": "glipiZIDE and glyBURIDE."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D006",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "question_type": "single_choice",
+    "stem": "It is late on a Friday afternoon and the pharmacy is busy. A new electronic prescription arrives from a surgeon's office for a patient who had knee surgery two days ago: \"Fentanyl transdermal system 25 mcg/hour. Apply one patch to the skin every 72 hours for post-operative pain. Dispense 5 patches. No refills.\" The patient's profile at your pharmacy shows no opioid prescriptions of any kind in the past year; their only regular medicines are lisinopril and atorvastatin. The patient's daughter is waiting at the counter and says her father \"has never needed strong painkillers before\" and that the surgeon wanted something that \"lasts a long time\". The insurance claim goes through without any rejection. Before the prescription is filled, why should the technician make sure the pharmacist reviews this situation?",
+    "options": [
+      "Fentanyl patches must be changed daily, so the directions are wrong",
+      "Fentanyl patches cannot be billed to insurance without a 1-year opioid history",
+      "The 25 mcg/hour strength is only for children",
+      "Fentanyl patches are only for opioid-tolerant patients, and using them in an opioid-naive patient can cause fatal breathing problems"
+    ],
+    "correct_index": 3,
+    "explanation": "The fentanyl patch label has a boxed warning: it is only for opioid-tolerant patients, and in opioid-naive patients it can cause life-threatening respiratory depression. It is indicated only for severe, persistent pain that needs long-term daily opioid treatment, not for short-term pain after surgery. This patient has no opioid history and had surgery two days ago, so the pharmacist must review the prescription and contact the prescriber. The insurance option is the most tempting wrong answer because plans may ask for opioid history, but here the claim was paid and the reason to stop is patient safety, not billing.",
+    "source_ref": "FDA label: fentanyl transdermal system (Duragesic), Boxed Warning (opioid-tolerant patients only)",
+    "flashcard": {
+      "front": "Who can use a fentanyl patch?",
+      "back": "Only opioid-tolerant patients. Opioid-naive use risks fatal respiratory depression."
+    },
+    "difficulty": "hard",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D007",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "question_type": "single_choice",
+    "stem": "Why are HYDROmorphone and morphine a dangerous look-alike, sound-alike pair?",
+    "options": [
+      "HYDROmorphone is much more potent than morphine milligram for milligram, so giving it in place of morphine can cause an overdose",
+      "They are in different DEA schedules",
+      "Morphine is only available as an injection",
+      "HYDROmorphone is not an opioid"
+    ],
+    "correct_index": 0,
+    "explanation": "Both are Schedule II opioids, but hydromorphone is several times more potent per milligram, so a mix-up at the same mg dose can cause a fatal overdose. That is why ISMP lists the pair and recommends Tall Man lettering. \"Different DEA schedules\" is the most tempting wrong answer, but both are Schedule II.",
+    "source_ref": "ISMP List of Confused Drug Names (HYDROmorphone, morphine)",
+    "flashcard": {
+      "front": "HYDROmorphone vs morphine?",
+      "back": "Both CII. Hydromorphone is much more potent per mg: a mix-up can be fatal."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D008",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "question_type": "single_choice",
+    "stem": "Humalog and Humulin are on the ISMP list of confused drug names. What is the key difference?",
+    "options": [
+      "Humalog is for type 2 diabetes only; Humulin is for type 1 only",
+      "Humalog is insulin lispro (rapid-acting); Humulin products are human insulins (regular or NPH)",
+      "Humalog is an oral tablet; Humulin is an injection",
+      "There is no difference: they are interchangeable"
+    ],
+    "correct_index": 1,
+    "explanation": "Humalog is insulin lispro, a rapid-acting analog, while Humulin R and Humulin N are human regular and NPH insulins with different onset and duration, so they are not interchangeable. \"Type 2 only / type 1 only\" is the most tempting wrong answer because insulin types differ, but neither product is limited to one diabetes type.",
+    "source_ref": "ISMP List of Confused Drug Names (Humalog, Humulin)",
+    "flashcard": {
+      "front": "Humalog vs Humulin?",
+      "back": "Humalog = insulin lispro (rapid-acting analog). Humulin R/N = human regular/NPH. Not interchangeable."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D009",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "question_type": "single_choice",
+    "stem": "Morphine sulfate oral solution 100 mg per 5 mL (20 mg/mL) carries a boxed warning about dosing errors. What error does the warning describe?",
+    "options": [
+      "Storing the bottle in the refrigerator",
+      "Shaking the bottle too hard",
+      "Confusing mg and mL, which can give a patient many times the intended dose",
+      "Measuring the dose with an oral syringe"
+    ],
+    "correct_index": 2,
+    "explanation": "With 20 mg in each mL, an order for \"10 mg\" measured as 10 mL would give 200 mg, a 20-fold overdose. The label warns to dose in mg with the provided measuring device and to use this strength only in opioid-tolerant patients. The oral syringe option is the most tempting wrong answer, but measuring with a syringe is correct practice, not the error.",
+    "source_ref": "FDA label: morphine sulfate oral solution 100 mg/5 mL (20 mg/mL), Boxed Warning (risk of medication errors)",
+    "flashcard": {
+      "front": "Morphine oral solution 20 mg/mL main risk?",
+      "back": "mg vs mL mix-ups causing large overdoses. Opioid-tolerant patients only."
+    },
+    "difficulty": "hard",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D010",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "question_type": "single_choice",
+    "stem": "Which drug class is on the ISMP high-alert list for community and ambulatory care?",
+    "options": [
+      "Antihistamines",
+      "Stool softeners",
+      "H2 blockers such as famotidine",
+      "Anticoagulants such as warfarin"
+    ],
+    "correct_index": 3,
+    "explanation": "Anticoagulants such as warfarin are high-alert: small dosing errors or interactions can cause serious bleeding or clots. Antihistamines are the most tempting wrong answer because some cause drowsiness, but errors with them rarely cause the severe harm that defines a high-alert medication.",
+    "source_ref": "ISMP List of High-Alert Medications in Community/Ambulatory Care Settings (anticoagulants)",
+    "flashcard": {
+      "front": "Are anticoagulants high-alert?",
+      "back": "Yes: warfarin and other anticoagulants. Errors can cause major bleeding or clots."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D011",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "question_type": "single_choice",
+    "stem": "ZyPREXA is written with Tall Man letters because it is often confused with which brand?",
+    "options": ["ZyrTEC", "Zoloft", "Zantac", "Zocor"],
+    "correct_index": 0,
+    "explanation": "ZyPREXA (olanzapine, an antipsychotic) and ZyrTEC (cetirizine, an antihistamine) look and sound alike, and ISMP lists them with Tall Man letters. Zoloft is the most tempting wrong answer because it is also a psychiatric drug starting with Z, but its name does not closely look or sound like Zyprexa.",
+    "source_ref": "ISMP List of Confused Drug Names (ZyPREXA, ZyrTEC)",
+    "flashcard": {
+      "front": "ZyPREXA vs ZyrTEC?",
+      "back": "ZyPREXA = olanzapine (antipsychotic). ZyrTEC = cetirizine (antihistamine)."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D012",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "question_type": "single_choice",
+    "stem": "Why should a dose never be written as \"5.0 mg\"?",
+    "options": [
+      "It is not a real tablet strength",
+      "The trailing zero can be missed, so the dose is read as 50 mg",
+      "Decimals are not allowed on prescriptions",
+      "It means 5 micrograms"
+    ],
+    "correct_index": 1,
+    "explanation": "A trailing zero after a decimal point is on the error-prone lists because if the decimal point is missed, \"5.0 mg\" is read as \"50 mg\", a 10-fold overdose. \"Decimals are not allowed\" is the most tempting wrong answer, but decimals are allowed: a leading zero (0.5 mg) is required, while trailing zeros are avoided.",
+    "source_ref": "ISMP List of Error-Prone Abbreviations, Symbols, and Dose Designations (trailing zero)",
+    "flashcard": {
+      "front": "Why no trailing zero (5.0 mg)?",
+      "back": "A missed decimal makes it 50 mg. Write 5 mg."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D013",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "question_type": "single_choice",
+    "stem": "Which is the safest way to write a dose of one-half milligram?",
+    "options": [".5 mg", "0.50 mg", "0.5 mg", "1/2 mg"],
+    "correct_index": 2,
+    "explanation": "\"0.5 mg\" uses a leading zero, so the decimal point cannot be missed. \".5 mg\" is the most tempting wrong answer because it is shorter, but without the leading zero it can be read as \"5 mg\", a 10-fold overdose. \"0.50 mg\" adds an unnecessary trailing zero.",
+    "source_ref": "ISMP List of Error-Prone Abbreviations, Symbols, and Dose Designations (naked decimal point)",
+    "flashcard": {
+      "front": "Leading zero rule?",
+      "back": "Always write 0.5 mg, never .5 mg (read as 5 mg)."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D014",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "question_type": "single_choice",
+    "stem": "Under The Joint Commission's \"Do Not Use\" list, what should be written instead of the abbreviation \"U\"?",
+    "options": ["\"IU\"", "\"un\"", "\"u.\"", "\"units\""],
+    "correct_index": 3,
+    "explanation": "\"U\" can be read as 0, 4 or cc, turning 10U into 100, so the Do Not Use list requires the word \"units\". \"IU\" is the most tempting wrong answer because it looks more official, but \"IU\" (international unit) is also on the Do Not Use list because it can be read as IV or 10.",
+    "source_ref": "The Joint Commission Official \"Do Not Use\" List of Abbreviations",
+    "flashcard": {
+      "front": "What replaces \"U\" for units?",
+      "back": "Write \"units\". \"U\" and \"IU\" are both on the Do Not Use list."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D015",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "question_type": "single_choice",
+    "stem": "\"QD\" is on The Joint Commission's \"Do Not Use\" list. What is the risk?",
+    "options": [
+      "It can be mistaken for QID (four times a day)",
+      "It means every hour",
+      "It is only allowed for controlled substances",
+      "It can be mistaken for \"by mouth\""
+    ],
+    "correct_index": 0,
+    "explanation": "\"QD\" (daily) can be misread as \"QID\" (four times daily), causing a four-fold overdose, so \"daily\" must be written out. \"Only allowed for controlled substances\" is the most tempting wrong answer because some rules are specific to controlled substances, but this abbreviation is banned for all drugs.",
+    "source_ref": "The Joint Commission Official \"Do Not Use\" List of Abbreviations (Q.D., Q.O.D.)",
+    "flashcard": {
+      "front": "Why not use \"QD\"?",
+      "back": "It can be read as QID. Write \"daily\". Write \"every other day\" instead of QOD."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D016",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "question_type": "single_choice",
+    "stem": "At prescription pickup, which practice best confirms that the right patient gets the right medicine?",
+    "options": [
+      "Asking \"Are you John Smith?\"",
+      "Confirming at least two identifiers, such as full name and date of birth",
+      "Checking only the patient's street address",
+      "Trusting the name on the bag"
+    ],
+    "correct_index": 1,
+    "explanation": "Using at least two patient identifiers, such as name and date of birth, is a national patient safety goal and prevents giving a bag to the wrong person. Asking \"Are you John Smith?\" is the most tempting wrong answer because it uses the name, but a yes/no question invites a mistaken \"yes\". Ask the patient to state their details.",
+    "source_ref": "The Joint Commission National Patient Safety Goal NPSG.01.01.01 (use at least two patient identifiers)",
+    "flashcard": {
+      "front": "How to identify a patient at pickup?",
+      "back": "At least two identifiers (e.g. full name and date of birth), stated by the patient."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D017",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "question_type": "single_choice",
+    "stem": "When dispensing a liquid antibiotic for a child, why should the parent get an oral syringe or dosing cup marked in mL?",
+    "options": [
+      "Federal law forbids the use of cups for any liquid medicine",
+      "Oral syringes make the medicine taste better",
+      "Household spoons vary in size, so doses measured with them can be wrong",
+      "Oral syringes keep the medicine sterile"
+    ],
+    "correct_index": 2,
+    "explanation": "Household spoons vary widely in volume, which leads to under- and overdosing. A device marked in the same units as the label (mL) makes the dose accurate. The \"federal law forbids cups\" option is the most tempting wrong answer because there is FDA guidance on dosing devices, but it recommends cups and syringes marked to match the directions; it does not ban cups.",
+    "source_ref": "FDA Guidance for Industry: Dosage Delivery Devices for Orally Ingested OTC Liquid Drug Products (2011)",
+    "flashcard": {
+      "front": "Why not dose liquids with a kitchen spoon?",
+      "back": "Spoons vary in size. Use an oral syringe or cup marked in mL."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D018",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "question_type": "single_choice",
+    "stem": "Which step during filling best catches the wrong drug or strength being taken from the shelf?",
+    "options": [
+      "Checking the expiration date only",
+      "Counting the tablets twice",
+      "Asking the patient whether the pills look familiar",
+      "Scanning the stock bottle's barcode and checking it matches the NDC on the prescription label"
+    ],
+    "correct_index": 3,
+    "explanation": "Barcode scanning compares the product in hand with the product entered on the prescription and catches look-alike bottles and wrong strengths. Counting twice is the most tempting wrong answer because it is a good habit for quantity, but it does not check whether the drug itself is correct.",
+    "source_ref": "ISMP Medication Safety Self Assessment for Community/Ambulatory Pharmacy (barcode verification during dispensing)",
+    "flashcard": {
+      "front": "Best check for wrong drug at filling?",
+      "back": "Scan the stock bottle barcode and match the NDC to the prescription."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D019",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "question_type": "single_choice",
+    "stem": "A patient's profile lists a severe penicillin allergy (hives and throat swelling). A new prescription for amoxicillin 500 mg capsules arrives from an urgent care clinic. What should the technician do?",
+    "options": [
+      "Flag the allergy alert for the pharmacist and do not override it",
+      "Fill it and add a \"may cause allergic reaction\" label",
+      "Fill it, since amoxicillin is not penicillin",
+      "Replace it with azithromycin"
+    ],
+    "correct_index": 0,
+    "explanation": "Amoxicillin is a penicillin-class antibiotic and is contraindicated in patients with serious penicillin hypersensitivity. Only the pharmacist can assess the alert and contact the prescriber. Filling it because \"amoxicillin is not penicillin\" is the most tempting wrong answer, but it is a penicillin. Technicians must never override allergy alerts or change drugs.",
+    "source_ref": "FDA label: amoxicillin capsules, Contraindications (serious hypersensitivity to beta-lactams)",
+    "flashcard": {
+      "front": "Penicillin allergy + amoxicillin Rx?",
+      "back": "Amoxicillin is a penicillin. Flag for the pharmacist; never override an allergy alert."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D020",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "question_type": "single_choice",
+    "stem": "Which strategy best reduces selection errors with look-alike stock bottles on the shelf?",
+    "options": [
+      "Shelving them next to each other alphabetically",
+      "Separating them and adding shelf alerts",
+      "Removing the labels from the bottles",
+      "Storing both in the same bin"
+    ],
+    "correct_index": 1,
+    "explanation": "Separating look-alike products and adding warning stickers or shelf tags (and Tall Man letters) breaks the visual pattern that causes the wrong grab. Strict alphabetical shelving is the most tempting wrong answer because it is common, but it often puts look-alike names right next to each other.",
+    "source_ref": "ISMP List of Confused Drug Names (safety strategies: separate storage, shelf alerts)",
+    "flashcard": {
+      "front": "How to store look-alike products?",
+      "back": "Separate them and use shelf alerts and Tall Man letters."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D021",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "question_type": "single_choice",
+    "stem": "A patient reports a fever and severe arm swelling after a vaccine given at the pharmacy. Which national system is used to report adverse events after vaccination?",
+    "options": ["DEA Form 106", "MedWatch", "VAERS", "NDC Directory"],
+    "correct_index": 2,
+    "explanation": "VAERS (Vaccine Adverse Event Reporting System), run by CDC and FDA, collects reports of adverse events after vaccination. MedWatch is the most tempting wrong answer because it is FDA's reporting program for adverse events from drugs and devices, but vaccine events go to VAERS. DEA Form 106 reports theft or loss of controlled substances.",
+    "source_ref": "VAERS: Vaccine Adverse Event Reporting System (CDC and FDA)",
+    "flashcard": {
+      "front": "Where to report a vaccine adverse event?",
+      "back": "VAERS (CDC and FDA). Drug and device events go to MedWatch."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "SAF-D022",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "question_type": "single_choice",
+    "stem": "A prescription for a child's antibiotic is written as \"15 mg/kg/day divided twice daily\". What patient information must be on file and current before the pharmacist can check the dose?",
+    "options": [
+      "The child's eye color",
+      "The child's school name",
+      "The parent's insurance group number",
+      "The child's weight"
+    ],
+    "correct_index": 3,
+    "explanation": "Weight-based (mg/kg) doses can only be checked against a current, documented weight. Children's weights change quickly. The insurance group number is the most tempting wrong answer because it is needed to bill the claim, but it plays no part in checking that the dose is safe.",
+    "source_ref": "ISMP Medication Safety Self Assessment for Community/Ambulatory Pharmacy (patient information: weight for pediatric dosing)",
+    "flashcard": {
+      "front": "What is needed to check an mg/kg dose?",
+      "back": "A current documented weight in kg."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D001",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "calculations",
+    "question_type": "single_choice",
+    "stem": "A prescription reads: amoxicillin 500 mg capsules, 1 capsule by mouth three times daily, #30. What is the days supply?",
+    "options": ["7 days", "10 days", "15 days", "30 days"],
+    "correct_index": 1,
+    "explanation": "Days supply = quantity / capsules per day = 30 / (1 x 3) = 10 days. 30 days is the most tempting wrong answer because it matches the quantity, but the patient takes 3 capsules each day, so 30 capsules last 10 days.",
+    "source_ref": "USP General Chapter <1160> Pharmaceutical Calculations in Pharmacy Practice",
+    "flashcard": {
+      "front": "Days supply formula?",
+      "back": "Quantity dispensed / quantity used per day. E.g. 30 caps / 3 per day = 10 days."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D002",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "calculations",
+    "question_type": "single_choice",
+    "stem": "Cephalexin oral suspension 250 mg/5 mL is prescribed: 500 mg by mouth four times daily for 10 days. How many mL are needed for the full course?",
+    "options": ["100 mL", "200 mL", "400 mL", "800 mL"],
+    "correct_index": 2,
+    "explanation": "Each dose: 500 mg / (250 mg per 5 mL) = 10 mL. Per day: 10 mL x 4 = 40 mL. Course: 40 mL x 10 days = 400 mL. 200 mL is the most tempting wrong answer: it comes from using 5 mL per dose (treating 500 mg as one 5 mL measure), which gives only half the dose.",
+    "source_ref": "USP General Chapter <1160> Pharmaceutical Calculations in Pharmacy Practice",
+    "flashcard": {
+      "front": "Liquid dose volume?",
+      "back": "Dose (mg) / concentration (mg per mL). 500 mg / 50 mg per mL = 10 mL."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D003",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "calculations",
+    "question_type": "single_choice",
+    "stem": "How many mL are in 2 teaspoonfuls?",
+    "options": ["5 mL", "10 mL", "15 mL", "30 mL"],
+    "correct_index": 1,
+    "explanation": "One teaspoonful is 5 mL, so 2 teaspoonfuls = 2 x 5 mL = 10 mL. 15 mL is the most tempting wrong answer because it is one tablespoonful (3 teaspoonfuls), a common measurement mix-up.",
+    "source_ref": "USP General Chapter <1221> Teaspoon",
+    "flashcard": {
+      "front": "1 teaspoonful = ? mL; 1 tablespoonful = ? mL",
+      "back": "1 tsp = 5 mL; 1 tbsp = 15 mL (3 tsp)."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D004",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "calculations",
+    "question_type": "single_choice",
+    "stem": "A child weighs 44 lb. The prescribed dose is 10 mg/kg. What is the dose in mg?",
+    "options": ["20 mg", "97 mg", "200 mg", "440 mg"],
+    "correct_index": 2,
+    "explanation": "Convert pounds to kilograms first: 44 lb / 2.2 lb per kg = 20 kg. Then 20 kg x 10 mg/kg = 200 mg. 440 mg is the most tempting wrong answer: it comes from multiplying the weight in pounds (44 x 10) without converting to kilograms, more than double the right dose.",
+    "source_ref": "NIST Handbook 44, Appendix C (1 lb = 0.4536 kg; 1 kg = about 2.2 lb)",
+    "flashcard": {
+      "front": "lb to kg?",
+      "back": "Divide by 2.2. 44 lb = 20 kg."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D005",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "calculations",
+    "question_type": "single_choice",
+    "stem": "How many grams of hydrocortisone are in a 30 g tube of 1% hydrocortisone cream?",
+    "options": ["0.03 g", "0.3 g", "3 g", "30 g"],
+    "correct_index": 1,
+    "explanation": "For a cream, a percent is weight in weight: 1% = 1 g per 100 g. So 30 g x 1/100 = 0.3 g. 3 g is the most tempting wrong answer: it comes from moving the decimal one place too few (treating 1% as 1 in 10).",
+    "source_ref": "USP General Notices 8.140 Percentage Measurements",
+    "flashcard": {
+      "front": "What does 1% w/w mean?",
+      "back": "1 g of drug in 100 g of product. 30 g of 1% = 0.3 g."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D006",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "calculations",
+    "question_type": "single_choice",
+    "stem": "How many mL of 70% isopropyl alcohol are needed to prepare 140 mL of 50% isopropyl alcohol (the rest being purified water)?",
+    "options": ["70 mL", "98 mL", "100 mL", "196 mL"],
+    "correct_index": 2,
+    "explanation": "Use the dilution equation C1 x V1 = C2 x V2, where C1 is the stock strength, V1 the stock volume needed, C2 the final strength and V2 the final volume.\n\nStep 1: fill in what you know: 70% x V1 = 50% x 140 mL.\nStep 2: multiply the right side: 50 x 140 = 7,000.\nStep 3: divide by the stock strength: V1 = 7,000 / 70 = 100 mL.\nStep 4: water to add = 140 mL - 100 mL = 40 mL.\n\nCheck: 100 mL of 70% contains 70 mL of alcohol, and 70 mL in 140 mL is 50%.\n\n98 mL is the most tempting wrong answer: it comes from multiplying 140 by 0.70 (taking 70% of the final volume) instead of solving the dilution equation. That would give only 68.6 mL of alcohol in 140 mL, which is 49%, not 50%. Note that a weaker solution always needs less stock than the final volume, so 196 mL can be ruled out at once.",
+    "source_ref": "USP General Chapter <1160> Pharmaceutical Calculations in Pharmacy Practice (dilution)",
+    "flashcard": {
+      "front": "Dilution equation?",
+      "back": "C1 x V1 = C2 x V2. 70% x V1 = 50% x 140 mL, so V1 = 100 mL."
+    },
+    "difficulty": "hard",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D007",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "calculations",
+    "question_type": "single_choice",
+    "stem": "A prescription is for insulin glargine U-100, one 10 mL vial, inject 20 units under the skin once daily. Ignoring priming, how many daily doses does the vial contain?",
+    "options": ["20 doses", "28 doses", "50 doses", "100 doses"],
+    "correct_index": 2,
+    "explanation": "A 10 mL vial of U-100 insulin holds 10 mL x 100 units/mL = 1,000 units, and 1,000 / 20 = 50 doses. 28 doses is the most tempting wrong answer because an opened vial must be thrown away after 28 days, which limits how long it can be used (and is what the days supply should reflect), but it is not the number of doses the vial contains.",
+    "source_ref": "FDA label: insulin glargine (Lantus), Dosage Forms and Strengths; How Supplied/Storage (28 days after opening)",
+    "flashcard": {
+      "front": "Doses in a 10 mL vial of U-100 at 20 units/day?",
+      "back": "1,000 units / 20 = 50 doses, but an opened vial is discarded after 28 days."
+    },
+    "difficulty": "hard",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D008",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "calculations",
+    "question_type": "single_choice",
+    "stem": "An order is for 1,000 mL of normal saline to run over 8 hours. What is the rate in mL per hour?",
+    "options": ["80 mL/hour", "100 mL/hour", "125 mL/hour", "250 mL/hour"],
+    "correct_index": 2,
+    "explanation": "Rate = volume / time = 1,000 mL / 8 hours = 125 mL/hour. 100 mL/hour is the most tempting wrong answer because it is a round number, but at 100 mL/hour the bag would take 10 hours, not 8.",
+    "source_ref": "USP General Chapter <1160> Pharmaceutical Calculations in Pharmacy Practice (rate of flow)",
+    "flashcard": {
+      "front": "Flow rate (mL/hour)?",
+      "back": "Total volume / total hours. 1,000 mL / 8 h = 125 mL/h."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D009",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "calculations",
+    "question_type": "single_choice",
+    "stem": "Epinephrine injection that was formerly labeled \"1:1,000\" contains how much epinephrine per mL?",
+    "options": ["0.1 mg/mL", "1 mg/mL", "10 mg/mL", "100 mg/mL"],
+    "correct_index": 1,
+    "explanation": "A ratio of 1:1,000 means 1 g in 1,000 mL = 1,000 mg in 1,000 mL = 1 mg/mL. Labels now state the strength as 1 mg/mL. 0.1 mg/mL is the most tempting wrong answer because it is also a common epinephrine strength, but that is the 1:10,000 product.",
+    "source_ref": "FDA label: epinephrine injection 1 mg/mL (strength formerly expressed as 1:1,000)",
+    "flashcard": {
+      "front": "Epinephrine 1:1,000 = ? mg/mL",
+      "back": "1 mg/mL. 1:10,000 = 0.1 mg/mL."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D010",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "calculations",
+    "question_type": "single_choice",
+    "stem": "Prednisone 10 mg tablets: take 4 tablets daily for 3 days, then 3 tablets daily for 3 days, then 2 tablets daily for 3 days, then 1 tablet daily for 3 days, then stop. How many tablets should be dispensed?",
+    "options": ["10 tablets", "12 tablets", "30 tablets", "40 tablets"],
+    "correct_index": 2,
+    "explanation": "Add each step: (4 x 3) + (3 x 3) + (2 x 3) + (1 x 3) = 12 + 9 + 6 + 3 = 30 tablets. 10 tablets is the most tempting wrong answer: it comes from adding 4 + 3 + 2 + 1 without multiplying each step by its 3 days.",
+    "source_ref": "USP General Chapter <1160> Pharmaceutical Calculations in Pharmacy Practice",
+    "flashcard": {
+      "front": "Taper quantity?",
+      "back": "Sum (tablets per day x days) for each step. 4,3,2,1 for 3 days each = 30."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D011",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "calculations",
+    "question_type": "single_choice",
+    "stem": "USP controlled room temperature has an upper limit of 25 degrees C. What is that in degrees F?",
+    "options": ["68 degrees F", "77 degrees F", "86 degrees F", "98 degrees F"],
+    "correct_index": 1,
+    "explanation": "F = (C x 9/5) + 32 = (25 x 1.8) + 32 = 45 + 32 = 77 degrees F. Controlled room temperature is 20 to 25 degrees C (68 to 77 degrees F). 68 degrees F is the most tempting wrong answer because it is part of the same range, but it is the lower limit (20 degrees C).",
+    "source_ref": "USP General Chapter <659> Packaging and Storage Requirements (controlled room temperature)",
+    "flashcard": {
+      "front": "Controlled room temperature?",
+      "back": "20 to 25 degrees C (68 to 77 degrees F). F = (C x 1.8) + 32."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D012",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "question_type": "single_choice",
+    "stem": "A sig reads \"1 tab po bid\". What does it mean?",
+    "options": [
+      "Take 1 tablet by mouth twice daily",
+      "Take 1 tablet by mouth at bedtime",
+      "Take 1 tablet under the tongue twice daily",
+      "Take 1 tablet by mouth every other day"
+    ],
+    "correct_index": 0,
+    "explanation": "\"po\" means by mouth and \"bid\" (bis in die) means twice a day. \"Under the tongue twice daily\" is the most tempting wrong answer because it keeps \"bid\" right, but \"under the tongue\" is \"SL\" (sublingual), not \"po\".",
+    "source_ref": "Remington: The Science and Practice of Pharmacy (prescription abbreviations)",
+    "flashcard": {
+      "front": "po; bid?",
+      "back": "po = by mouth; bid = twice daily."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D013",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "question_type": "single_choice",
+    "stem": "Before entering the first prescription for a new patient, which information is most important to collect for safety screening?",
+    "options": [
+      "Preferred pickup time",
+      "Allergies and current medications",
+      "Email address for marketing",
+      "Favorite pharmacy location"
+    ],
+    "correct_index": 1,
+    "explanation": "Allergies and current medicines let the pharmacy software and the pharmacist screen each prescription for allergic reactions and interactions. Preferred pickup time is the most tempting wrong answer because it helps workflow, but it does nothing for patient safety.",
+    "source_ref": "ISMP Medication Safety Self Assessment for Community/Ambulatory Pharmacy (patient information: allergies and medications)",
+    "flashcard": {
+      "front": "Key safety data for a new patient profile?",
+      "back": "Allergies (with reaction) and current medications, plus date of birth."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D014",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "question_type": "single_choice",
+    "stem": "A sig reads \"i cap po ac\". When should the patient take the capsule?",
+    "options": ["After meals", "At bedtime", "Before meals", "As needed"],
+    "correct_index": 2,
+    "explanation": "\"ac\" (ante cibum) means before meals; \"pc\" (post cibum) means after meals. \"After meals\" is the most tempting wrong answer because \"ac\" and \"pc\" are easily mixed up. Directions on the label should be written out in plain language.",
+    "source_ref": "Remington: The Science and Practice of Pharmacy (prescription abbreviations)",
+    "flashcard": {
+      "front": "ac vs pc?",
+      "back": "ac = before meals; pc = after meals."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D015",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "question_type": "single_choice",
+    "stem": "The prescriber has written \"brand medically necessary\" on a prescription. Which NCPDP Dispense As Written (DAW) code is submitted to the plan?",
+    "options": ["DAW 0", "DAW 5", "DAW 2", "DAW 1"],
+    "correct_index": 3,
+    "explanation": "DAW 1 means the prescriber does not allow substitution, so the brand is dispensed as written. DAW 2 is the most tempting wrong answer because the brand is also dispensed, but DAW 2 means the patient asked for the brand when substitution was allowed. DAW 0 means no product selection was indicated.",
+    "source_ref": "NCPDP Telecommunication Standard: Dispense As Written (DAW)/Product Selection Code (field 408-D8)",
+    "flashcard": {
+      "front": "DAW 1 vs DAW 2?",
+      "back": "DAW 1: prescriber requires brand. DAW 2: patient requests brand. DAW 0: no selection indicated."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D016",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "question_type": "single_choice",
+    "stem": "The National Drug Code (NDC) is made of three segments. What do they identify, in order?",
+    "options": [
+      "Labeler, product, package",
+      "Product, labeler, lot",
+      "Package, product, expiration date",
+      "Labeler, lot, serial number"
+    ],
+    "correct_index": 0,
+    "explanation": "The NDC identifies the labeler (company), the product (drug, strength and dosage form) and the package (size and type), in that order. \"Labeler, lot, serial number\" is the most tempting wrong answer because lot and serial numbers appear on drug packages, but they are part of the DSCSA product identifier, not the NDC.",
+    "source_ref": "21 CFR 207.33 (National Drug Code format)",
+    "flashcard": {
+      "front": "NDC segments?",
+      "back": "Labeler - product - package."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D017",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "question_type": "single_choice",
+    "stem": "What does the sig abbreviation \"q6h\" mean?",
+    "options": ["Six times a day", "Every 6 hours", "Every 6 days", "For 6 hours only"],
+    "correct_index": 1,
+    "explanation": "\"q\" means every and \"h\" means hour, so \"q6h\" is every 6 hours (up to 4 doses in 24 hours). \"Six times a day\" is the most tempting wrong answer because 6 appears in the abbreviation, but that would be every 4 hours.",
+    "source_ref": "Remington: The Science and Practice of Pharmacy (prescription abbreviations)",
+    "flashcard": {
+      "front": "q6h?",
+      "back": "Every 6 hours (4 times in 24 hours)."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D018",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "question_type": "single_choice",
+    "stem": "A patient comes in on day 12 of a 30-day supply of lisinopril and asks for a refill early because they are going on vacation. The claim is rejected by the insurer with NCPDP reject code 79. What does the rejection mean, and what is a reasonable next step for the technician?",
+    "options": [
+      "The patient is no longer covered by the plan. Ask the patient for new insurance information, and if they do not have any, offer to process the prescription as a cash price.",
+      "The plan requires prior authorization. Fax the prescriber a prior authorization request form and tell the patient the prescription cannot be filled until the prescriber's office replies, which can take several business days.",
+      "The plan considers it a refill too soon. Tell the patient the earliest date the plan will pay, and ask the pharmacist whether to call the plan's help desk to request a vacation supply override, following the pharmacy's policy and the plan's rules for early refills.",
+      "The drug is not on the plan's formulary. Contact the prescriber's office and ask them to switch the patient to a covered alternative ACE inhibitor before filling."
+    ],
+    "correct_index": 2,
+    "explanation": "Reject code 79 means \"refill too soon\". Plans often allow a vacation override, which the pharmacy can request, or the patient can wait until the eligible date. \"Prior authorization required\" is the most tempting wrong answer because it is another very common rejection, but that is reject code 75 and has a different fix.",
+    "source_ref": "NCPDP Reject Code 79 (Refill Too Soon)",
+    "flashcard": {
+      "front": "NCPDP reject 79?",
+      "back": "Refill too soon. Options: wait for the eligible date, or request an override (e.g. vacation)."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D019",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "question_type": "single_choice",
+    "stem": "A claim for a new brand-name drug is rejected with NCPDP reject code 75. What does it mean?",
+    "options": [
+      "Refill too soon",
+      "Plan limits exceeded",
+      "Missing or invalid patient date of birth",
+      "Prior authorization required"
+    ],
+    "correct_index": 3,
+    "explanation": "Reject code 75 means prior authorization is required: the prescriber must get the plan's approval before it will pay. \"Refill too soon\" is the most tempting wrong answer because it is also a very common reject, but that is code 79.",
+    "source_ref": "NCPDP Reject Code 75 (Prior Authorization Required)",
+    "flashcard": {
+      "front": "NCPDP reject 75?",
+      "back": "Prior authorization required. The prescriber must request approval from the plan."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "ORD-D020",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "question_type": "single_choice",
+    "stem": "What does \"prn\" mean on a prescription?",
+    "options": ["As needed", "Every morning", "By rectum", "Before meals"],
+    "correct_index": 0,
+    "explanation": "\"prn\" (pro re nata) means as needed, and the sig should also say what it is needed for and the maximum frequency. \"By rectum\" is the most tempting wrong answer because it is also a short route abbreviation (\"pr\"), and \"prn\" starts with the same two letters.",
+    "source_ref": "Remington: The Science and Practice of Pharmacy (prescription abbreviations)",
+    "flashcard": {
+      "front": "prn?",
+      "back": "As needed. The sig should state the reason and the maximum frequency."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D001",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "question_type": "single_choice",
+    "stem": "Since October 2014, hydrocodone combination products (for example hydrocodone/acetaminophen) are in which DEA schedule?",
+    "options": ["Schedule III", "Schedule II", "Schedule IV", "Schedule V"],
+    "correct_index": 1,
+    "explanation": "The DEA moved hydrocodone combination products from Schedule III to Schedule II in a final rule effective October 6, 2014. Schedule III is the most tempting wrong answer because that was their schedule before the 2014 rule, and older references still say so.",
+    "source_ref": "21 CFR 1308.12 (Schedule II); DEA final rule, 79 FR 49661 (August 22, 2014)",
+    "flashcard": {
+      "front": "Hydrocodone combination products schedule?",
+      "back": "Schedule II since October 6, 2014 (previously Schedule III)."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D002",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "question_type": "single_choice",
+    "stem": "How many refills are allowed on a prescription for a Schedule II controlled substance?",
+    "options": ["5 within 6 months", "1", "None", "Unlimited within 1 year"],
+    "correct_index": 2,
+    "explanation": "Federal law does not allow refills of Schedule II prescriptions; each fill needs a new prescription. \"5 within 6 months\" is the most tempting wrong answer because it is the rule for Schedule III and IV, not Schedule II.",
+    "source_ref": "21 U.S.C. 829(a); 21 CFR 1306.12(a)",
+    "flashcard": {
+      "front": "CII refills?",
+      "back": "None. A new prescription is needed for each fill."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D003",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "question_type": "single_choice",
+    "stem": "Under federal law, a prescription for a Schedule III or IV controlled substance may be refilled at most how many times, and within what period?",
+    "options": [
+      "2 times within 30 days",
+      "No refills are allowed",
+      "11 times within 1 year",
+      "5 times within 6 months of the date issued"
+    ],
+    "correct_index": 3,
+    "explanation": "Schedule III and IV prescriptions may be refilled up to 5 times within 6 months of the date issued, whichever comes first. \"11 times within 1 year\" is the most tempting wrong answer because it is a common state limit for non-controlled prescriptions, not the federal rule for controlled substances.",
+    "source_ref": "21 CFR 1306.22(a)",
+    "flashcard": {
+      "front": "CIII and CIV refill limit?",
+      "back": "Up to 5 refills within 6 months of the date issued (whichever comes first)."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D004",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "question_type": "single_choice",
+    "stem": "Alprazolam is in which DEA schedule?",
+    "options": ["Schedule IV", "Schedule III", "Schedule II", "Schedule V"],
+    "correct_index": 0,
+    "explanation": "Alprazolam, like other benzodiazepines such as lorazepam and diazepam, is Schedule IV. Schedule II is the most tempting wrong answer because benzodiazepines are often prescribed alongside opioids, which are mostly Schedule II.",
+    "source_ref": "21 CFR 1308.14 (Schedule IV)",
+    "flashcard": {
+      "front": "Alprazolam schedule?",
+      "back": "Schedule IV (as are other benzodiazepines)."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D005",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "question_type": "single_choice",
+    "stem": "Which drug is a Schedule III controlled substance?",
+    "options": ["Oxycodone", "Testosterone", "Pregabalin", "Lorazepam"],
+    "correct_index": 1,
+    "explanation": "Anabolic steroids, including testosterone, are Schedule III. Oxycodone is the most tempting wrong answer because it is a well-known controlled opioid, but it is Schedule II. Lorazepam is Schedule IV and pregabalin is Schedule V.",
+    "source_ref": "21 CFR 1308.13 (Schedule III, anabolic steroids)",
+    "flashcard": {
+      "front": "Testosterone schedule?",
+      "back": "Schedule III (anabolic steroid)."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D006",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "question_type": "single_choice",
+    "stem": "Which form or system must a pharmacy use to order Schedule II controlled substances from a wholesaler?",
+    "options": [
+      "DEA Form 106",
+      "DEA Form 41",
+      "DEA Form 222, or the electronic equivalent (CSOS)",
+      "DEA Form 224"
+    ],
+    "correct_index": 2,
+    "explanation": "Schedule I and II substances are ordered on DEA Form 222 or through CSOS, the DEA's Controlled Substance Ordering System. DEA Form 224 is the most tempting wrong answer because it is also a pharmacy-related DEA form, but it is the application to register a pharmacy. Form 106 reports theft or loss, and Form 41 records destruction.",
+    "source_ref": "21 CFR 1305.03; DEA Form 222",
+    "flashcard": {
+      "front": "Form for ordering CII?",
+      "back": "DEA Form 222 or CSOS (electronic). 106 = theft/loss; 41 = destruction; 224 = registration."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D007",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "recordkeeping",
+    "question_type": "single_choice",
+    "stem": "How often must a DEA-registered pharmacy take a complete inventory of all controlled substances on hand?",
+    "options": ["Every month", "Every year", "Every 5 years", "At least every 2 years"],
+    "correct_index": 3,
+    "explanation": "After the initial inventory, a biennial inventory is required at least every 2 years. \"Every year\" is the most tempting wrong answer because many states and companies require annual counts, but the federal minimum is every 2 years.",
+    "source_ref": "21 CFR 1304.11(c) (biennial inventory)",
+    "flashcard": {
+      "front": "Federal controlled substance inventory frequency?",
+      "back": "At least every 2 years (biennial)."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D008",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "recordkeeping",
+    "question_type": "single_choice",
+    "stem": "Under federal rules, how long must records of controlled substance receipt and dispensing be kept and available for DEA inspection?",
+    "options": [
+      "At least 2 years",
+      "At least 6 months",
+      "At least 7 years",
+      "Until the patient's death"
+    ],
+    "correct_index": 0,
+    "explanation": "Federal regulations require controlled substance records to be kept for at least 2 years. 7 years is the most tempting wrong answer because it is a common retention period for tax and business records, but the DEA minimum is 2 years (states may require longer).",
+    "source_ref": "21 CFR 1304.04(a)",
+    "flashcard": {
+      "front": "Controlled substance record retention (federal)?",
+      "back": "At least 2 years."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D009",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "recordkeeping",
+    "question_type": "single_choice",
+    "stem": "A pharmacy discovers a significant loss of hydrocodone/acetaminophen tablets. What must it do?",
+    "options": [
+      "File DEA Form 41 within 30 days",
+      "Notify the DEA in writing within 1 business day of discovery and file DEA Form 106",
+      "Record the loss on the next biennial inventory only",
+      "Notify only the patient's insurance company"
+    ],
+    "correct_index": 1,
+    "explanation": "For theft or significant loss, the registrant must notify the DEA Field Division Office in writing within 1 business day of discovery and complete DEA Form 106. Form 41 is the most tempting wrong answer because it is also a DEA form about controlled substances leaving stock, but it records destruction, not theft or loss.",
+    "source_ref": "21 CFR 1301.76(b); DEA Form 106",
+    "flashcard": {
+      "front": "Theft or significant loss of controlled substances?",
+      "back": "Notify DEA in writing within 1 business day of discovery; file DEA Form 106."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D010",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "recordkeeping",
+    "question_type": "single_choice",
+    "stem": "During the biennial inventory, which count method is required for an opened bottle of 100 alprazolam tablets?",
+    "options": [
+      "An exact count, because all opened bottles need exact counts",
+      "No count, because opened bottles are not inventoried",
+      "An estimated count is allowed, because it is Schedule IV and the bottle holds fewer than 1,001 units",
+      "A count by weight only"
+    ],
+    "correct_index": 2,
+    "explanation": "For opened containers of Schedule III to V drugs, an estimated count is allowed unless the container held more than 1,000 tablets or capsules, which needs an exact count. Schedule I and II always need an exact count. The exact count option is the most tempting wrong answer because exact counts are required for Schedule II, but alprazolam is Schedule IV.",
+    "source_ref": "21 CFR 1304.11(e)(3)",
+    "flashcard": {
+      "front": "Inventory count: CII vs CIII to V?",
+      "back": "CII: exact count. CIII to V opened containers: estimate, unless over 1,000 units (then exact)."
+    },
+    "difficulty": "hard",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D011",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "rems",
+    "question_type": "single_choice",
+    "stem": "What does the acronym REMS stand for?",
+    "options": [
+      "Risk Exposure Monitoring Schedule",
+      "Regulated Emergency Medication System",
+      "Restricted Electronic Medication Standard",
+      "Risk Evaluation and Mitigation Strategy"
+    ],
+    "correct_index": 3,
+    "explanation": "A REMS (Risk Evaluation and Mitigation Strategy) is a safety program FDA can require for a drug with serious risks, to make sure its benefits outweigh those risks. \"Restricted Electronic Medication Standard\" is the most tempting wrong answer because many REMS restrict who can prescribe or dispense, but that is not what the letters mean.",
+    "source_ref": "Federal Food, Drug, and Cosmetic Act section 505-1 (21 U.S.C. 355-1)",
+    "flashcard": {
+      "front": "REMS?",
+      "back": "Risk Evaluation and Mitigation Strategy: an FDA-required drug safety program."
+    },
+    "difficulty": "easy",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D012",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "rems",
+    "question_type": "single_choice",
+    "stem": "Isotretinoin is dispensed only through the iPLEDGE REMS program. What is the main risk the program manages?",
+    "options": [
+      "Severe birth defects if taken during pregnancy",
+      "Addiction and misuse",
+      "Severe low white blood cell counts",
+      "Fatal breathing problems in opioid-naive patients"
+    ],
+    "correct_index": 0,
+    "explanation": "Isotretinoin causes severe birth defects, so iPLEDGE requires registration, pregnancy testing and contraception for patients who can become pregnant before each fill. \"Severe low white blood cell counts\" is the most tempting wrong answer because some drug REMS programs exist for blood count monitoring, but that is not iPLEDGE's purpose.",
+    "source_ref": "iPLEDGE REMS (isotretinoin), FDA-approved REMS program",
+    "flashcard": {
+      "front": "iPLEDGE manages which risk?",
+      "back": "Fetal exposure to isotretinoin (severe birth defects)."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D013",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "rems",
+    "question_type": "single_choice",
+    "stem": "Under federal regulations, when must a pharmacy give a patient the Medication Guide for a drug that requires one?",
+    "options": [
+      "Only with the first fill",
+      "Each time the drug is dispensed to the patient",
+      "Only if the patient asks for it",
+      "Only for patients over 65"
+    ],
+    "correct_index": 1,
+    "explanation": "Federal regulations require the dispenser to provide the Medication Guide directly to the patient (or their agent) when the drug is dispensed, which includes refills. \"Only with the first fill\" is the most tempting wrong answer because counseling often focuses on new prescriptions, but the Medication Guide requirement applies to each dispensing.",
+    "source_ref": "21 CFR 208.24(e)",
+    "flashcard": {
+      "front": "When to give a Medication Guide?",
+      "back": "Each time the product is dispensed to the patient, including refills."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D014",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "dscsa",
+    "question_type": "single_choice",
+    "stem": "What is the main goal of the Drug Supply Chain Security Act (DSCSA)?",
+    "options": [
+      "Set drug prices",
+      "Limit the number of refills on controlled substances",
+      "Build an electronic, interoperable system to identify and trace prescription drugs at the package level",
+      "Require prescriptions to be sent electronically"
+    ],
+    "correct_index": 2,
+    "explanation": "The DSCSA sets up an electronic, interoperable system to identify and trace prescription drug packages as they move through the supply chain, to protect patients from counterfeit, stolen or contaminated drugs. Electronic prescribing is the most tempting wrong answer because it is also an electronic system, but it is a separate set of rules.",
+    "source_ref": "Drug Supply Chain Security Act; FD&C Act section 582 (21 U.S.C. 360eee-1)",
+    "flashcard": {
+      "front": "Purpose of the DSCSA?",
+      "back": "Electronic, interoperable package-level tracing of prescription drugs through the supply chain."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D015",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "dscsa",
+    "question_type": "single_choice",
+    "stem": "A technician is checking in the morning delivery from the pharmacy's usual wholesaler. The transaction information and transaction statement on the invoice match the order. In one tote, a sealed bottle of 90 tablets of a commonly dispensed brand-name drug has a tamper-evident seal that is torn on one side. The label font and color look slightly different from the bottles already on the shelf, and the lot number printed on the bottle does not match the lot number listed for that item on the electronic transaction information. No other items in the delivery look unusual. Under the Drug Supply Chain Security Act (DSCSA), what should the pharmacy do first with this bottle?",
+    "options": [
+      "Dispense it if the tablets look normal",
+      "Return it to the shelf and tell the wholesaler next month",
+      "Destroy it immediately in the trash",
+      "Quarantine the product and investigate whether it is illegitimate"
+    ],
+    "correct_index": 3,
+    "explanation": "A dispenser who suspects a product is suspect must quarantine it and investigate, working with trading partners, to decide whether it is illegitimate. Destroying it right away is the most tempting wrong answer because it removes the risk, but it also destroys the evidence needed for the investigation and any required notification.",
+    "source_ref": "FD&C Act section 582(d)(4) (dispenser verification of suspect product)",
+    "flashcard": {
+      "front": "DSCSA: suspect product?",
+      "back": "Quarantine it and investigate. Do not dispense or destroy it before the investigation."
+    },
+    "difficulty": "hard",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D016",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "dscsa",
+    "question_type": "single_choice",
+    "stem": "After a pharmacy determines that a product in its possession is illegitimate, how soon must it notify FDA (and its trading partners) under the DSCSA?",
+    "options": [
+      "Within 24 hours",
+      "Within 7 days",
+      "Within 30 days",
+      "Only at the next biennial inventory"
+    ],
+    "correct_index": 0,
+    "explanation": "Once a product is determined to be illegitimate, the dispenser must notify FDA (using Form FDA 3911) and the trading partners it believes may have received the product within 24 hours. 7 days is the most tempting wrong answer because it sounds like a reasonable time for an investigation, but the notification deadline after the determination is 24 hours.",
+    "source_ref": "FD&C Act section 582(d)(4)(B); Form FDA 3911",
+    "flashcard": {
+      "front": "DSCSA illegitimate product notification deadline?",
+      "back": "Within 24 hours of the determination, to FDA (Form FDA 3911) and trading partners."
+    },
+    "difficulty": "hard",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  },
+  {
+    "id": "FED-D017",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "dscsa",
+    "question_type": "single_choice",
+    "stem": "Under the DSCSA, which information is part of the product identifier printed on each prescription drug package?",
+    "options": [
+      "Patient name and prescription number",
+      "NDC, serial number, lot number and expiration date",
+      "Wholesaler name and invoice number",
+      "Prescriber DEA number"
+    ],
+    "correct_index": 1,
+    "explanation": "The product identifier is a standard 2D barcode plus human-readable text with the standardized numerical identifier (NDC plus a unique serial number), the lot number and the expiration date. The wholesaler name and invoice option is the most tempting wrong answer because those appear on transaction documents, but they are not part of the package's product identifier.",
+    "source_ref": "FD&C Act section 581(14) (product identifier)",
+    "flashcard": {
+      "front": "DSCSA product identifier contents?",
+      "back": "NDC + serial number (standardized numerical identifier), lot number, expiration date, in a 2D barcode."
+    },
+    "difficulty": "medium",
+    "status": "draft",
+    "reviewed_by": "",
+    "version": 1
+  }
+]
