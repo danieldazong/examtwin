@@ -77,7 +77,7 @@ Adding a new field app:
 2. Add it to `fields/index.ts` under the same id.
 3. Build with `EXPO_PUBLIC_FIELD_ID=<id>` (EAS build profiles will set this in a later milestone).
 
-## Exam engine (built in PROMPT 005)
+## Exam engine (built in PROMPT 005, completed in PROMPT 006)
 
 `src/engine` is pure TypeScript (PRD section 6). It imports only its own files, the config
 schemas and zod: no React, React Native, Expo, SQLite or Supabase. The API is listed in
@@ -93,14 +93,44 @@ schemas and zod: no React, React Native, Expo, SQLite or Supabase. The API is li
    `endsAt = now + minutes`, orders items by position and keeps options in stored order. The
    session holds no correct answers, so nothing is revealed during the exam.
 3. `selectAnswer`, `clearAnswer` and `toggleFlag` return a new session. They are refused (typed
-   error) for an out-of-range position or option, a session that is no longer `in_progress`, or
-   `now >= endsAt`.
+   error) for an out-of-range position or option, a session that is no longer `in_progress`,
+   `now < startedAt` or `now >= endsAt`.
 4. `submit` sets `submitted` with `submittedAt = now`, or `expired_submitted` with
    `submittedAt = endsAt` when `now >= endsAt` (auto-submit). A second submit is refused.
-5. `scoreSession` scores a submitted session.
+5. `abandon` sets `abandoned` with `abandonedAt = now` (PRD F1, "Abandon exam"). It is allowed
+   only while `in_progress` and before `endsAt`. At or after `endsAt` it returns `time_expired`,
+   so the caller auto-submits instead and the timed-out result is kept.
+6. `scoreSession` scores a submitted session. In-progress (`not_submitted`) and abandoned
+   (`abandoned`) sessions are refused. `getProgress` works for every status.
 
-Sessions are plain, serialisable data and are never changed in place. The data layer (later
-milestones) stores them and adds abandoned attempts (PRD F1), which the engine does not model yet.
+```text
+in_progress --submit (now < endsAt)--> submitted
+in_progress --submit (now >= endsAt)--> expired_submitted   (submittedAt = endsAt)
+in_progress --abandon (now < endsAt)--> abandoned           (never scored)
+```
+
+### Session persistence and restore (D17)
+
+Sessions are plain JSON data and are never changed in place: no Map, Set, Date, undefined values,
+functions or class instances. Answers are an array aligned with the items (`answers[i]` belongs to
+`items[i]`), and every session carries `schemaVersion: 1` so later shape changes can be migrated.
+Saving is `JSON.stringify(session)`.
+
+`restoreSession({ stored, form, examConfig, questionsById, now })` treats the stored value as
+untrusted and never throws. In order, it checks:
+
+1. `now` is valid, and the stored value is plain JSON data (a string is parsed first; nesting is
+   limited to 32 levels).
+2. The strict stored-session schema (unknown keys, missing fields, wrong types or version fail).
+3. The form passes `validateExamForm`; the session's exam and form ids match.
+4. `endsAt = startedAt + minutes`, and `submittedAt` and `abandonedAt` fit the status.
+5. Every item matches the form (position, question, pretest flag) and the current options.
+6. Every answer: option in range, `answeredAt` set exactly when an option is selected, and
+   `startedAt <= answeredAt < endsAt` and not after `submittedAt` or `abandonedAt`.
+
+A valid in-progress session with `now >= endsAt` comes back with `mustAutoSubmit: true`; the
+caller submits it at once, so it is never dropped. The data layer (M2) will store sessions in
+SQLite through a repository and call `restoreSession` on load.
 
 ### Time handling (D15)
 
@@ -125,6 +155,14 @@ milestones) stores them and adds abandoned attempts (PRD F1), which the engine d
 - The report also has time used (`submittedAt - startedAt`), average seconds per answered question
   (null if none) and one review row per item (selected and correct index, result, pretest, flag).
 - Stored questions are re-validated before scoring.
+
+## Development content (D18)
+
+`exams/ptce/dev/` holds 90 AI-drafted PTCE-style questions (`dev-questions.json`) and one full
+development simulation, `PTCE-DEV-1` (`dev-form-1.json`). They exist to exercise the engine and,
+later, the screens with realistic text lengths. They are `draft` with no reviewer, are never
+imported by app code (a test scans `src/`), never ship and are replaced by the reviewed bank in
+M7. `test/content/devContent.test.ts` guards all of this.
 
 ## Data flows
 

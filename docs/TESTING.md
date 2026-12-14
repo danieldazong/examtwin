@@ -99,9 +99,137 @@ deliberately not automated: Expo SDK packages must be upgraded together with
   zod. A self-check proves the scanner catches forbidden code. It reads files through
   `jest.requireActual`, so app code never gets Node types.
 
+### Abandon, persistence and restore (PROMPT 006)
+
+- Abandon is tested in progress, 1 ms before `endsAt`, at and after `endsAt` (`time_expired`),
+  after submit, after auto-submit and twice; scoring an abandoned session is refused.
+- Persistence round trips (`JSON.stringify`, `JSON.parse`, `restoreSession`) must give an equal
+  session for every status, for both the PTCE config and the fake exam.
+- Restore is attacked with a wrong exam, a wrong form, a tampered `endsAt`, `answeredAt` outside
+  the window, unknown positions, swapped questions, changed options, option indexes out of range,
+  extra keys at every level, broken JSON text, undefined, NaN, Infinity, Date, Map, Set, class
+  instances, 10,000-deep nesting and a getter that throws. None may throw.
+
+### Question rules
+
+- Ids (`^[A-Z0-9][A-Z0-9_-]{0,63}# Testing
+
+Strategy from decision D9.
+
+## Layers
+
+| Layer      | Tool                         | Covers                                                     |
+| ---------- | ---------------------------- | ---------------------------------------------------------- |
+| Unit       | Jest (`jest-expo` preset)    | Exam engine (PRD 6.5 cases), data layer, config validation |
+| Component  | React Native Testing Library | Key screens and states (loading, empty, error, offline)    |
+| End to end | Maestro                      | Take an exam, resume after closing, review answers         |
+| Security   | SQL tests in `supabase/`     | RLS policies, entitlements are not writable by the app     |
+| CI         | GitHub Actions (later in M0) | Type check, lint and tests on every push                   |
+
+## Rules
+
+- Write tests with every change. Never delete, skip or weaken a test to make new code pass.
+- Test unhappy paths: invalid input, unauthorized access, offline, duplicate requests, time
+  running out.
+- Test files live next to the code in `__tests__` folders (for example `src/lib/__tests__`).
+- Import Jest functions explicitly: `import { describe, expect, it } from '@jest/globals';`.
+  There are no global Jest types, so app code cannot use them by mistake.
+- Tests that name real exams or fields (PTCE, Pharmacy) live in `test/config/`, so `/src` never
+  names a real exam. Shared test data lives in `test/fixtures/` (for example the fake exam), which
+  the app never imports.
+
+## Running
+
+```bash
+npm run check      # typecheck, lint, format:check and test, in sequence
+npm run typecheck  # tsc --noEmit
+npm run lint       # expo lint (ESLint, Expo config, Prettier rules)
+npm run format     # prettier --write .
+npm run format:check
+npm test           # Jest
+```
+
+Run `npm run check` before reporting any task as done. The `design/` and `website/` folders are
+excluded from ESLint and Prettier (and `website/` from the app's TypeScript project).
+
+## Continuous integration (GitHub Actions)
+
+`.github/workflows/ci.yml` runs on every push to any branch, on pull requests to `main`, every
+Monday at 04:00 UTC, and on demand (**Actions** tab → **CI** → **Run workflow**). A newer push
+cancels an older run on the same branch. It uses Node from `.nvmrc` (26) and read-only
+permissions.
+
+| Job                           | What it runs                                                          | Fails when                                                                                                                              |
+| ----------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck, lint, format, test | `npm ci`, `npm run check`, `npm audit --omit=dev --audit-level=high`  | A type, lint, format or test error, or a high/critical audit finding in runtime dependencies. Accepted moderate findings do not fail CI |
+| Secret scan (gitleaks)        | Official `gitleaks/gitleaks-action` with the full history checked out | gitleaks finds a secret-like string in the commits it scans (see below)                                                                 |
+
+### What gitleaks scans
+
+- **Push and pull request runs:** only the new commits (the pushed range, or the pull request's
+  commits). The job checks out the full history, but the action limits the scan to those commits.
+- **Weekly and manual runs:** the whole git history of the branch.
+- GitHub runs scheduled workflows only from the default branch (`main`), so the weekly full scan
+  starts once this workflow is merged to `main`. Before that, run a full scan by hand with
+  **Run workflow** on the branch.
+
+### Reading a failure
+
+1. Open the repository's **Actions** tab, click the failed run, then the red job.
+2. Expand the red step. Each step is named:
+   - **Install dependencies** (`npm ci`): `package.json` and `package-lock.json` are out of sync,
+     or a package needs a different Node version. Run `npm install` locally, check the diff and
+     commit the lockfile. Do not change package versions without approval.
+   - **Run checks** (`npm run check`): the log shows which script failed (`typecheck`, `lint`,
+     `format:check` or `test`). Reproduce locally with `npm run check`. Fix formatting with
+     `npm run format`.
+   - **Audit runtime dependencies**: a high or critical advisory in an app (runtime) dependency.
+     Never run `npm audit fix --force`. Upgrade the Expo SDK as a set (see below) or report it to
+     the owner.
+   - **Scan for secrets**: gitleaks found something that looks like a secret. The job summary lists
+     the rule, file, line and commit (the value is redacted). Treat it as a real leak: rotate the
+     secret first, then ask the owner before changing any history. Add a `.gitleaks.toml`
+     allowlist entry only for a proven false positive, with a comment explaining it.
+   - **Check out** or **Set up Node**: usually a GitHub outage or a `.nvmrc` problem. Re-run the job
+     once; if it fails again, report it.
+3. After fixing, push again. The new run replaces the old one.
+
+### Dependency updates
+
+Dependabot is enabled for GitHub Actions only (weekly, `chore:` commit prefix). npm updates are
+deliberately not automated: Expo SDK packages must be upgraded together with
+`npx expo install --fix`, never one by one.
+
+## Engine test strategy
+
+- Every engine suite runs against both the PTCE config and the fake exam fixture
+  (`describe.each`), so nothing depends on PTCE numbers by accident.
+- Questions and forms are synthetic and generated by `test/helpers/examBuilders.ts` for any exam
+  config. The stems carry a marker so tests can prove question text never reaches error messages.
+- Time is a fixed epoch value in tests; boundaries are tested at `endsAt - 1`, `endsAt` and after.
+- Inputs are deep-frozen (and question maps refuse changes) to prove the engine never mutates them.
+- `src/engine/__tests__/purity.test.ts` scans the engine source for `Date.now`, `new Date()` with
+  no arguments, `Math.random` and any import other than its own files, `@/config/schemas/*` and
+  zod. A self-check proves the scanner catches forbidden code. It reads files through
+  `jest.requireActual`, so app code never gets Node types.
+
+) are tested with lowercase, spaces, a leading dash or
+underscore, 65 characters and other bad values, for questions, form ids and form question ids.
+
+- Each length limit is tested at its boundary: exactly the limit passes, the limit + 1 fails, and
+  the message never contains the text.
+
+### Development content guard
+
+`test/content/devContent.test.ts` checks the dev questions and form in `exams/ptce/dev/`: schema,
+fit to the PTCE config, draft status with no reviewer, unique ids and stems, every subtopic
+covered, the form valid against the config, a full engine run (start, answer all, submit, score)
+with domain and subtopic totals adding up and pretest items excluded, and that no file in `src/`
+references the dev content.
+
 ## Current status
 
 M1: unit tests for the config schemas, `validateQuestionForExam` and the loader
 (`src/config/__tests__`), the shipped PTCE and Pharmacy configs (`test/config`), and the exam engine
-(`test/engine`, `src/engine/__tests__`). Maestro and
+(`test/engine`, `src/engine/__tests__`), and the development content guard (`test/content`). Maestro and
 SQL tests are not set up yet.

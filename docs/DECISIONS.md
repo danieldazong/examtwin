@@ -9,6 +9,7 @@ them; if one looks wrong, raise it and ask.
 | A10          | 2026-12-14 | Decided (no cost) |
 | D13, D14     | 2026-12-14 | Approved          |
 | D15, D16     | 2026-12-14 | Approved          |
+| D17, D18     | 2026-12-15 | Approved          |
 
 ## D1. Only free content ships in the app
 
@@ -172,3 +173,28 @@ them; if one looks wrong, raise it and ask.
   whole tenths with the config bands.
 - Reason: Floating-point percentages can land just below a band limit (for example 74.99999 instead
   of 75). Integer tenths make 60 of 80 exactly 75.0 and the band boundaries exact.
+
+## D17. Sessions are plain JSON, validated on restore
+
+- Date: 2026-12-15. Status: Approved (PROMPT 006).
+- Decision: An exam session is plain JSON data (no Map, Set, Date, undefined values, functions or
+  class instances), with answers as an array aligned with items and a `schemaVersion`. A stored
+  session is never trusted: `restoreSession` checks that it is plain JSON, matches a strict zod
+  schema, belongs to the given exam and form, uses the current options and has consistent
+  timestamps. It never throws. An in-progress session past `endsAt` is returned with
+  `mustAutoSubmit` so the caller submits it.
+- Reason: Sessions are saved on the device and synced (PRD 6.3, D4), so stored data can be stale,
+  corrupted or edited. Plain JSON makes save and load exact; validating on restore stops a bad or
+  tampered session from reaching the screens or the score, and the auto-submit flag keeps PRD 6.2's
+  rule that a timed-out attempt is submitted on next open.
+
+## D18. Development content is draft-only and guarded by tests
+
+- Date: 2026-12-15. Status: Approved (PROMPT 006).
+- Decision: AI-drafted development questions and forms live only in `exams/<exam>/dev/`. Every dev
+  question is `draft` with an empty `reviewed_by`, and no app code imports the folder. A test
+  suite fails if any dev question is `reviewed` or `live`, has a reviewer, fails the schema or the
+  exam config, repeats an id or stem, or if `src/` references the dev content.
+- Reason: The PRD (section 9) requires expert review before any question goes live, and a wrong drug
+  fact is a real harm. Realistic content is still needed to test the engine and screens before the
+  reviewed bank exists (M7). Tests make the draft status impossible to change by accident.

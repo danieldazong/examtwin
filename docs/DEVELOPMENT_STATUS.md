@@ -1,25 +1,33 @@
 # Development status
 
-- Current milestone: M1 Domain and exam engine
-- Last prompt completed: PROMPT 005 (exam engine). CI passed on the branch and on `main`; the owner
-  approved it with conditions (see "Carried items from reviews"); merged to `main` by fast-forward.
+- Current milestone: M1 Domain and exam engine: complete (PROMPT 006). Next: M2 Local data layer.
+- Last prompt completed: PROMPT 006 (engine completion and development content), on branch
+  `prompt-006-engine-completion`. Awaiting CI on the branch and the owner's review; not merged.
+- PROMPT 005 (exam engine) was approved with conditions (carried into PROMPT 006, now done) and
+  merged to `main` by fast-forward.
 - PROMPT 004 (config and question schemas) was approved with conditions (see "Carried items from
   reviews") and merged to `main`.
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - Open M0 item: owner phone test in Expo Go. Must pass before M3.
-- Next prompt: PROMPT 006
-- Last updated: 2026-12-14
+- Next prompt: PROMPT 007 (M2 Local data layer)
+- Last updated: 2026-12-15
 
 ## State
 
 - Expo SDK 58 app with Expo Router (`src/app`), TypeScript strict plus `noUncheckedIndexedAccess`,
   `@/*` alias to `src/*`.
 - One placeholder route showing "ExamTwin". No database, no backend, no UI features.
-- Exam engine (PROMPT 005, `src/engine`): exam form schema and validation, immutable exam session
-  (answers, flags, submit, auto-submit at `endsAt`), timer helpers and scoring with readiness bands.
-  Pure TypeScript; time is always passed in (D15); integer-maths percentages (D16). Not used by any
-  screen yet.
+- Exam engine (PROMPT 005 and 006, `src/engine`): exam form schema and validation, immutable exam
+  session (answers, flags, submit, auto-submit at `endsAt`, abandon), timer helpers, scoring with
+  readiness bands, and JSON save and restore with `restoreSession` (D17). Pure TypeScript; time is
+  always passed in (D15); integer-maths percentages (D16). Not used by any screen yet.
+- Question rules (PROMPT 006): content id pattern `^[A-Z0-9][A-Z0-9_-]{0,63}$` for questions and
+  forms, and text length limits (stem 1000, option 300, explanation 3000, source_ref 300, flashcard
+  front 200 and back 500, reviewed_by 100).
+- Development content (PROMPT 006, D18): 90 AI-drafted, unreviewed PTCE questions and one
+  development form (`PTCE-DEV-1`) in `exams/ptce/dev/`, guarded by tests as draft-only and never
+  imported by app code.
 - Config system (PROMPT 004): zod schemas for exam, field and question configs
   (`src/config/schemas`), the PTCE exam config, the Pharmacy field config, static registries and
   the `loadActiveField` loader (`EXPO_PUBLIC_FIELD_ID`, default `pharmacy`). Path aliases `@/*`,
@@ -57,8 +65,11 @@
   Content Outline before any content goes live.
 - `supportEmail` in the Pharmacy field config (`support@examtwin.com`) is a placeholder until the
   domain is confirmed.
-- The engine has no "abandoned" attempt status (PRD F1, quitting a simulation). Add it with the data
-  layer or the exam screens.
+- The development questions in `exams/ptce/dev/` are AI-drafted and have not been checked by a
+  pharmacist or CPhT. They must never be used for study or shipped (D18).
+- `restoreSession` does not reject a stored session whose `startedAt` is later than `now` (for
+  example after the phone clock moves back). Any change to such a session is refused with
+  `invalid_time` until `now` passes `startedAt`. Decide how the app handles clock changes in M2.
 - Typed routes (`experiments.typedRoutes` in `app.json`) are off. If they are turned on, `expo start`
   will add `.expo/types/**/*.ts` and `expo-env.d.ts` back to `tsconfig.json#include` and generate
   `expo-env.d.ts`. That change is expected and must be committed; `expo-env.d.ts` itself stays
@@ -69,13 +80,16 @@
 
 From the PROMPT 004 review (approved with conditions):
 
-- Question id pattern and text length limits in the question schema: PROMPT 006.
+- Question id pattern and text length limits in the question schema: done in PROMPT 006.
 
-From the PROMPT 005 review (approved with conditions), carried into PROMPT 006:
+From the PROMPT 005 review (approved with conditions), done in PROMPT 006:
 
-- An "abandoned" session status (PRD F1).
-- JSON-safe sessions with a strict restore schema.
+- An "abandoned" session status (PRD F1): `abandon`.
+- JSON-safe sessions with a strict restore schema: `restoreSession`, `storedSessionSchema` (D17).
 - Question id pattern and text length limits (also carried from PROMPT 004).
+
+Still open:
+
 - Production builds must fail if `EXPO_PUBLIC_FIELD_ID` is unset: M11 release checklist.
 - Call the config loader at app startup: M3.
 

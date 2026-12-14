@@ -7,6 +7,15 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Engine completion (PROMPT 006, M1): `abandon` and the `abandoned` status (never scored),
+  `restoreSession` with a strict stored-session schema and a plain-JSON check (typed errors, never
+  throws, `mustAutoSubmit` when time ran out), and `schemaVersion` and `abandonedAt` on sessions.
+- Question rules (PROMPT 006): content id pattern for question ids, form ids and form question ids,
+  and length limits on question text fields.
+- Development content (PROMPT 006): 90 AI-drafted, unreviewed PTCE questions and the `PTCE-DEV-1`
+  form in `exams/ptce/dev/`, with guard tests in `test/content`.
+- Decisions D17 (sessions are plain JSON, validated on restore) and D18 (dev content is draft-only
+  and guarded by tests) (PROMPT 006).
 - Exam engine (PROMPT 005, M1): exam form schema and `validateExamForm`, immutable exam session
   (start, select, change, clear, flag, submit, auto-submit at `endsAt`, progress), timer helpers
   with 10 and 1 minute warnings, and scoring (integer-maths percent, per-domain and per-subtopic
@@ -39,6 +48,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Session answers are an array aligned with items instead of an object keyed by position; changes,
+  submit and abandon timed before `startedAt` are refused with `invalid_time` (PROMPT 006).
 - Removed global Jest types from `tsconfig.json`; tests import from `@jest/globals` (PROMPT 004).
 - Prettier `endOfLine` set to `lf` (PROMPT 003).
 - `ci:` added to the allowed commit prefixes in CLAUDE.md (PROMPT 003).
