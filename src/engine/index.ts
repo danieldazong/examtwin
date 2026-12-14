@@ -1,0 +1,50 @@
+/**
+ * Public API of the exam engine. Pure TypeScript: no React, React Native, Expo, SQLite or
+ * Supabase, and no clock or randomness (time is always passed in as `now`, epoch ms).
+ */
+export {
+  validateExamForm,
+  type ExamFormError,
+  type ExamFormErrorCode,
+  type ExamFormValidation,
+  type QuestionLookup,
+} from './forms';
+export {
+  clearAnswer,
+  getProgress,
+  selectAnswer,
+  startSession,
+  submit,
+  toggleFlag,
+  type ExamSession,
+  type SessionAnswer,
+  type SessionError,
+  type SessionErrorCode,
+  type SessionItem,
+  type SessionProgress,
+  type SessionResult,
+  type SessionStatus,
+  type StartSessionInput,
+} from './session';
+export {
+  DEFAULT_TIME_WARNING_MINUTES,
+  isExpired,
+  remainingMs,
+  shouldAutoSubmit,
+  timeWarning,
+} from './timer';
+export {
+  pctTenths,
+  percent,
+  readinessFor,
+  scoreSession,
+  type DomainScore,
+  type Readiness,
+  type ReviewRow,
+  type ScoreReport,
+  type ScoringError,
+  type ScoringErrorCode,
+  type ScoringResult,
+  type SubtopicScore,
+} from './scoring';
+export { examFormSchema, type ExamForm, type ExamFormItem } from '@/config/schemas/examForm';
