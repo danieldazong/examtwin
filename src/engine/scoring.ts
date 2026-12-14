@@ -48,7 +48,7 @@ export interface ScoreReport {
 }
 
 export type ScoringErrorCode =
-  'not_submitted' | 'invalid_exam_config' | 'exam_mismatch' | 'invalid_question';
+  'abandoned' | 'not_submitted' | 'invalid_exam_config' | 'exam_mismatch' | 'invalid_question';
 
 export interface ScoringError {
   readonly code: ScoringErrorCode;
@@ -135,9 +135,9 @@ function tallyItems(session: ExamSession, questions: ReadonlyMap<string, Questio
   const rows: ReviewRow[] = [];
   const byDomain = new Map<string, Tally>();
   const bySubtopic = new Map<string, Tally>();
-  for (const item of session.items) {
+  for (const [index, item] of session.items.entries()) {
     const question = questions.get(item.questionId)!;
-    const answer = session.answers[item.position];
+    const answer = session.answers[index];
     const selectedIndex = answer?.selectedIndex ?? null;
     const isCorrect = selectedIndex !== null && selectedIndex === question.correct_index;
     rows.push({
@@ -157,7 +157,7 @@ function tallyItems(session: ExamSession, questions: ReadonlyMap<string, Questio
 }
 
 /**
- * Scores a submitted session (PRD 6.4). Pretest items never count; unanswered counts as wrong.
+ * Scores a submitted session (PRD 6.4). Abandoned and in-progress sessions are refused. Pretest items never count; unanswered counts as wrong.
  * Domains come in config order; subtopics in config order, only those with scored items.
  */
 export function scoreSession(
@@ -165,6 +165,9 @@ export function scoreSession(
   examConfig: unknown,
   questionsById: QuestionLookup,
 ): ScoringResult {
+  if (session.status === 'abandoned') {
+    return fail('abandoned', 'an abandoned session is never scored');
+  }
   if (session.status === 'in_progress' || session.submittedAt === null) {
     return fail('not_submitted', 'only a submitted session can be scored');
   }

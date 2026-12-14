@@ -5,6 +5,7 @@ import { ptceExamConfig } from '@exams/ptce/exam.config';
 import type { ExamConfig } from '@/config/schemas/examConfig';
 import type { Question } from '@/config/schemas/question';
 import {
+  abandon,
   pctTenths,
   percent,
   readinessFor,
@@ -143,6 +144,21 @@ describe.each(ENGINE_EXAMS)('scoreSession (%s)', (_name, exam) => {
     const started = sessionOf(startSession({ form, examConfig: exam, questionsById, now: START }));
     const result = scoreSession(started, exam, questionsById);
     expect(result.ok ? 'ok' : result.error.code).toBe('not_submitted');
+  });
+
+  it('rejects scoring an abandoned session, even one with answers', () => {
+    const { form, questionsById } = buildValidForm(exam);
+    const started = sessionOf(startSession({ form, examConfig: exam, questionsById, now: START }));
+    const answered = answerAll(started, questionsById, (q) => q.correct_index, START + 1);
+    const abandoned = sessionOf(abandon(answered, START + 2));
+    const result = scoreSession(abandoned, exam, questionsById);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toEqual({
+        code: 'abandoned',
+        message: 'an abandoned session is never scored',
+      });
+    }
   });
 
   it('rejects a session for another exam', () => {

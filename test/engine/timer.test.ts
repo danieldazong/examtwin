@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
+  abandon,
   DEFAULT_TIME_WARNING_MINUTES,
   isExpired,
   remainingMs,
@@ -37,6 +38,12 @@ describe.each(ENGINE_EXAMS)('timer helpers (%s)', (_name, exam) => {
     expect(shouldAutoSubmit(session, session.endsAt)).toBe(true);
     const submitted = sessionOf(submit(session, START + 1));
     expect(shouldAutoSubmit(submitted, submitted.endsAt + 1)).toBe(false);
+  });
+
+  it('shouldAutoSubmit is false for an abandoned session, even after endsAt', () => {
+    const abandoned = sessionOf(abandon(session, START + 1));
+    expect(shouldAutoSubmit(abandoned, abandoned.endsAt)).toBe(false);
+    expect(shouldAutoSubmit(abandoned, abandoned.endsAt + 1)).toBe(false);
   });
 });
 

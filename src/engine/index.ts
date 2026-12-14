@@ -10,9 +10,14 @@ export {
   type QuestionLookup,
 } from './forms';
 export {
+  abandon,
   clearAnswer,
   getProgress,
+  isValidTime,
+  MS_PER_MINUTE,
   selectAnswer,
+  SESSION_SCHEMA_VERSION,
+  SESSION_STATUSES,
   startSession,
   submit,
   toggleFlag,
@@ -33,6 +38,15 @@ export {
   shouldAutoSubmit,
   timeWarning,
 } from './timer';
+export {
+  isPlainJson,
+  restoreSession,
+  storedSessionSchema,
+  type RestoreError,
+  type RestoreErrorCode,
+  type RestoreResult,
+  type RestoreSessionInput,
+} from './persistence';
 export {
   pctTenths,
   percent,

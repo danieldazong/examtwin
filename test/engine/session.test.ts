@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
+  abandon,
   clearAnswer,
   getProgress,
   selectAnswer,
@@ -43,10 +44,12 @@ describe.each(ENGINE_EXAMS)('exam session (%s)', (_name, exam) => {
       expect(session.endsAt).toBe(START + durationMs);
       expect(session.status).toBe('in_progress');
       expect(session.submittedAt).toBeNull();
+      expect(session.abandonedAt).toBeNull();
+      expect(session.schemaVersion).toBe(1);
       expect(session.items.map((item) => item.position)).toEqual(
         Array.from({ length: exam.totalQuestions }, (_, i) => i + 1),
       );
-      expect(Object.values(session.answers)).toHaveLength(exam.totalQuestions);
+      expect(session.answers).toHaveLength(exam.totalQuestions);
       expect(getProgress(session).unanswered).toBe(exam.totalQuestions);
     });
 
@@ -114,34 +117,34 @@ describe.each(ENGINE_EXAMS)('exam session (%s)', (_name, exam) => {
     it('selects, changes and clears an answer, recording when it was chosen', () => {
       const s0 = start();
       const s1 = sessionOf(selectAnswer(s0, 1, 2, START + 1_000));
-      expect(s1.answers[1]).toEqual({
+      expect(s1.answers[0]).toEqual({
         selectedIndex: 2,
         flagged: false,
         answeredAt: START + 1_000,
       });
       const s2 = sessionOf(selectAnswer(s1, 1, 0, START + 2_000));
-      expect(s2.answers[1]).toEqual({
+      expect(s2.answers[0]).toEqual({
         selectedIndex: 0,
         flagged: false,
         answeredAt: START + 2_000,
       });
       const s3 = sessionOf(clearAnswer(s2, 1, START + 3_000));
-      expect(s3.answers[1]).toEqual({ selectedIndex: null, flagged: false, answeredAt: null });
-      expect(s0.answers[1]!.selectedIndex).toBeNull();
+      expect(s3.answers[0]).toEqual({ selectedIndex: null, flagged: false, answeredAt: null });
+      expect(s0.answers[0]!.selectedIndex).toBeNull();
     });
 
     it('flags and unflags a position, and clearing an answer keeps the flag', () => {
       const s1 = sessionOf(toggleFlag(start(), lastPosition, START + 1));
-      expect(s1.answers[lastPosition]!.flagged).toBe(true);
+      expect(s1.answers[lastPosition - 1]!.flagged).toBe(true);
       const s2 = sessionOf(selectAnswer(s1, lastPosition, 1, START + 2));
       const s3 = sessionOf(clearAnswer(s2, lastPosition, START + 3));
-      expect(s3.answers[lastPosition]).toEqual({
+      expect(s3.answers[lastPosition - 1]).toEqual({
         selectedIndex: null,
         flagged: true,
         answeredAt: null,
       });
       const s4 = sessionOf(toggleFlag(s3, lastPosition, START + 4));
-      expect(s4.answers[lastPosition]!.flagged).toBe(false);
+      expect(s4.answers[lastPosition - 1]!.flagged).toBe(false);
     });
 
     it('rejects a position out of range', () => {
@@ -187,7 +190,84 @@ describe.each(ENGINE_EXAMS)('exam session (%s)', (_name, exam) => {
       sessionOf(clearAnswer(session, 1, START + 1));
       sessionOf(toggleFlag(session, 1, START + 1));
       sessionOf(submit(session, START + 1));
+      sessionOf(abandon(session, START + 1));
       expect(session).toEqual(before);
+    });
+
+    it('refuses a change, submit or abandon timed before the session started', () => {
+      const session = start();
+      expect(codeOf(selectAnswer(session, 1, 0, START - 1))).toBe('invalid_time');
+      expect(codeOf(clearAnswer(session, 1, START - 1))).toBe('invalid_time');
+      expect(codeOf(toggleFlag(session, 1, START - 1))).toBe('invalid_time');
+      expect(codeOf(submit(session, START - 1))).toBe('invalid_time');
+      expect(codeOf(abandon(session, START - 1))).toBe('invalid_time');
+      expect(codeOf(selectAnswer(session, 1, 0, START))).toBe('ok');
+    });
+  });
+
+  describe('abandon', () => {
+    it('abandons an exam in progress with abandonedAt = now', () => {
+      const answered = sessionOf(selectAnswer(start(), 1, 0, START + 1));
+      const abandoned = sessionOf(abandon(answered, START + 10_000));
+      expect(abandoned.status).toBe('abandoned');
+      expect(abandoned.abandonedAt).toBe(START + 10_000);
+      expect(abandoned.submittedAt).toBeNull();
+      expect(abandoned.answers).toEqual(answered.answers);
+    });
+
+    it('allows abandoning 1 ms before endsAt', () => {
+      const session = start();
+      expect(codeOf(abandon(session, session.endsAt - 1))).toBe('ok');
+    });
+
+    it('refuses to abandon at and after endsAt with "time_expired", so the caller auto-submits', () => {
+      const session = start();
+      for (const now of [session.endsAt, session.endsAt + 60_000]) {
+        const result = abandon(session, now);
+        expect(codeOf(result)).toBe('time_expired');
+        // The caller's fallback is submit, which auto-submits.
+        expect(sessionOf(submit(session, now)).status).toBe('expired_submitted');
+      }
+    });
+
+    it('refuses to abandon after submit, after auto-submit, or twice', () => {
+      const submitted = sessionOf(submit(start(), START + 1));
+      expect(codeOf(abandon(submitted, START + 2))).toBe('not_in_progress');
+      const expired = sessionOf(submit(start(), START + durationMs));
+      expect(codeOf(abandon(expired, START + 2))).toBe('not_in_progress');
+      const abandoned = sessionOf(abandon(start(), START + 1));
+      expect(codeOf(abandon(abandoned, START + 2))).toBe('not_in_progress');
+    });
+
+    it('locks answers, submit and flags once abandoned', () => {
+      const abandoned = sessionOf(abandon(start(), START + 1));
+      expect(codeOf(selectAnswer(abandoned, 1, 0, START + 2))).toBe('not_in_progress');
+      expect(codeOf(clearAnswer(abandoned, 1, START + 2))).toBe('not_in_progress');
+      expect(codeOf(toggleFlag(abandoned, 1, START + 2))).toBe('not_in_progress');
+      expect(codeOf(submit(abandoned, START + 2))).toBe('already_submitted');
+    });
+
+    it('rejects an invalid abandon time', () => {
+      for (const now of [Number.NaN, -1, 1.5]) {
+        expect(codeOf(abandon(start(), now))).toBe('invalid_time');
+      }
+    });
+
+    it('does not change a deep-frozen session', () => {
+      const session = deepFreeze(start());
+      const before = structuredClone(session);
+      expect(codeOf(abandon(session, START + 1))).toBe('ok');
+      expect(session).toEqual(before);
+    });
+
+    it('getProgress still works on an abandoned session', () => {
+      let session = sessionOf(selectAnswer(start(), 2, 1, START + 1));
+      session = sessionOf(toggleFlag(session, 4, START + 1));
+      const abandoned = sessionOf(abandon(session, START + 2));
+      const progress = getProgress(abandoned);
+      expect(progress.answeredPositions).toEqual([2]);
+      expect(progress.flaggedPositions).toEqual([4]);
+      expect(progress.unanswered).toBe(exam.totalQuestions - 1);
     });
   });
 
