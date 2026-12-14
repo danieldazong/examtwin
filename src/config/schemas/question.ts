@@ -69,13 +69,20 @@ const questionObjectSchema = z.strictObject({
 
 type QuestionShape = z.infer<typeof questionObjectSchema>;
 
+/** Trims outer whitespace and collapses inner runs of whitespace to one space. */
+export function normaliseOption(option: string): string {
+  return option.trim().replace(/\s+/g, ' ');
+}
+
 function checkOptions(question: QuestionShape, ctx: z.RefinementCtx): void {
-  const normalised = question.options.map((option) => option.trim().toLowerCase());
+  // Letter case is kept: Tall Man pairs such as "hydrOXYzine" and "hydrALAZINE" are different.
+  const normalised = question.options.map(normaliseOption);
   if (findDuplicates(normalised).length > 0) {
     ctx.addIssue({
       code: 'custom',
       path: ['options'],
-      message: 'options must all be different (compared ignoring case and outer spaces)',
+      message:
+        'options must all be different (compared after trimming and collapsing spaces; letter case counts)',
     });
   }
   if (

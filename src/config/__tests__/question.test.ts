@@ -82,11 +82,32 @@ describe('questionSchema', () => {
     ]);
   });
 
-  it('rejects duplicate options, ignoring case and outer spaces', () => {
-    const options = ['Option A', 'option a ', 'Option C', 'Option D'];
-    expect(problemsOf({ ...validQuestion(), options })).toEqual([
-      'options: options must all be different (compared ignoring case and outer spaces)',
-    ]);
+  const DUPLICATE_MESSAGE =
+    'options: options must all be different (compared after trimming and collapsing spaces; letter case counts)';
+
+  it('rejects exact duplicate options after trimming outer spaces', () => {
+    const options = ['Option A', ' Option A ', 'Option C', 'Option D'];
+    expect(problemsOf({ ...validQuestion(), options })).toEqual([DUPLICATE_MESSAGE]);
+  });
+
+  it('rejects duplicate options that differ only in inner runs of spaces or tabs', () => {
+    const options = ['Option  A', 'Option\tA', 'Option C', 'Option D'];
+    expect(problemsOf({ ...validQuestion(), options })).toEqual([DUPLICATE_MESSAGE]);
+  });
+
+  it('accepts options that differ only in letter case (Tall Man lettering)', () => {
+    const options = [
+      'hydrOXYzine and hydrALAZINE',
+      'HYDROXYZINE and HYDRALAZINE',
+      'Hydroxyzine and Hydralazine',
+      'hydroxyZINE and hydralaZINE',
+    ];
+    expect(problemsOf({ ...validQuestion(), options })).toEqual([]);
+  });
+
+  it('accepts "Option A" and "option a" as different options', () => {
+    const options = ['Option A', 'option a', 'Option C', 'Option D'];
+    expect(problemsOf({ ...validQuestion(), options })).toEqual([]);
   });
 
   it('rejects an empty option', () => {
