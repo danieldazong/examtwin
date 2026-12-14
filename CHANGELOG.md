@@ -7,6 +7,12 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Config and question schemas (PROMPT 004, M1): zod schemas for exam, field and question configs
+  with cross-field rules, `validateQuestionForExam`, the PTCE exam config (provisional subtopics,
+  `blueprintVerified: false`), the Pharmacy field config, static registries and the
+  `loadActiveField` loader (`EXPO_PUBLIC_FIELD_ID`). Path aliases `@exams/*` and `@fields/*`.
+- Dependencies: `zod` ^4.6.7 (runtime) and `@jest/globals` ^30.5.2 (dev) (PROMPT 004).
+- Decisions D13 (static config registry) and D14 (blueprintVerified gate) (PROMPT 004).
 - CI work from PROMPT 003 and 003.1 merged to `main` by fast-forward; decision A10 (branch
   protection: no paid GitHub plan for now) recorded in docs/DECISIONS.md (PROMPT 003.2).
 - GitHub Actions CI (PROMPT 003): `npm ci`, `npm run check` and a runtime dependency audit that
@@ -28,6 +34,7 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Removed global Jest types from `tsconfig.json`; tests import from `@jest/globals` (PROMPT 004).
 - Prettier `endOfLine` set to `lf` (PROMPT 003).
 - `ci:` added to the allowed commit prefixes in CLAUDE.md (PROMPT 003).
 

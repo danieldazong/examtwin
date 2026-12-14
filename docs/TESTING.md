@@ -18,6 +18,11 @@ Strategy from decision D9.
 - Test unhappy paths: invalid input, unauthorized access, offline, duplicate requests, time
   running out.
 - Test files live next to the code in `__tests__` folders (for example `src/lib/__tests__`).
+- Import Jest functions explicitly: `import { describe, expect, it } from '@jest/globals';`.
+  There are no global Jest types, so app code cannot use them by mistake.
+- Tests that name real exams or fields (PTCE, Pharmacy) live in `test/config/`, so `/src` never
+  names a real exam. Shared test data lives in `test/fixtures/` (for example the fake exam), which
+  the app never imports.
 
 ## Running
 
@@ -83,5 +88,6 @@ deliberately not automated: Expo SDK packages must be upgraded together with
 
 ## Current status
 
-M0: CI is configured. One trivial test (`src/lib/__tests__/setup.test.ts`) proves Jest and TypeScript work. Maestro and
+M1 (PROMPT 004): unit tests for the config schemas, `validateQuestionForExam` and the loader
+(`src/config/__tests__`), and for the shipped PTCE and Pharmacy configs (`test/config`). Maestro and
 SQL tests are not set up yet.

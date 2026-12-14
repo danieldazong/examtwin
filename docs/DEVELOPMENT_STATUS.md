@@ -1,22 +1,27 @@
 # Development status
 
-- Current milestone: M0 Foundations
-- Last prompt completed: PROMPT 003.2 (merge CI work and close M0 repository setup). The CI work
-  from PROMPT 003 and 003.1 is merged to `main` (fast-forward).
+- Current milestone: M1 Domain and exam engine
+- Last prompt completed: PROMPT 004 (config and question schemas). Branch
+  `prompt-004-config-schemas` is pushed and awaiting CI and owner approval; it is not merged to
+  `main`.
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - Open M0 item: owner phone test in Expo Go. Must pass before M3.
-- Next prompt: PROMPT 004 (M1 Domain and exam engine)
+- Next prompt: PROMPT 005 (M1 exam engine: building exams, timer, scoring)
 - Last updated: 2026-12-14
 
 ## State
 
 - Expo SDK 58 app with Expo Router (`src/app`), TypeScript strict plus `noUncheckedIndexedAccess`,
   `@/*` alias to `src/*`.
-- One placeholder route showing "ExamTwin". No feature code, no engine, no database, no backend.
+- One placeholder route showing "ExamTwin". No engine, no database, no backend, no UI features.
+- Config system (PROMPT 004): zod schemas for exam, field and question configs
+  (`src/config/schemas`), the PTCE exam config, the Pharmacy field config, static registries and
+  the `loadActiveField` loader (`EXPO_PUBLIC_FIELD_ID`, default `pharmacy`). Path aliases `@/*`,
+  `@exams/*`, `@fields/*`. The app does not call the loader yet.
 - Tooling in place: ESLint (Expo config), Prettier, Jest (`jest-expo`) and React Native Testing
-  Library (installed, not yet used by a test). `npm run check` runs typecheck, lint, format check
-  and tests.
+  Library (installed, not yet used by a test). Tests import Jest functions from `@jest/globals`;
+  app code cannot see Jest globals. `npm run check` runs typecheck, lint, format check and tests.
 - Documentation set complete (see docs/README.md).
 - Private GitHub repository connected; `main` is pushed and tracks `origin/main`.
 - GitHub Actions CI (`npm run check`, high/critical runtime audit) and a gitleaks secret scan run on
@@ -25,8 +30,7 @@
   weekly (Mondays 04:00 UTC, from `main` only) and manual runs. Dependabot covers GitHub Actions
   only.
 - Line endings are LF (`.gitattributes`). `tsconfig.json` is stable under Expo tooling (typed routes are off).
-- Not set up yet: EAS, Supabase, RevenueCat, Sentry, PostHog, Zustand, Drizzle,
-  zod, Maestro.
+- Not set up yet: EAS, Supabase, RevenueCat, Sentry, PostHog, Zustand, Drizzle, Maestro.
 
 ## Known issues
 
@@ -42,9 +46,13 @@
   patch releases need a matching SDK.
 - Not yet run on a real phone by the agent; the owner verifies in Expo Go.
 - CI and EAS must use Node 26 (see `.nvmrc`). CI already does.
-- `tsconfig.json` has `"types": ["jest"]` globally; scope it to tests in M1.
 - `supabase/functions` must be excluded from `tsconfig.json` in M6.
 - Placeholder icons and the unused `expo-status-bar` dependency are to be handled in M3.
+- PTCE subtopics are provisional (taken from the designs) and the domain scored counts are
+  unconfirmed; `blueprintVerified` is `false` (D14). Check both against PTCB's official 2026 PTCE
+  Content Outline before any content goes live.
+- `supportEmail` in the Pharmacy field config (`support@examtwin.com`) is a placeholder until the
+  domain is confirmed.
 - Typed routes (`experiments.typedRoutes` in `app.json`) are off. If they are turned on, `expo start`
   will add `.expo/types/**/*.ts` and `expo-env.d.ts` back to `tsconfig.json#include` and generate
   `expo-env.d.ts`. That change is expected and must be committed; `expo-env.d.ts` itself stays
