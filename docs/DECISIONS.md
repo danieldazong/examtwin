@@ -8,6 +8,7 @@ them; if one looks wrong, raise it and ask.
 | D1-D12, 13.1 | 2026-12-11 | Approved          |
 | A10          | 2026-12-14 | Decided (no cost) |
 | D13, D14     | 2026-12-14 | Approved          |
+| D15, D16     | 2026-12-14 | Approved          |
 
 ## D1. Only free content ships in the app
 
@@ -151,3 +152,23 @@ them; if one looks wrong, raise it and ask.
 - Reason: Questions are mapped to domains and subtopics, so a wrong outline means a wrong question
   bank. The flag makes the unverified state visible in code and tests, so content cannot go live on
   an unchecked outline by accident.
+
+## D15. The engine takes time as an input
+
+- Date: 2026-12-14. Status: Approved (PROMPT 005).
+- Decision: Every engine function that depends on time takes `now` (epoch milliseconds, UTC) as an
+  argument. The engine never calls `Date.now()`, `new Date()` without arguments, or
+  `Math.random()`. Time left is always computed from `endsAt`. A test scans the engine source to
+  enforce this.
+- Reason: Phones pause apps in the background, so a running counter drifts (PRD 6.2). Passing time
+  in makes every rule, including the exact `endsAt` boundary and auto-submit, deterministic and
+  testable without fake timers.
+
+## D16. Integer-maths scoring
+
+- Date: 2026-12-14. Status: Approved (PROMPT 005).
+- Decision: Percentages are computed in whole tenths with integer maths and rounded half up
+  (`floor((correct * 2000 + total) / (2 * total))`), then shown with one decimal. Readiness compares
+  whole tenths with the config bands.
+- Reason: Floating-point percentages can land just below a band limit (for example 74.99999 instead
+  of 75). Integer tenths make 60 of 80 exactly 75.0 and the band boundaries exact.

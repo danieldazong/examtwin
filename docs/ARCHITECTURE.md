@@ -1,7 +1,8 @@
 # Architecture
 
 Source: PRD sections 6, 7 and 13. Section 13 overrides earlier sections. This describes the target
-design. Built so far: the config system (below). Everything else is not built yet.
+design. Built so far: the config system and the exam engine (below). Everything else is not built
+yet.
 
 ## Principles
 
@@ -75,6 +76,55 @@ Adding a new field app:
 1. Create `fields/<id>/field.config.ts` exporting a config that `satisfies FieldConfig`.
 2. Add it to `fields/index.ts` under the same id.
 3. Build with `EXPO_PUBLIC_FIELD_ID=<id>` (EAS build profiles will set this in a later milestone).
+
+## Exam engine (built in PROMPT 005)
+
+`src/engine` is pure TypeScript (PRD section 6). It imports only its own files, the config
+schemas and zod: no React, React Native, Expo, SQLite or Supabase. The API is listed in
+`src/engine/README.md`.
+
+### Session lifecycle
+
+1. `validateExamForm` checks a fixed simulation against its exam config and question bank: exam
+   id, form number, item count, positions 1..N, pretest count, duplicate questions, every question
+   valid and for this exam, scored count per domain, and the `isFree` flag. It lists every problem
+   and never throws.
+2. `startSession` refuses any invalid form. It sets `startedAt = now` and
+   `endsAt = now + minutes`, orders items by position and keeps options in stored order. The
+   session holds no correct answers, so nothing is revealed during the exam.
+3. `selectAnswer`, `clearAnswer` and `toggleFlag` return a new session. They are refused (typed
+   error) for an out-of-range position or option, a session that is no longer `in_progress`, or
+   `now >= endsAt`.
+4. `submit` sets `submitted` with `submittedAt = now`, or `expired_submitted` with
+   `submittedAt = endsAt` when `now >= endsAt` (auto-submit). A second submit is refused.
+5. `scoreSession` scores a submitted session.
+
+Sessions are plain, serialisable data and are never changed in place. The data layer (later
+milestones) stores them and adds abandoned attempts (PRD F1), which the engine does not model yet.
+
+### Time handling (D15)
+
+- Every function that depends on time takes `now` (epoch milliseconds, UTC). The engine never
+  reads the clock and never uses randomness; a test scans the source for `Date.now`, `new Date()`
+  and `Math.random`.
+- Time left is always `endsAt - now` (`remainingMs`, never negative), never a running counter.
+- `shouldAutoSubmit` is true for an in-progress session at or after `endsAt`; the app checks it on
+  open and on every tick.
+- `timeWarning` returns the warning in force: with the default thresholds (10 and 1 minutes), 10
+  from 10:00 down to just above 1:00, then 1 from 1:00 to 0.
+
+### Scoring rules (D16)
+
+- Only scored (non-pretest) items count. Unanswered counts as wrong.
+- Percentages have one decimal, rounded half up, computed in whole tenths with integer maths, so 60
+  of 80 is exactly 75.0.
+- Readiness compares whole tenths with the config's bands: at or above `ready` is `ready`, at or
+  above `close` is `close`, otherwise `not_ready`. It is an estimate, never a scaled score.
+- Domains are reported in config order; subtopics in config order, only those with scored items.
+  Domain and subtopic totals add up to the overall totals.
+- The report also has time used (`submittedAt - startedAt`), average seconds per answered question
+  (null if none) and one review row per item (selected and correct index, result, pretest, flag).
+- Stored questions are re-validated before scoring.
 
 ## Data flows
 
