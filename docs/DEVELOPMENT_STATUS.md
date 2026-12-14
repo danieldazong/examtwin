@@ -1,8 +1,8 @@
 # Development status
 
 - Current milestone: M1 Domain and exam engine
-- Last prompt completed: PROMPT 005 (exam engine). Branch `prompt-005-exam-engine` is pushed and
-  awaiting CI and owner approval; it is not merged to `main`.
+- Last prompt completed: PROMPT 005 (exam engine). CI passed on the branch and the owner approved;
+  merged to `main` by fast-forward.
 - PROMPT 004 (config and question schemas) was approved with conditions (see "Carried items from
   reviews") and merged to `main`.
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
