@@ -227,9 +227,27 @@ covered, the form valid against the config, a full engine run (start, answer all
 with domain and subtopic totals adding up and pretest items excluded, and that no file in `src/`
 references the dev content.
 
+## Database tests (PROMPT 007)
+
+- Database tests live in `test/data`. `test/data/testDb.ts` creates a fresh in-memory sql.js
+  database per test, turns on foreign keys and applies the real migrations from
+  `src/data/db/migrations` with the app's own `migrate` function (D19). Nothing is shared
+  between tests.
+- `rows(raw, sql, params)` reads the raw database to check exact stored values. Tests also corrupt
+  rows on purpose with raw SQL (bad JSON, out-of-range values, changed status columns) to prove
+  every read is validated, and create SQLite triggers that `RAISE(ABORT)` part-way through a
+  write to prove transactions roll back.
+- Content tests import the fake exam's synthetic bank and the PTCE development content
+  (`exams/ptce/dev`); attempt tests run for both. Times are fixed values and ids come from a
+  deterministic UUID generator.
+- The migration suite checks the tables, indexes, primary keys, unique constraints, foreign keys,
+  check constraints and defaults that the migration creates.
+- The storage boundary (D20) is enforced by lint, not by a test.
+
 ## Current status
 
 M1: unit tests for the config schemas, `validateQuestionForExam` and the loader
 (`src/config/__tests__`), the shipped PTCE and Pharmacy configs (`test/config`), and the exam engine
-(`test/engine`, `src/engine/__tests__`), and the development content guard (`test/content`). Maestro and
+(`test/engine`, `src/engine/__tests__`), and the development content guard (`test/content`).
+M2: the local database migrations and repositories (`test/data`, `src/data/__tests__`). Maestro and
 SQL tests are not set up yet.

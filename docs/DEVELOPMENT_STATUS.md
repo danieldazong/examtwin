@@ -1,8 +1,10 @@
 # Development status
 
 - Current milestone: M2 Local data layer. M1 Domain and exam engine is complete (PROMPT 006).
-- Last prompt completed: PROMPT 006 (engine completion and development content). CI passed on the
-  branch; the owner approved it with conditions (see "Carried items from reviews").
+- Last prompt completed: PROMPT 007 (local database foundation), on branch `prompt-007-local-db`.
+  Awaiting CI on the branch and the owner's review; not merged.
+- PROMPT 006 (engine completion and development content) was approved with conditions and merged
+  to `main` by fast-forward.
 - PROMPT 005 (exam engine) was approved with conditions (carried into PROMPT 006, now done) and
   merged to `main` by fast-forward.
 - PROMPT 004 (config and question schemas) was approved with conditions (see "Carried items from
@@ -10,7 +12,7 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - Open M0 item: owner phone test in Expo Go. Must pass before M3.
-- Next prompt: PROMPT 007 (M2 Local data layer)
+- Next prompt: PROMPT 008
 - Last updated: 2026-12-15
 
 ## State
@@ -42,7 +44,12 @@
   weekly (Mondays 04:00 UTC, from `main` only) and manual runs. Dependabot covers GitHub Actions
   only.
 - Line endings are LF (`.gitattributes`). `tsconfig.json` is stable under Expo tooling (typed routes are off).
-- Not set up yet: EAS, Supabase, RevenueCat, Sentry, PostHog, Zustand, Drizzle, Maestro.
+- Local database (PROMPT 007, `src/data`): expo-sqlite with Drizzle ORM, seven tables in migration
+  `0000_init` (content versions, questions, forms, form items, attempts, user exams, outbox),
+  and content, attempt and user exam repositories that validate every write and read. Tested in
+  Jest on sql.js with the real migrations (D19). Only `src/data` may import storage modules (D20,
+  lint). The app does not open the database yet.
+- Not set up yet: EAS, Supabase, RevenueCat, Sentry, PostHog, Zustand, Maestro, sync.
 
 ## Known issues
 
@@ -76,6 +83,15 @@
   git-ignored, as Expo recommends. While typed routes are off, Expo removes those entries, which is
   why `tsconfig.json` does not list them.
 
+- Question ids are a primary key across all exams. Importing an exam whose question ids are already
+  used by another exam is refused (nothing is written). Exam banks must use distinct id prefixes.
+- `attempts.form_id` has no foreign key, so re-importing content never deletes attempt history.
+  Restoring an attempt whose form is no longer installed returns `content_missing`.
+- Drizzle is pinned to the stable releases (drizzle-orm 0.45.4, drizzle-kit 0.31.11). The Drizzle
+  Expo docs now install the 1.0 release candidate (`@rc`); move to 1.0 once it is stable.
+- The repositories are not wired to the app yet (M3 and M4). The app wiring must pass a clock
+  (`Date.now`), `uuidGenerator` and an exam config lookup.
+
 ## Carried items from reviews
 
 From the PROMPT 004 review (approved with conditions):
@@ -91,7 +107,7 @@ From the PROMPT 005 review (approved with conditions), done in PROMPT 006:
 From the PROMPT 006 review (approved with conditions):
 
 - Duplicate-option rule must keep letter case (Tall Man pairs such as hydrOXYzine and hydrALAZINE
-  must be valid): PROMPT 007.
+  must be valid): done in PROMPT 007.
 - Policy for a phone clock set back before a session's `startedAt`: PROMPT 008.
 - Content style guide and a "correct option is the longest" check: M7.
 - Confirm dilution calculations are in the 2026 PTCE outline: blueprint check (D14).

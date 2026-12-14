@@ -10,6 +10,7 @@ them; if one looks wrong, raise it and ask.
 | D13, D14     | 2026-12-14 | Approved          |
 | D15, D16     | 2026-12-14 | Approved          |
 | D17, D18     | 2026-12-15 | Approved          |
+| D19, D20     | 2026-12-15 | Approved          |
 
 ## D1. Only free content ships in the app
 
@@ -198,3 +199,23 @@ them; if one looks wrong, raise it and ask.
 - Reason: The PRD (section 9) requires expert review before any question goes live, and a wrong drug
   fact is a real harm. Realistic content is still needed to test the engine and screens before the
   reviewed bank exists (M7). Tests make the draft status impossible to change by accident.
+
+## D19. sql.js for database tests, with the same migrations as the device
+
+- Date: 2026-12-15. Status: Approved (PROMPT 007).
+- Decision: Jest database tests use sql.js (SQLite in WebAssembly, no native build) through
+  Drizzle's sql.js driver. Every test opens a fresh in-memory database, turns on foreign keys and
+  applies the real generated migrations from `src/data/db/migrations` with the same `migrate`
+  function the app uses. better-sqlite3 is not used.
+- Reason: expo-sqlite needs the phone's native code. sql.js runs anywhere Node runs (Windows, CI)
+  without compiling anything, and testing the real migration files means a broken migration fails
+  in CI before it reaches a phone.
+
+## D20. The storage boundary is enforced by lint
+
+- Date: 2026-12-15. Status: Approved (PROMPT 007).
+- Decision: An ESLint `no-restricted-imports` rule blocks imports of `expo-sqlite`,
+  `drizzle-orm` and `src/data/db` everywhere except `src/data` and the data layer tests in
+  `test/data`.
+- Reason: CLAUDE.md says components never query SQLite directly. A lint rule turns that rule into a
+  CI failure instead of a review comment.

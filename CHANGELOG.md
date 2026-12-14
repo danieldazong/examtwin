@@ -7,6 +7,16 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Local database foundation (PROMPT 007, M2): expo-sqlite with Drizzle ORM, the first migration
+  (`content_versions`, `questions`, `exam_forms`, `exam_form_items`, `attempts`, `user_exams`,
+  `outbox`), `openAppDatabase` (WAL, foreign keys, bundled migrations), and the content, attempt
+  and user exam repositories with validated reads and writes.
+- Database tests on sql.js with the real migrations (D19) and a lint rule that keeps storage
+  imports inside `src/data` (D20) (PROMPT 007).
+- Dependencies (PROMPT 007): `expo-sqlite` ~58.0.19, `expo-crypto` ~58.0.9, `drizzle-orm` ^0.45.4;
+  dev: `drizzle-kit` ^0.31.11, `sql.js` ^1.17.0, `@types/sql.js` ^1.16.1,
+  `babel-plugin-inline-import` ^3.0.0.
+- `npm run db:generate`, `babel.config.js`, `metro.config.js` and `drizzle.config.ts` (PROMPT 007).
 - Engine completion (PROMPT 006, M1): `abandon` and the `abandoned` status (never scored),
   `restoreSession` with a strict stored-session schema and a plain-JSON check (typed errors, never
   throws, `mustAutoSubmit` when time ran out), and `schemaVersion` and `abandonedAt` on sessions.
@@ -48,6 +58,9 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Duplicate options are compared after trimming and collapsing inner whitespace, keeping letter
+  case, so Tall Man pairs are valid (PROMPT 007).
+- FED-D010's stem asks which count method the DEA permits (PROMPT 006 review).
 - Session answers are an array aligned with items instead of an object keyed by position; changes,
   submit and abandon timed before `startedAt` are refused with `invalid_time` (PROMPT 006).
 - Removed global Jest types from `tsconfig.json`; tests import from `@jest/globals` (PROMPT 004).
