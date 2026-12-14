@@ -7,6 +7,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Exam engine (PROMPT 005, M1): exam form schema and `validateExamForm`, immutable exam session
+  (start, select, change, clear, flag, submit, auto-submit at `endsAt`, progress), timer helpers
+  with 10 and 1 minute warnings, and scoring (integer-maths percent, per-domain and per-subtopic
+  results, readiness bands, review rows). Engine suites run against PTCE and the fake exam.
+- Decisions D15 (engine takes time as an input) and D16 (integer-maths scoring) (PROMPT 005).
 - Config and question schemas (PROMPT 004, M1): zod schemas for exam, field and question configs
   with cross-field rules, `validateQuestionForExam`, the PTCE exam config (provisional subtopics,
   `blueprintVerified: false`), the Pharmacy field config, static registries and the

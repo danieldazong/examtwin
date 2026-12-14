@@ -1,20 +1,25 @@
 # Development status
 
 - Current milestone: M1 Domain and exam engine
-- Last prompt completed: PROMPT 004 (config and question schemas). CI passed on the branch; the
-  owner approved it with conditions (see "Carried items from reviews"); merged to `main` by
-  fast-forward.
+- Last prompt completed: PROMPT 005 (exam engine). Branch `prompt-005-exam-engine` is pushed and
+  awaiting CI and owner approval; it is not merged to `main`.
+- PROMPT 004 (config and question schemas) was approved with conditions (see "Carried items from
+  reviews") and merged to `main`.
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - Open M0 item: owner phone test in Expo Go. Must pass before M3.
-- Next prompt: PROMPT 005 (M1 exam engine: building exams, timer, scoring)
+- Next prompt: PROMPT 006
 - Last updated: 2026-12-14
 
 ## State
 
 - Expo SDK 58 app with Expo Router (`src/app`), TypeScript strict plus `noUncheckedIndexedAccess`,
   `@/*` alias to `src/*`.
-- One placeholder route showing "ExamTwin". No engine, no database, no backend, no UI features.
+- One placeholder route showing "ExamTwin". No database, no backend, no UI features.
+- Exam engine (PROMPT 005, `src/engine`): exam form schema and validation, immutable exam session
+  (answers, flags, submit, auto-submit at `endsAt`), timer helpers and scoring with readiness bands.
+  Pure TypeScript; time is always passed in (D15); integer-maths percentages (D16). Not used by any
+  screen yet.
 - Config system (PROMPT 004): zod schemas for exam, field and question configs
   (`src/config/schemas`), the PTCE exam config, the Pharmacy field config, static registries and
   the `loadActiveField` loader (`EXPO_PUBLIC_FIELD_ID`, default `pharmacy`). Path aliases `@/*`,
@@ -53,6 +58,8 @@
   Content Outline before any content goes live.
 - `supportEmail` in the Pharmacy field config (`support@examtwin.com`) is a placeholder until the
   domain is confirmed.
+- The engine has no "abandoned" attempt status (PRD F1, quitting a simulation). Add it with the data
+  layer or the exam screens.
 - Typed routes (`experiments.typedRoutes` in `app.json`) are off. If they are turned on, `expo start`
   will add `.expo/types/**/*.ts` and `expo-env.d.ts` back to `tsconfig.json#include` and generate
   `expo-env.d.ts`. That change is expected and must be committed; `expo-env.d.ts` itself stays
