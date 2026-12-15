@@ -149,13 +149,74 @@ describe.each([
       });
     });
 
-    it('refuses a second start while a simulation is in progress', async () => {
-      const { service, raw, start } = await setup(examId, makeBank);
-      start();
+    it('returns the simulation in progress instead of starting a second one (PROMPT 011)', async () => {
+      const { service, raw, clock, start } = await setup(examId, makeBank);
+      const first = start();
+      clock.now = NOW + MINUTE;
+      const answered = service.answer(first.attemptId, 2, 1);
+      clock.now = NOW + 2 * MINUTE;
       const second = service.startSimulation(examId, 1);
-      expect(second.ok ? 'ok' : second.error.code).toBe('active_exists');
+      expect(second).toEqual({
+        ok: true,
+        attemptId: first.attemptId,
+        session: answered.ok ? answered.session : null,
+        resumed: true,
+      });
+      // Nothing new was written: no second attempt and no new outbox event.
       expect(count(raw, 'attempts')).toBe(1);
       expect(count(raw, 'outbox')).toBe(1);
+      expect(attemptRow(raw, first.attemptId)!.updated_at).toBe(NOW + MINUTE);
+    });
+
+    it('marks a new start as not resumed', async () => {
+      const { service } = await setup(examId, makeBank);
+      const started = service.startSimulation(examId, 1);
+      expect(started.ok && started.resumed).toBe(false);
+    });
+
+    it('auto-submits an expired simulation as expired_submitted, then starts a new one (PROMPT 011)', async () => {
+      const { service, raw, clock, start, reread, examConfig, questionsById } = await setup(
+        examId,
+        makeBank,
+      );
+      const first = start();
+      clock.now = first.session.endsAt + 3 * MINUTE;
+      const second = service.startSimulation(examId, 1);
+      expect(second.ok && second.resumed).toBe(false);
+      if (!second.ok) return;
+      expect(second.attemptId).not.toBe(first.attemptId);
+      expect(second.session).toMatchObject({ status: 'in_progress', startedAt: clock.now });
+
+      // The expired attempt was submitted at its end time and scored.
+      const old = reread(first.attemptId).session;
+      expect(old).toMatchObject({ status: 'expired_submitted', submittedAt: first.session.endsAt });
+      const scored = scoreSession(old, examConfig, questionsById);
+      const expectedPct = scored.ok ? storedScorePct(scored.report) : -1;
+      expect(attemptRow(raw, first.attemptId)).toMatchObject({
+        status: 'expired_submitted',
+        score_pct: expectedPct,
+      });
+      // Its final snapshot (coalesced with the pending one) and the new attempt's first snapshot.
+      const queued = outboxRows(raw);
+      expect(queued.map((row) => [row.dedupe_key, row.payload.status])).toEqual([
+        [`attempt:${first.attemptId}`, 'expired_submitted'],
+        [`attempt:${second.attemptId}`, 'in_progress'],
+      ]);
+      expect(count(raw, 'attempts')).toBe(2);
+    });
+
+    it('changes nothing when the expired attempt cannot be submitted (attempt and outbox are atomic)', async () => {
+      const { service, raw, clock, start } = await setup(examId, makeBank);
+      const first = start();
+      const before = attemptRow(raw, first.attemptId);
+      const queuedBefore = outboxRows(raw);
+      breakOutbox(raw);
+      clock.now = first.session.endsAt + MINUTE;
+      const second = service.startSimulation(examId, 1);
+      expect(second.ok ? 'ok' : second.error.code).toBe('storage_error');
+      expect(attemptRow(raw, first.attemptId)).toEqual(before);
+      expect(outboxRows(raw)).toEqual(queuedBefore);
+      expect(count(raw, 'attempts')).toBe(1);
     });
 
     it('allows a new start once the previous attempt is finished', async () => {
@@ -525,6 +586,17 @@ describe('access policy (fake exam: form 1 free, form 2 premium)', () => {
     const started = service.startSimulation('fake', 2);
     expect(started.ok && started.session.formId).toBe('FAKE-FORM-2');
     expect(asked).toEqual([['fake', 2]]);
+  });
+
+  it('denies a premium form without touching the simulation in progress', async () => {
+    const { service, raw, start } = await setup('fake', fakeBank);
+    const first = start();
+    const before = attemptRow(raw, first.attemptId);
+    const started = service.startSimulation('fake', 2);
+    expect(started.ok ? 'ok' : started.error.code).toBe('access_denied');
+    expect(count(raw, 'attempts')).toBe(1);
+    expect(count(raw, 'outbox')).toBe(1);
+    expect(attemptRow(raw, first.attemptId)).toEqual(before);
   });
 
   it('can deny a free form too', async () => {

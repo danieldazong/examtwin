@@ -80,7 +80,16 @@ export interface TimeExpiredSubmitted {
 }
 
 export type StartResult =
-  | { readonly ok: true; readonly attemptId: string; readonly session: ExamSession }
+  | {
+      readonly ok: true;
+      readonly attemptId: string;
+      readonly session: ExamSession;
+      /**
+       * True when a simulation of this exam was already in progress and not expired: that attempt
+       * is returned (resume) instead of a second one being created (PROMPT 011).
+       */
+      readonly resumed: boolean;
+    }
   | SessionServiceFailure;
 
 export type ResumedAttempt =
@@ -115,6 +124,10 @@ export type ScoredResult =
   | SessionServiceFailure;
 
 export interface ExamSessionService {
+  /**
+   * Starts a simulation after checking access (D25). If one is already in progress it is returned
+   * (resumed: true); if that one's time is up it is submitted first, then a new one starts.
+   */
   startSimulation(examId: string, formNumber: number): StartResult;
   resumeActive(examId: string): ResumeResult;
   answer(attemptId: string, position: number, optionIndex: number): ChangeResult;
@@ -319,6 +332,31 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
     return { attemptId, summary: read.attempt, exam, session: read.session, now };
   }
 
+  /**
+   * Before a new start (PROMPT 011, carried from the PROMPT 008 review): an active simulation whose
+   * time is up is submitted first, as expired_submitted (attempt and outbox in one transaction,
+   * D23); one still running is returned so the caller resumes it. Null means start a new one.
+   */
+  function settleActive(examId: string, exam: ExamConfig): StartResult | null {
+    const clockNow = readClock();
+    if (typeof clockNow !== 'number') return clockNow;
+    const read = attempts.getActiveSimulation(examId, { examConfig: exam, now: clockNow });
+    if (read === null) return null;
+    if (!read.ok) return fromAttemptFailure(read);
+    const now = effectiveNow(clockNow, read.session, read.attempt.updatedAt);
+    if (!read.mustAutoSubmit && !shouldAutoSubmit(read.session, now)) {
+      return { ok: true, attemptId: read.attempt.id, session: read.session, resumed: true };
+    }
+    const done = submitAndSave({
+      attemptId: read.attempt.id,
+      summary: read.attempt,
+      exam,
+      session: read.session,
+      now,
+    });
+    return 'ok' in done ? done : null;
+  }
+
   function change(
     attemptId: string,
     apply: (session: ExamSession, now: number) => SessionResult,
@@ -350,6 +388,8 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
       if (!access.allowed) {
         return fail('access_denied', `form ${formNumber} cannot be started`, access.reason);
       }
+      const settled = settleActive(examId, exam);
+      if (settled !== null) return settled;
       const questions = loadQuestions(form.items.map((item) => item.questionId));
       if (!(questions instanceof Map)) return questions;
       const now = readClock();
@@ -365,7 +405,7 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
           ? null
           : fail('active_exists', `exam "${examId}" already has a simulation in progress`);
       });
-      return problem ?? { ok: true, attemptId, session: started.session };
+      return problem ?? { ok: true, attemptId, session: started.session, resumed: false };
     },
 
     resumeActive(examId) {
