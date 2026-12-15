@@ -73,6 +73,7 @@ export async function bootstrap(
       newId: deps.newId,
       getExamConfig,
       accessPolicy: deps.accessPolicy,
+      isDev: deps.isDev,
     });
   } catch (error) {
     return { kind: 'database_error', devDetail: detail('database', error) };

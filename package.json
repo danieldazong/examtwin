@@ -65,6 +65,7 @@
   "jest": {
     "preset": "jest-expo",
     "moduleNameMapper": {
+      "^@dev-content$": "<rootDir>/exams/dev-content.stub.ts",
       "^@/(.*)$": "<rootDir>/src/$1",
       "^@exams/(.*)$": "<rootDir>/exams/$1",
       "^@fields/(.*)$": "<rootDir>/fields/$1"

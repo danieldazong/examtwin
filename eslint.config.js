@@ -43,6 +43,17 @@ const ICON_PATTERN = {
     'Icons are only drawn by src/components/Icon.tsx. Use <Icon name="..." /> with a semantic name.',
 };
 
+/**
+ * D33: development content is reached only through "@dev-content", and only src/data/devContent.ts
+ * may import it (it refuses to load outside development builds). Its files under exams/ are never
+ * imported by path from app code (test/content/devContent.test.ts).
+ */
+const DEV_CONTENT_PATTERN = {
+  group: ['@dev-content', '@dev-content/*'],
+  message:
+    'Development content is only loaded by src/data/devContent.ts (D33). Use services.devContent.',
+};
+
 module.exports = defineConfig([
   expoConfig,
   prettierRecommended,
@@ -61,27 +72,53 @@ module.exports = defineConfig([
   // no-restricted-imports: in flat config a later block replaces this rule rather than adding to
   // it, so each block below lists every restriction that applies to its files.
   {
-    // D20: expo-sqlite, drizzle-orm and src/data/db are only imported inside src/data (and by the
-    // data layer's own tests in test/data). Outside src, only the storage rule applies.
+    // Outside src: no storage modules (D20; test/data is exempt) and no "@dev-content" (D33).
     files: ['**/*.{js,jsx,ts,tsx}'],
     ignores: ['src/**', 'test/data/**'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [STORAGE_PATTERN] }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [STORAGE_PATTERN, DEV_CONTENT_PATTERN] }],
+    },
   },
   {
-    // In src (outside src/data): no storage modules, and icons only through Icon.tsx (PROMPT 010.1).
+    // The data layer's own tests may use storage, but not "@dev-content" (D33).
+    files: ['test/data/**/*.{js,jsx,ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [DEV_CONTENT_PATTERN] }] },
+  },
+  {
+    // In src (outside src/data): no storage modules, icons only through Icon.tsx (PROMPT 010.1) and
+    // no "@dev-content" (D33).
     files: ['src/**/*.{js,jsx,ts,tsx}'],
     ignores: ['src/data/**', 'src/components/Icon.tsx'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [STORAGE_PATTERN, ICON_PATTERN] }] },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [STORAGE_PATTERN, ICON_PATTERN, DEV_CONTENT_PATTERN] },
+      ],
+    },
   },
   {
-    // src/data may use storage, but not icon libraries.
+    // src/data may use storage, but not icon libraries; only devContent.ts may use "@dev-content".
     files: ['src/data/**/*.{js,jsx,ts,tsx}'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [ICON_PATTERN] }] },
+    ignores: ['src/data/devContent.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [ICON_PATTERN, DEV_CONTENT_PATTERN] }],
+    },
+  },
+  {
+    // D33: the one file that imports "@dev-content". Metro and Jest resolve the alias (it is not a
+    // file path), so the import plugin is told not to look for it.
+    files: ['src/data/devContent.ts'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [ICON_PATTERN] }],
+      'import/no-unresolved': ['error', { ignore: ['^@dev-content$'] }],
+    },
   },
   {
     // Icon.tsx is the one file that imports the icon library; storage is still off limits.
     files: ['src/components/Icon.tsx'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [STORAGE_PATTERN] }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [STORAGE_PATTERN, DEV_CONTENT_PATTERN] }],
+    },
   },
   {
     // D29: one clock source. Date.now(), new Date() with no arguments and Math.random() are

@@ -1,4 +1,4 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { contentIdSchema, formatZodIssues, slugSchema } from '@/config/schemas/common';
@@ -14,7 +14,7 @@ import {
 import type { AppDatabase } from '../db/database';
 import { ATTEMPT_MODES, attempts } from '../db/schema';
 import { createContentRepository } from './contentRepository';
-import { DATABASE_ERROR_MESSAGE, failure, isEpochMs, type Failure } from './shared';
+import { chunk, DATABASE_ERROR_MESSAGE, failure, isEpochMs, type Failure } from './shared';
 
 export type AttemptMode = (typeof ATTEMPT_MODES)[number];
 
@@ -93,6 +93,13 @@ export interface AttemptRepository {
   getSummary(id: string): SummaryReadResult;
   /** The summary of the latest in-progress simulation for an exam, or null. No restore. */
   getActiveSummary(examId: string): SummaryReadResult;
+  /**
+   * Development content only (D33): deletes every attempt on these forms. Returns the deleted
+   * attempt ids, so their outbox events can be deleted in the same transaction.
+   */
+  deleteAttemptsOfForms(
+    formIds: readonly string[],
+  ): { readonly ok: true; readonly attemptIds: readonly string[] } | AttemptFailure;
   /** Attempt summaries for an exam, newest first. */
   listAttempts(
     examId: string,
@@ -348,6 +355,26 @@ export function createAttemptRepository(deps: { readonly db: AppDatabase }): Att
 
     getActiveSummary(examId) {
       return parseSummary(activeRow(examId));
+    },
+
+    deleteAttemptsOfForms(formIds) {
+      try {
+        return db.transaction((tx) => {
+          const attemptIds: string[] = [];
+          for (const part of chunk(formIds)) {
+            const found = tx
+              .select({ id: attempts.id })
+              .from(attempts)
+              .where(inArray(attempts.formId, part))
+              .all();
+            attemptIds.push(...found.map((row) => row.id));
+            tx.delete(attempts).where(inArray(attempts.formId, part)).run();
+          }
+          return { ok: true, attemptIds: attemptIds.sort() } as const;
+        });
+      } catch {
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
     },
 
     listAttempts(examId, options) {

@@ -87,6 +87,29 @@ export interface ContentRepository {
   ):
     | { readonly ok: true; readonly questionCount: number; readonly formCount: number }
     | ContentFailure;
+  /**
+   * Development content only (D18, D33): validates the questions and forms exactly as
+   * replaceExamContent does, requires every question to be a draft, then inserts or updates them
+   * by id in one transaction. Other questions and forms of the exam, and the content version, are
+   * left alone. Loading the same content twice gives the same rows.
+   */
+  upsertDraftContent(
+    examId: string,
+    content: ExamContent,
+  ):
+    | { readonly ok: true; readonly questionCount: number; readonly formCount: number }
+    | ContentFailure;
+  /**
+   * Development content only: deletes every draft question (any exam) and every form that uses one,
+   * in one transaction. Returns the deleted form ids so their attempts can be deleted too.
+   */
+  deleteDraftContent():
+    | {
+        readonly ok: true;
+        readonly questionCount: number;
+        readonly formIds: readonly string[];
+      }
+    | ContentFailure;
   getQuestionsByIds(ids: readonly string[]): QuestionsReadResult;
   getForm(
     examId: string,
@@ -245,6 +268,16 @@ function validateImport(
     );
   }
   const { examId, bankVersion, tier, content } = parsedArgs.data;
+  const checked = validateBank(deps, examId, content);
+  return checked.ok ? { ok: true, examId, bankVersion, tier, bank: checked.bank } : checked;
+}
+
+/** Validates a bank against its exam's config: every question, every form, no duplicates. */
+function validateBank(
+  deps: ContentRepositoryDeps,
+  examId: string,
+  content: { readonly questions: readonly unknown[]; readonly forms: readonly unknown[] },
+): { ok: true; bank: ValidatedImport } | ContentFailure {
   const rawConfig = deps.getExamConfig(examId);
   if (rawConfig === undefined) return failure('unknown_exam', `exam "${examId}" is not configured`);
   const config = examConfigSchema.safeParse(rawConfig);
@@ -269,13 +302,92 @@ function validateImport(
       problems,
     );
   }
-  return {
-    ok: true,
-    examId,
-    bankVersion,
-    tier,
-    bank: { questions: checkedQuestions.questions, forms: checkedForms.forms },
-  };
+  return { ok: true, bank: { questions: checkedQuestions.questions, forms: checkedForms.forms } };
+}
+
+const draftArgsSchema = z.object({
+  examId: slugSchema,
+  content: z.object({
+    questions: z.array(z.unknown()).min(1, 'the content needs at least one question'),
+    forms: z.array(z.unknown()),
+  }),
+});
+
+/** Validates development content: the full bank checks, and every question must be a draft. */
+function validateDraft(
+  deps: ContentRepositoryDeps,
+  args: unknown,
+): { ok: true; examId: string; bank: ValidatedImport } | ContentFailure {
+  const parsedArgs = draftArgsSchema.safeParse(args);
+  if (!parsedArgs.success) {
+    return failure(
+      'invalid_input',
+      'the development content arguments are not valid',
+      formatZodIssues(parsedArgs.error),
+    );
+  }
+  const { examId, content } = parsedArgs.data;
+  const checked = validateBank(deps, examId, content);
+  if (!checked.ok) return checked;
+  const notDrafts = checked.bank.questions
+    .filter((q) => q.status !== 'draft')
+    .map((q) => `question "${q.id}" is "${q.status}"; development content must be "draft" (D18)`);
+  if (notDrafts.length > 0) {
+    return failure(
+      'invalid_content',
+      `the content has ${notDrafts.length} problem(s); nothing was written`,
+      notDrafts,
+    );
+  }
+  return { ok: true, examId, bank: checked.bank };
+}
+
+/** Questions whose id is already used by another exam. */
+function takenByOtherExam(tx: AppDatabase, examId: string, ids: readonly string[]): string[] {
+  return chunk(ids).flatMap((part) =>
+    tx
+      .select({ id: questions.id })
+      .from(questions)
+      .where(and(inArray(questions.id, part), ne(questions.examId, examId)))
+      .all()
+      .map((row) => `question "${row.id}" already belongs to another exam`),
+  );
+}
+
+function insertFormWithItems(tx: AppDatabase, examId: string, form: ExamForm): void {
+  tx.insert(examForms)
+    .values({ id: form.id, examId, number: form.number, isFree: form.isFree })
+    .run();
+  for (const item of form.items) {
+    tx.insert(examFormItems)
+      .values({
+        formId: form.id,
+        position: item.position,
+        questionId: item.questionId,
+        isPretest: item.isPretest,
+      })
+      .run();
+  }
+}
+
+function writeDraft(db: AppDatabase, examId: string, bank: ValidatedImport): void {
+  db.transaction((tx) => {
+    const taken = takenByOtherExam(
+      tx,
+      examId,
+      bank.questions.map((q) => q.id),
+    );
+    if (taken.length > 0) throw new ImportConflict(taken);
+    for (const question of bank.questions) {
+      const row = questionToRow(question);
+      tx.insert(questions).values(row).onConflictDoUpdate({ target: questions.id, set: row }).run();
+    }
+    for (const form of bank.forms) {
+      // Replace the form by id (its items cascade), so a reload gives exactly the same rows.
+      tx.delete(examForms).where(eq(examForms.id, form.id)).run();
+      insertFormWithItems(tx, examId, form);
+    }
+  });
 }
 
 /** Thrown inside the import transaction to roll it back with a typed reason. */
@@ -292,38 +404,17 @@ function writeImport(
   version: ContentVersion,
 ): void {
   db.transaction((tx) => {
-    const ids = bank.questions.map((q) => q.id);
-    const taken = chunk(ids).flatMap((part) =>
-      tx
-        .select({ id: questions.id })
-        .from(questions)
-        .where(and(inArray(questions.id, part), ne(questions.examId, examId)))
-        .all(),
+    const taken = takenByOtherExam(
+      tx,
+      examId,
+      bank.questions.map((q) => q.id),
     );
-    if (taken.length > 0) {
-      throw new ImportConflict(
-        taken.map((row) => `question "${row.id}" already belongs to another exam`),
-      );
-    }
+    if (taken.length > 0) throw new ImportConflict(taken);
     tx.delete(examForms).where(eq(examForms.examId, examId)).run(); // items cascade
     tx.delete(questions).where(eq(questions.examId, examId)).run();
     for (const question of bank.questions)
       tx.insert(questions).values(questionToRow(question)).run();
-    for (const form of bank.forms) {
-      tx.insert(examForms)
-        .values({ id: form.id, examId, number: form.number, isFree: form.isFree })
-        .run();
-      for (const item of form.items) {
-        tx.insert(examFormItems)
-          .values({
-            formId: form.id,
-            position: item.position,
-            questionId: item.questionId,
-            isPretest: item.isPretest,
-          })
-          .run();
-      }
-    }
+    for (const form of bank.forms) insertFormWithItems(tx, examId, form);
     tx.insert(contentVersions)
       .values(version)
       .onConflictDoUpdate({
@@ -404,6 +495,60 @@ export function createContentRepository(deps: ContentRepositoryDeps): ContentRep
         questionCount: checked.bank.questions.length,
         formCount: checked.bank.forms.length,
       };
+    },
+
+    upsertDraftContent(examId, content) {
+      const checked = validateDraft(deps, { examId, content });
+      if (!checked.ok) return checked;
+      try {
+        writeDraft(db, checked.examId, checked.bank);
+      } catch (error) {
+        if (error instanceof ImportConflict) {
+          return failure(
+            'invalid_content',
+            'question ids clash with another exam; nothing was written',
+            error.problems,
+          );
+        }
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
+      return {
+        ok: true,
+        questionCount: checked.bank.questions.length,
+        formCount: checked.bank.forms.length,
+      };
+    },
+
+    deleteDraftContent() {
+      try {
+        return db.transaction((tx) => {
+          const draftIds = tx
+            .select({ id: questions.id })
+            .from(questions)
+            .where(eq(questions.status, 'draft'))
+            .all()
+            .map((row) => row.id);
+          const formIds = [
+            ...new Set(
+              chunk(draftIds).flatMap((part) =>
+                tx
+                  .select({ formId: examFormItems.formId })
+                  .from(examFormItems)
+                  .where(inArray(examFormItems.questionId, part))
+                  .all()
+                  .map((row) => row.formId),
+              ),
+            ),
+          ].sort();
+          for (const part of chunk(formIds)) {
+            tx.delete(examForms).where(inArray(examForms.id, part)).run(); // items cascade
+          }
+          tx.delete(questions).where(eq(questions.status, 'draft')).run();
+          return { ok: true, questionCount: draftIds.length, formIds } as const;
+        });
+      } catch {
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
     },
 
     getQuestionsByIds(ids) {

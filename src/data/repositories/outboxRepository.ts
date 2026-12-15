@@ -163,6 +163,13 @@ export interface OutboxRepository {
   markFailed(id: string, safeErrorCode: string, now: number): MarkFailedResult | OutboxFailure;
   /** Deletes sent rows sent before `olderThan`. Returns how many were deleted. */
   purgeSent(olderThan: number): { readonly ok: true; readonly deleted: number } | OutboxFailure;
+  /**
+   * Development content only (D33): deletes every event of these attempts, whatever its status, so
+   * attempts on development content are never sent. Returns how many were deleted.
+   */
+  deleteForAttempts(
+    attemptIds: readonly string[],
+  ): { readonly ok: true; readonly deleted: number } | OutboxFailure;
 }
 
 const uuidSchema = z.uuid('must be a UUID');
@@ -328,6 +335,27 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
             .where(eq(outbox.id, id))
             .run();
           return { ok: true, status, attemptCount, nextAttemptAt } as const;
+        });
+      } catch {
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
+    },
+
+    deleteForAttempts(attemptIds) {
+      const keys = attemptIds.map(attemptDedupeKey);
+      try {
+        return db.transaction((tx) => {
+          let deleted = 0;
+          for (const part of chunk(keys)) {
+            const found = tx
+              .select({ n: sql<number>`count(*)` })
+              .from(outbox)
+              .where(inArray(outbox.dedupeKey, part))
+              .get();
+            tx.delete(outbox).where(inArray(outbox.dedupeKey, part)).run();
+            deleted += Number(found?.n ?? 0);
+          }
+          return { ok: true, deleted } as const;
         });
       } catch {
         return failure('database_error', DATABASE_ERROR_MESSAGE);

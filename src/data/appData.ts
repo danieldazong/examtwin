@@ -2,6 +2,7 @@ import type { Clock } from '@/lib/clock';
 
 import { deleteAppDatabase, openAppDatabaseConnection, type DatabaseConnection } from './db/client';
 import type { AppDatabase } from './db/database';
+import { bundledContent, createDevContentService, type DevContentService } from './devContent';
 import type { IdGenerator } from './ids';
 import { createAttemptRepository, type AttemptRepository } from './repositories/attemptRepository';
 import { createContentRepository, type ContentRepository } from './repositories/contentRepository';
@@ -20,6 +21,13 @@ export interface AppDataDeps {
   /** Returns the (untrusted) config of an exam id, or undefined if the exam is unknown. */
   readonly getExamConfig: (examId: string) => unknown;
   readonly accessPolicy: AccessPolicy;
+  /** True in development builds (__DEV__). Without it there is no development content service. */
+  readonly isDev?: boolean;
+  /**
+   * Tests only: what "@dev-content" should be. Defaults to what the bundle holds (the content, or
+   * null from the stub; Jest always maps the alias to the stub).
+   */
+  readonly devContentBundle?: unknown;
 }
 
 /**
@@ -32,6 +40,8 @@ export interface AppData {
   readonly content: ContentRepository;
   readonly outbox: OutboxRepository;
   readonly sessions: ExamSessionService;
+  /** Load and remove development content (D33). Null outside development builds. */
+  readonly devContent: DevContentService | null;
 }
 
 /** AppData plus the way to close its database connection. */
@@ -57,6 +67,16 @@ export function createAppData(db: AppDatabase, deps: AppDataDeps): AppData {
       getExamConfig: deps.getExamConfig,
       accessPolicy: deps.accessPolicy,
     }),
+    devContent:
+      deps.isDev === true
+        ? createDevContentService({
+            db,
+            clock: deps.clock,
+            getExamConfig: deps.getExamConfig,
+            isDev: true,
+            bundle: deps.devContentBundle === undefined ? bundledContent : deps.devContentBundle,
+          })
+        : null,
   };
 }
 

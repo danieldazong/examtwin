@@ -1,0 +1,284 @@
+import { describe, expect, it } from '@jest/globals';
+
+import devForm from '@exams/ptce/dev/dev-form-1.json';
+import devQuestions from '@exams/ptce/dev/dev-questions.json';
+
+import { createAppData } from '@/data/appData';
+import {
+  bundledContent,
+  createDevContentService,
+  DevContentError,
+  type DevContentDeps,
+} from '@/data/devContent';
+import { createExamSessionService } from '@/data/services/examSessionService';
+
+import { contentRepo, fakeBank, getExamConfig, NOW, sequentialUuids } from './fixtures';
+import { createTestDatabase, rows } from './testDb';
+
+/*
+ * Development content loader (D18, D33). The real dev content is imported here directly as JSON
+ * (Jest maps "@dev-content" to the stub, so the bundle is passed in as the test's own value).
+ */
+
+const REAL_BUNDLE = { ptce: { questions: devQuestions, forms: [devForm] } };
+
+type Raw = Parameters<typeof rows>[0];
+
+function count(raw: Raw, table: string, where = ''): number {
+  return Number(rows(raw, `SELECT COUNT(*) AS n FROM ${table} ${where}`)[0]!.n);
+}
+
+/** Every content row, to compare whole tables before and after. */
+function contentRows(raw: Raw) {
+  return {
+    questions: rows(raw, 'SELECT * FROM questions ORDER BY id'),
+    forms: rows(raw, 'SELECT * FROM exam_forms ORDER BY id'),
+    items: rows(raw, 'SELECT * FROM exam_form_items ORDER BY form_id, position'),
+    versions: rows(raw, 'SELECT * FROM content_versions ORDER BY exam_id'),
+  };
+}
+
+async function setup(overrides: Partial<Omit<DevContentDeps, 'db'>> = {}) {
+  const test = await createTestDatabase();
+  const service = createDevContentService({
+    db: test.db,
+    clock: () => NOW,
+    getExamConfig,
+    isDev: true,
+    bundle: REAL_BUNDLE,
+    ...overrides,
+  });
+  return { ...test, service };
+}
+
+function caught(run: () => unknown): DevContentError {
+  try {
+    run();
+  } catch (error) {
+    if (error instanceof DevContentError) return error;
+    throw error;
+  }
+  throw new Error('expected a DevContentError');
+}
+
+describe('development content guard (D33)', () => {
+  it('Jest maps "@dev-content" to the stub: the bundled value is null', () => {
+    expect(bundledContent).toBeNull();
+  });
+
+  it('refuses the stub (null bundle) and writes nothing', async () => {
+    const { service, raw } = await setup({ bundle: null });
+    const error = caught(() => service.load());
+    expect(error.code).toBe('not_bundled');
+    expect(count(raw, 'questions')).toBe(0);
+    expect(count(raw, 'exam_forms')).toBe(0);
+  });
+
+  it('refuses outside a development build even with the real content, and writes nothing', async () => {
+    const { service, raw } = await setup({ isDev: false });
+    expect(caught(() => service.load()).code).toBe('not_development_build');
+    expect(caught(() => service.remove()).code).toBe('not_development_build');
+    expect(count(raw, 'questions')).toBe(0);
+  });
+
+  it('treats anything but exactly true as not a development build', async () => {
+    const { service } = await setup({ isDev: 'true' as unknown as boolean });
+    expect(caught(() => service.load()).code).toBe('not_development_build');
+  });
+
+  it('createAppData builds no development content service outside development builds', async () => {
+    const { db } = await createTestDatabase();
+    const base = { clock: () => NOW, newId: sequentialUuids(), getExamConfig };
+    const policy = { canStartForm: () => ({ allowed: true as const }) };
+    expect(createAppData(db, { ...base, accessPolicy: policy }).devContent).toBeNull();
+    expect(
+      createAppData(db, { ...base, accessPolicy: policy, isDev: false }).devContent,
+    ).toBeNull();
+    const dev = createAppData(db, {
+      ...base,
+      accessPolicy: policy,
+      isDev: true,
+      devContentBundle: REAL_BUNDLE,
+    });
+    expect(dev.devContent?.load()).toEqual({ questionCount: 90, formCount: 1 });
+  });
+
+  it('in a development build with the stub (the default in Jest), loading is refused', async () => {
+    const { db } = await createTestDatabase();
+    const data = createAppData(db, {
+      clock: () => NOW,
+      newId: sequentialUuids(),
+      getExamConfig,
+      accessPolicy: { canStartForm: () => ({ allowed: true }) },
+      isDev: true,
+    });
+    expect(caught(() => data.devContent!.load()).code).toBe('not_bundled');
+  });
+});
+
+describe('loading development content', () => {
+  it('writes 90 questions and 1 form, every question a draft, form PTCE-DEV-1 as simulation 1', async () => {
+    const { service, raw } = await setup();
+    expect(service.load()).toEqual({ questionCount: 90, formCount: 1 });
+    expect(count(raw, 'questions')).toBe(90);
+    expect(count(raw, 'questions', "WHERE status = 'draft' AND reviewed_by = ''")).toBe(90);
+    expect(rows(raw, 'SELECT id, exam_id, number, is_free FROM exam_forms')).toEqual([
+      { id: 'PTCE-DEV-1', exam_id: 'ptce', number: 1, is_free: 1 },
+    ]);
+    expect(count(raw, 'exam_form_items')).toBe(90);
+    // Development content does not claim an installed bank version.
+    expect(count(raw, 'content_versions')).toBe(0);
+  });
+
+  it('is idempotent: loading twice gives the same rows and no duplicates', async () => {
+    const { service, raw } = await setup();
+    service.load();
+    const first = contentRows(raw);
+    expect(service.load()).toEqual({ questionCount: 90, formCount: 1 });
+    expect(contentRows(raw)).toEqual(first);
+  });
+
+  it('leaves other content of the exam alone', async () => {
+    const { service, raw, db } = await setup();
+    expect(contentRepo(db).replaceExamContent('fake', fakeBank(), 1, 'free').ok).toBe(true);
+    const fakeBefore = rows(raw, "SELECT * FROM questions WHERE exam_id = 'fake' ORDER BY id");
+    service.load();
+    expect(rows(raw, "SELECT * FROM questions WHERE exam_id = 'fake' ORDER BY id")).toEqual(
+      fakeBefore,
+    );
+    expect(count(raw, 'content_versions')).toBe(1);
+  });
+
+  it('writes nothing when one question is invalid, and lists the problem without question text', async () => {
+    const broken = devQuestions.map((q, i) => (i === 40 ? { ...q, explanation: '' } : q));
+    const { service, raw } = await setup({
+      bundle: { ptce: { questions: broken, forms: [devForm] } },
+    });
+    const error = caught(() => service.load());
+    expect(error.code).toBe('invalid_content');
+    expect(error.problems.join('\n')).toContain(devQuestions[40]!.id);
+    expect(JSON.stringify(error)).not.toContain(devQuestions[40]!.stem);
+    expect(count(raw, 'questions')).toBe(0);
+    expect(count(raw, 'exam_forms')).toBe(0);
+  });
+
+  it('refuses content that is not a draft (D18), writing nothing', async () => {
+    const live = devQuestions.map((q, i) =>
+      i === 0 ? { ...q, status: 'live', reviewed_by: 'Someone' } : q,
+    );
+    const { service, raw } = await setup({
+      bundle: { ptce: { questions: live, forms: [devForm] } },
+    });
+    const error = caught(() => service.load());
+    expect(error.code).toBe('invalid_content');
+    expect(error.problems).toEqual([
+      'question "PTCE-MED-D001" is "live"; development content must be "draft" (D18)',
+    ]);
+    expect(count(raw, 'questions')).toBe(0);
+  });
+
+  it('writes nothing for any exam when a later exam in the bundle is invalid (one transaction)', async () => {
+    const fake = fakeBank();
+    const draftFake = {
+      questions: fake.questions.map((q) => ({ ...q, status: 'draft', reviewed_by: '' })),
+      forms: [{ ...fake.forms[0]!, items: fake.forms[0]!.items.slice(1) }], // too few items
+    };
+    const { service, raw } = await setup({ bundle: { ptce: REAL_BUNDLE.ptce, fake: draftFake } });
+    expect(caught(() => service.load()).code).toBe('invalid_content');
+    expect(count(raw, 'questions')).toBe(0);
+  });
+
+  it('rolls back when the database refuses a write partway through', async () => {
+    const { service, raw } = await setup();
+    raw.run(`CREATE TRIGGER refuse_item BEFORE INSERT ON exam_form_items WHEN NEW.position = 45
+             BEGIN SELECT RAISE(ABORT, 'refused by test'); END;`);
+    const error = caught(() => service.load());
+    expect(error.code).toBe('storage_error');
+    expect(error.message).toBe('ptce: the database rejected the change; nothing was written');
+    expect(count(raw, 'questions')).toBe(0);
+    expect(count(raw, 'exam_form_items')).toBe(0);
+  });
+
+  it.each([
+    ['not an object', 'nope'],
+    ['an exam without forms', { ptce: { questions: devQuestions } }],
+    ['an unknown key', { ptce: { questions: devQuestions, forms: [], extra: 1 } }],
+  ])('refuses a bundle that is %s', async (_label, bundle) => {
+    const { service, raw } = await setup({ bundle });
+    expect(caught(() => service.load()).code).toBe('invalid_bundle');
+    expect(count(raw, 'questions')).toBe(0);
+  });
+
+  it('refuses a bundle with no exam of this app', async () => {
+    const { service } = await setup({ getExamConfig: () => undefined });
+    expect(caught(() => service.load()).code).toBe('invalid_bundle');
+  });
+});
+
+describe('removing development content', () => {
+  async function loadedWithAttempts() {
+    const test = await setup();
+    const { db, raw, service } = test;
+    expect(contentRepo(db).replaceExamContent('fake', fakeBank(), 1, 'free').ok).toBe(true);
+    service.load();
+    const sessions = createExamSessionService({
+      db,
+      clock: () => NOW,
+      newId: sequentialUuids(),
+      getExamConfig,
+    });
+    const dev = sessions.startSimulation('ptce', 1);
+    const real = sessions.startSimulation('fake', 1);
+    if (!dev.ok || !real.ok) throw new Error('start failed');
+    expect(count(raw, 'attempts')).toBe(2);
+    expect(count(raw, 'outbox')).toBe(2);
+    return { ...test, devAttempt: dev.attemptId, realAttempt: real.attemptId };
+  }
+
+  it('deletes only the draft questions, their forms and their attempts and outbox events', async () => {
+    const { service, raw, realAttempt } = await loadedWithAttempts();
+    const fakeContent = rows(raw, "SELECT * FROM questions WHERE exam_id = 'fake' ORDER BY id");
+    expect(service.remove()).toEqual({ questionCount: 90, formCount: 1, attemptCount: 1 });
+    expect(count(raw, 'questions', "WHERE status = 'draft'")).toBe(0);
+    expect(count(raw, 'exam_forms', "WHERE exam_id = 'ptce'")).toBe(0);
+    expect(count(raw, 'exam_form_items', "WHERE form_id = 'PTCE-DEV-1'")).toBe(0);
+    // The non-draft content and its attempt and outbox event are untouched.
+    expect(rows(raw, "SELECT * FROM questions WHERE exam_id = 'fake' ORDER BY id")).toEqual(
+      fakeContent,
+    );
+    expect(rows(raw, 'SELECT id FROM attempts')).toEqual([{ id: realAttempt }]);
+    expect(rows(raw, 'SELECT dedupe_key FROM outbox')).toEqual([
+      { dedupe_key: `attempt:${realAttempt}` },
+    ]);
+  });
+
+  it('is safe to run with nothing loaded', async () => {
+    const { service } = await setup();
+    expect(service.remove()).toEqual({ questionCount: 0, formCount: 0, attemptCount: 0 });
+  });
+
+  it('rolls back everything when a delete fails', async () => {
+    const { service, raw } = await loadedWithAttempts();
+    const before = {
+      ...contentRows(raw),
+      attempts: rows(raw, 'SELECT id FROM attempts ORDER BY id'),
+      outbox: rows(raw, 'SELECT id FROM outbox ORDER BY id'),
+    };
+    raw.run(`CREATE TRIGGER refuse_outbox_delete BEFORE DELETE ON outbox
+             BEGIN SELECT RAISE(ABORT, 'refused by test'); END;`);
+    expect(caught(() => service.remove()).code).toBe('storage_error');
+    expect({
+      ...contentRows(raw),
+      attempts: rows(raw, 'SELECT id FROM attempts ORDER BY id'),
+      outbox: rows(raw, 'SELECT id FROM outbox ORDER BY id'),
+    }).toEqual(before);
+  });
+
+  it('can load again after removing', async () => {
+    const { service, raw } = await setup();
+    service.load();
+    service.remove();
+    expect(service.load()).toEqual({ questionCount: 90, formCount: 1 });
+    expect(count(raw, 'questions')).toBe(90);
+  });
+});
