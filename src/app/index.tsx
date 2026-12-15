@@ -9,9 +9,14 @@ export default function Index() {
     <View style={styles.container}>
       <Text style={styles.title}>ExamTwin</Text>
       {__DEV__ ? (
-        <Link href="/dev/diagnostics" style={styles.devLink}>
-          {devStrings.diagnosticsLink}
-        </Link>
+        <>
+          <Link href="/dev/diagnostics" style={styles.devLink}>
+            {devStrings.diagnosticsLink}
+          </Link>
+          <Link href="/dev/components" style={styles.devLink}>
+            {devStrings.galleryLink}
+          </Link>
+        </>
       ) : null}
     </View>
   );
