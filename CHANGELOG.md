@@ -7,6 +7,10 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Icon safeguards (PROMPT 010.1): lint lets only `src/components/Icon.tsx` import an icon
+  library; a test checks every icon name against the real MaterialIcons glyph map; a test checks
+  each tab draws our `Icon` with its semantic name and fits its tab icon box.
+
 - App shell (PROMPT 010): start-up sequence with fatal-config and database-error screens, the
   service container (`useServices()`), first-run routing to the exam picker, five tabs, the Home
   header (exam pill, countdown, Settings gear), the exam picker (S16) with an optional exam date,
@@ -133,6 +137,10 @@ All notable changes to this project are recorded here. The format follows
 - `ci:` added to the allowed commit prefixes in CLAUDE.md (PROMPT 003).
 
 ### Fixed
+
+- Tab bar icons drew as slivers ("1", "ı", "⁞") on a phone: the yellow pill around each icon was
+  wider than React Navigation's tab icon box, so the glyph was squeezed. The pill now has a fixed
+  size and the icon box matches it (`tabBarIconStyle`) (PROMPT 010.1).
 
 - Flaky diagnostics tests: React Native components are preloaded at test-file load, so the
   one-time lazy loading no longer counts against the first test's timeout (PROMPT 009.1).

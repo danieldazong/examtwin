@@ -333,6 +333,28 @@ references the dev content.
 - **Lint rules:** the clock rule (D29) and the storage boundary (D20) were proven with temporary
   violations (PROMPT 010 report, section 14).
 
+## Icon tests (PROMPT 010.1)
+
+The tab bar icons once drew as slivers on a phone while every Jest test passed. Jest renders an
+icon as its glyph character but never loads the font or lays out real pixels, so a squeezed or
+missing icon looks fine in a test. These checks close the gaps:
+
+- **Icon names against the real glyph map:** `test/components/iconGlyphs.test.ts` reads the glyph
+  map from the bundled `MaterialIcons` component itself (`getRawGlyphMap()`, nothing mocked) and
+  fails if any name in the `Icon` map has no glyph. A misspelt name, or a name from another family
+  (Ionicons, MaterialCommunityIcons, SF Symbols), is reported. The TypeScript `satisfies` check in
+  `Icon.tsx` catches most of this at compile time; the test also catches a widened type or a
+  library upgrade that renames a glyph.
+- **Tab icons:** `test/app/tabIcons.test.tsx` renders the real tab layout and checks each tab draws
+  our `Icon` with its semantic name, in the MaterialIcons font, with the focused (`primary` in an
+  `accentContainer` pill) and unfocused (`onSurfaceVariant`) colours, and that the box React
+  Navigation draws the icon in is at least as large as the pill. Without `tabBarIconStyle` that box
+  is 31 pt wide against a 46 pt pill, and the test fails.
+- **One icon source:** lint (`no-restricted-imports`) lets only `src/components/Icon.tsx` import
+  `@expo/vector-icons`, `react-native-vector-icons` or `expo-symbols`. Tests may import the glyph
+  map. Proven with temporary violations (PROMPT 010.1 report, section 6).
+- **On the phone:** only a device check proves icons look right. Jest cannot.
+
 ## Current status
 
 M1: unit tests for the config schemas, `validateQuestionForExam` and the loader

@@ -5,6 +5,10 @@
 - Last prompt completed: PROMPT 010 (app shell: start-up, navigation, exam picker and Settings),
   on branch `prompt-010-app-shell`. Pushed, not merged; awaiting review, CI and the owner's phone
   check (screenshots of the picker, tabs and Settings).
+- PROMPT 010.1 (fix broken tab bar icons, found in the owner's phone check on 2026-12-15) is done
+  on the same branch: the pill around each tab icon was wider than React Navigation's tab icon box,
+  so the glyphs were squeezed into slivers. Fixed, with lint and tests to stop it recurring.
+  Awaiting the owner's phone re-check.
 - PROMPT 009 and 009.1 were approved and merged to `main` by fast-forward (2026-12-15). The
   owner's gallery check passed on the phone on 2026-12-15: the M3 design system is confirmed on a
   device.
@@ -81,6 +85,11 @@
 - Not set up yet: EAS, Supabase, RevenueCat, Sentry, PostHog, Zustand, Maestro, sync.
 
 ## Known issues
+
+- PROMPT 010.1 (seen in Metro during the phone check): `@react-native-community/datetimepicker`
+  logs "`onChange` is deprecated. Use `onValueChange`, `onDismiss`, and `onNeutralButtonPress`
+  instead." from the exam date field. Not changed in 010.1 (no other changes allowed); to fix in a
+  later prompt.
 
 - PROMPT 010: Home re-reads the clock when it comes into focus, not while it stays open: the
   countdown updates at midnight only after leaving and returning to Home (or reopening the app).
