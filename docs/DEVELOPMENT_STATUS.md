@@ -1,8 +1,8 @@
 # Development status
 
 - Current milestone: M2 Local data layer. M1 Domain and exam engine is complete (PROMPT 006).
-- Last prompt completed: PROMPT 007 (local database foundation), on branch `prompt-007-local-db`.
-  Awaiting CI on the branch and the owner's review; not merged.
+- Last prompt completed: PROMPT 007 (local database foundation). CI passed on the branch; the owner
+  approved it; merged to `main` by fast-forward.
 - PROMPT 006 (engine completion and development content) was approved with conditions and merged
   to `main` by fast-forward.
 - PROMPT 005 (exam engine) was approved with conditions (carried into PROMPT 006, now done) and
