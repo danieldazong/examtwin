@@ -3,16 +3,16 @@
 All decisions below were approved by the owner. Source: PRD section 13 and 13.1. Do not contradict
 them; if one looks wrong, raise it and ask.
 
-| ID           | Date       | Status                                 |
-| ------------ | ---------- | -------------------------------------- |
-| D1-D12, 13.1 | 2026-12-11 | Approved                               |
-| A10          | 2026-12-14 | Decided (no cost)                      |
-| D13, D14     | 2026-12-14 | Approved                               |
-| D15, D16     | 2026-12-14 | Approved                               |
-| D17, D18     | 2026-12-15 | Approved                               |
-| D19, D20     | 2026-12-15 | Approved                               |
-| D21          | 2026-12-15 | Approved (owner)                       |
-| D22-D25      | 2026-12-15 | Specified (PROMPT 008), pending review |
+| ID           | Date       | Status            |
+| ------------ | ---------- | ----------------- |
+| D1-D12, 13.1 | 2026-12-11 | Approved          |
+| A10          | 2026-12-14 | Decided (no cost) |
+| D13, D14     | 2026-12-14 | Approved          |
+| D15, D16     | 2026-12-14 | Approved          |
+| D17, D18     | 2026-12-15 | Approved          |
+| D19, D20     | 2026-12-15 | Approved          |
+| D21          | 2026-12-15 | Approved (owner)  |
+| D22-D25      | 2026-12-15 | Approved          |
 
 ## D1. Only free content ships in the app
 
@@ -233,7 +233,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D22. Content ids carry the exam prefix
 
-- Date: 2026-12-15. Status: Specified in PROMPT 008, pending review.
+- Date: 2026-12-15. Status: Approved (PROMPT 008 review).
 - Decision: Question ids and exam form ids must start with the exam id in uppercase followed by
   "-" (for example `PTCE-MED-0142` and `PTCE-DEV-1`). `validateQuestionForExam` reports
   `id_prefix` and `validateExamForm` reports `form_id_prefix` otherwise. Development ids were
@@ -244,7 +244,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D23. Attempt and outbox are written together, with coalescing
 
-- Date: 2026-12-15. Status: Specified in PROMPT 008, pending review.
+- Date: 2026-12-15. Status: Approved (PROMPT 008 review).
 - Decision: The exam session service saves every attempt change and enqueues its
   `attempt.snapshot` outbox event in ONE SQLite transaction: if either write fails, neither is
   kept. Pending events with the same dedupe key (`attempt:<id>`) coalesce: the newest payload
@@ -256,7 +256,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D24. effectiveNow: time never moves backwards inside a session
 
-- Date: 2026-12-15. Status: Specified in PROMPT 008, pending review.
+- Date: 2026-12-15. Status: Approved (PROMPT 008 review).
 - Decision: Every session operation uses `effectiveNow = max(clock(), latest recorded time)`,
   where the latest recorded time is the largest of startedAt, any answeredAt, submittedAt,
   abandonedAt and the attempt's last save time (updated_at, itself an earlier effectiveNow).
@@ -267,7 +267,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D25. Default-deny access policy for starting forms
 
-- Date: 2026-12-15. Status: Specified in PROMPT 008, pending review.
+- Date: 2026-12-15. Status: Approved (PROMPT 008 review).
 - Decision: The session service takes an injected `AccessPolicy`. The default,
   `freeFormsOnlyPolicy`, allows only forms with `isFree = true` and denies everything else with
   `premium_required`. Premium access replaces the policy in M8, after a server-side check (D1, D2).

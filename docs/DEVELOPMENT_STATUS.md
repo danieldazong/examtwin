@@ -1,11 +1,10 @@
 # Development status
 
-- Current milestone: M2 Local data layer. M2 is complete when the owner's device check passes
-  (every Diagnostics check PASS in Expo Go, screenshot). M1 Domain and exam engine is complete
-  (PROMPT 006).
-- Last prompt completed: PROMPT 008 (exam session service, outbox and device proof), on branch
-  `prompt-008-session-service`. Pushed, not merged; awaiting review, CI and the owner's device
-  check.
+- Current milestone: M3 Design system and app shell. M2 Local data layer is complete (owner
+  device check passed on 2026-12-15: all 7 Diagnostics checks PASS in Expo Go).
+- Last prompt completed: PROMPT 008 (exam session service, outbox and device proof). CI passed on
+  the branch; merged to `main` by fast-forward. PROMPT 008 approved with conditions (see "Carried
+  items from reviews").
 - PROMPT 007 (local database foundation) was approved with conditions (carried into PROMPT 008,
   now done) and merged to `main` by fast-forward.
 - PROMPT 006 (engine completion and development content) was approved with conditions and merged
@@ -16,9 +15,8 @@
   reviews") and merged to `main`.
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
-- Open M0 item: owner phone test in Expo Go. Must pass before M3. The PROMPT 008 device check
-  (Diagnostics screen) covers it.
-- Next prompt: PROMPT 009 (M3), after the PROMPT 008 review and the owner's device check.
+- M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
+- Next prompt: PROMPT 009 (design system foundation, in progress on `prompt-009-design-system`).
 - Last updated: 2026-12-15
 
 ## State
@@ -148,8 +146,16 @@ From the PROMPT 006 review (approved with conditions):
 From the PROMPT 007 review: PROMPT 007 approved with conditions. Carried into PROMPT 008:
 
 - Exam-prefixed question ids: done in PROMPT 008 (D22).
-- On-device database proof (owner phone check required to close M2): the Diagnostics screen is
-  built (PROMPT 008); waiting for the owner's device check and screenshot.
+- On-device database proof: passed on 2026-12-15 (owner device check, all 7 Diagnostics checks
+  PASS). M2 complete.
+
+From the PROMPT 008 review: PROMPT 008 approved with conditions. Carried items:
+
+- (a) M6, MANDATORY: outbox rows get a revision number, and `markSent` succeeds only if the
+  revision matches, so an unsent newer snapshot is never marked as sent.
+- (b) M4: `startSimulation` auto-submits an expired active session before starting.
+- (c) M10: the engine rejects a `startedAt` in the future when called directly.
+- (d) A9 (light mode only for v1) is pending and needed before PROMPT 010.
 
 From the PROMPT 006 review, the policy for a phone clock set back is done in PROMPT 008 (D24).
 
