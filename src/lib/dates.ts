@@ -71,3 +71,20 @@ export function isBeforeToday(isoDate: string, nowMs: number): boolean {
   const days = daysUntil(isoDate, nowMs);
   return days === null || days < 0;
 }
+
+/** An ISO date for display in the user's locale, for example "January 3, 2027". */
+export function formatLocalDate(isoDate: string, locale?: string): string {
+  const date = localDateFromIso(isoDate);
+  if (date === null) return isoDate;
+  return date.toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+/**
+ * The exam countdown shown on Home: null (hidden) when there is no date, the date is invalid or it
+ * has passed; otherwise the whole days left by the local calendar (0 means the exam is today).
+ */
+export function examCountdown(isoDate: string | null, nowMs: number): number | null {
+  if (isoDate === null) return null;
+  const days = daysUntil(isoDate, nowMs);
+  return days === null || days < 0 ? null : days;
+}

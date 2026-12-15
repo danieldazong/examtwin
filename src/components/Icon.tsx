@@ -39,6 +39,13 @@ export const ICONS = {
   download: 'download',
   error: 'error-outline',
   empty: 'inbox',
+  'expand-more': 'expand-more',
+  calendar: 'event',
+  clock: 'schedule',
+  domains: 'category',
+  'arrow-forward': 'arrow-forward',
+  'brand-pharmacy': 'local-pharmacy',
+  delete: 'delete-outline',
 } as const satisfies Record<string, MaterialName>;
 
 export type IconName = keyof typeof ICONS;

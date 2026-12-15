@@ -1,25 +1,32 @@
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
-import { useEffect } from 'react';
 
+import { AppBootstrap, createDefaultBootstrapDeps } from '@/bootstrap';
 import { ThemeProvider, useAppFonts } from '@/theme';
 
-// Keep the splash screen up until the fonts are ready (or have fallen back to system fonts).
+// Keep the splash screen up until start-up has settled (fonts, config, database, services).
 SplashScreen.preventAutoHideAsync().catch(() => {
   // Already hidden or not available (for example in tests): nothing to do.
 });
 
+const bootstrapDeps = createDefaultBootstrapDeps();
+
+function hideSplash(): void {
+  SplashScreen.hideAsync().catch(() => undefined);
+}
+
+/**
+ * Start-up order (PROMPT 010): splash stays up → fonts load (or fall back) → active field config →
+ * database and migrations → service container → splash hides. See docs/ARCHITECTURE.md.
+ */
 export default function RootLayout() {
   const fonts = useAppFonts();
-
-  useEffect(() => {
-    if (fonts !== 'loading') SplashScreen.hideAsync().catch(() => undefined);
-  }, [fonts]);
-
   if (fonts === 'loading') return null;
   return (
     <ThemeProvider customFonts={fonts === 'loaded'}>
-      <Stack screenOptions={{ headerShown: false }} />
+      <AppBootstrap deps={bootstrapDeps} onSettled={hideSplash}>
+        <Stack screenOptions={{ headerShown: false }} />
+      </AppBootstrap>
     </ThemeProvider>
   );
 }

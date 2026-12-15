@@ -1,0 +1,100 @@
+import type { LoadedFieldConfig } from '@/config/activeField';
+import type { ExamConfig } from '@/config/schemas/examConfig';
+import type { AppDataDeps, OpenedAppData } from '@/data/appData';
+import type { DiagnosticResult } from '@/data/diagnostics';
+import type { IdGenerator } from '@/data/ids';
+import type { AccessPolicy } from '@/data/services/accessPolicy';
+import type { Clock } from '@/lib/clock';
+
+import type { AppInfo, Services } from './services';
+
+/** Everything the start-up sequence needs. The defaults are in ./defaults; tests pass fakes. */
+export interface BootstrapDeps {
+  readonly loadField: () => LoadedFieldConfig;
+  readonly openData: (deps: AppDataDeps) => Promise<OpenedAppData>;
+  readonly deleteData: (opened: OpenedAppData) => Promise<void>;
+  readonly runDiagnostics: (clock: Clock) => Promise<readonly DiagnosticResult[]>;
+  readonly clock: Clock;
+  readonly newId: IdGenerator;
+  readonly accessPolicy: AccessPolicy;
+  readonly appInfo: AppInfo;
+  /** True in development builds (__DEV__). Controls error details, logging and Reset. */
+  readonly isDev: boolean;
+  /** Development-only log for start-up failures. Never called in production. */
+  readonly logDev: (message: string) => void;
+}
+
+export type BootstrapOutcome =
+  | { readonly kind: 'ready'; readonly services: Services }
+  /** The bundled config is invalid: fatal, retrying cannot help. */
+  | { readonly kind: 'config_error'; readonly devDetail: string | null }
+  /** The database could not be opened or migrated: Retry may help. */
+  | { readonly kind: 'database_error'; readonly devDetail: string | null };
+
+export interface BootstrapOptions {
+  /** Called after "Reset local data" has deleted the database, to run start-up again. */
+  readonly restart: () => void;
+}
+
+function describe(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+}
+
+/**
+ * The start-up sequence after fonts (PROMPT 010): load and validate the active field, open the
+ * database and run migrations, then build the service container. Never throws: every failure
+ * becomes an outcome the root layout can show. Error details exist only in development builds.
+ */
+export async function bootstrap(
+  deps: BootstrapDeps,
+  options: BootstrapOptions,
+): Promise<BootstrapOutcome> {
+  const detail = (stage: string, error: unknown): string | null => {
+    if (!deps.isDev) return null;
+    const text = `${stage}: ${describe(error)}`;
+    deps.logDev(`[startup] ${text}`);
+    return text;
+  };
+
+  let loaded: LoadedFieldConfig;
+  try {
+    loaded = deps.loadField();
+  } catch (error) {
+    return { kind: 'config_error', devDetail: detail('config', error) };
+  }
+
+  const byId = new Map<string, ExamConfig>(loaded.exams.map((exam) => [exam.id, exam]));
+  const getExamConfig = (examId: string) => byId.get(examId);
+
+  let opened: OpenedAppData;
+  try {
+    opened = await deps.openData({
+      clock: deps.clock,
+      newId: deps.newId,
+      getExamConfig,
+      accessPolicy: deps.accessPolicy,
+    });
+  } catch (error) {
+    return { kind: 'database_error', devDetail: detail('database', error) };
+  }
+
+  const { close: _close, ...data } = opened;
+  const services: Services = {
+    ...data,
+    clock: deps.clock,
+    newId: deps.newId,
+    accessPolicy: deps.accessPolicy,
+    field: loaded.field,
+    exams: loaded.exams,
+    getExamConfig,
+    appInfo: deps.appInfo,
+    runDiagnostics: () => deps.runDiagnostics(deps.clock),
+    resetLocalData: deps.isDev
+      ? async () => {
+          await deps.deleteData(opened);
+          options.restart();
+        }
+      : null,
+  };
+  return { kind: 'ready', services };
+}
