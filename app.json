@@ -7,7 +7,7 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "plugins": ["expo-router", "expo-sqlite", "expo-font", "expo-splash-screen"],
+    "plugins": ["expo-router", "expo-sqlite", "expo-font", "expo-splash-screen", "expo-asset"],
     "ios": {
       "bundleIdentifier": "com.examtwin.pharmacy",
       "supportsTablet": false
