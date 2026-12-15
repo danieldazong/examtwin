@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { DiagnosticResult } from '@/data/diagnostics';
 import { runDeviceDiagnostics } from '@/data/deviceDiagnostics';
 import { devStrings } from '@/strings';
+import { useTheme } from '@/theme';
 
 /**
  * Developer-only diagnostics (PROMPT 008). In a production build __DEV__ is false and this route
@@ -75,11 +76,12 @@ function Results({ results }: { readonly results: readonly DiagnosticResult[] })
 }
 
 function CheckRow({ result }: { readonly result: DiagnosticResult }) {
+  const { colors } = useTheme();
   const reason = result.passed ? null : devStrings.reasons[result.reason];
   const detail = [reason, result.detail].filter((part) => part !== null).join(' ');
   return (
     <View style={styles.row} testID={`check-${result.id}`}>
-      <Text style={[styles.badge, result.passed ? styles.pass : styles.fail]}>
+      <Text style={[styles.badge, { color: result.passed ? colors.success : colors.error }]}>
         {result.passed ? devStrings.pass : devStrings.fail}
       </Text>
       <View style={styles.rowText}>
@@ -97,8 +99,6 @@ const styles = StyleSheet.create({
   summary: { fontSize: 16, fontWeight: '600', marginBottom: 8 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 8 },
   badge: { fontWeight: '700', width: 48 },
-  pass: { color: '#1B7F3B' },
-  fail: { color: '#B3261E' },
   rowText: { flex: 1 },
   label: { fontSize: 15 },
   detail: { fontSize: 13, opacity: 0.75 },

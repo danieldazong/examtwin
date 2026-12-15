@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
 import type { DiagnosticResult } from '@/data/diagnostics';
+
+import { renderWithTheme } from '../components/renderWithTheme';
 
 const mockRunDiagnostics = jest.fn<() => Promise<readonly DiagnosticResult[]>>();
 
@@ -51,7 +53,7 @@ afterEach(() => {
 describe('diagnostics route', () => {
   it('redirects home and runs nothing when __DEV__ is false', async () => {
     globals.__DEV__ = false;
-    await render(<DiagnosticsRoute />);
+    await renderWithTheme(<DiagnosticsRoute />);
     expect(screen.getByText('redirect:/')).toBeTruthy();
     expect(screen.queryByText('Diagnostics')).toBeNull();
     expect(mockRunDiagnostics).not.toHaveBeenCalled();
@@ -60,7 +62,7 @@ describe('diagnostics route', () => {
   it('shows every check as PASS in a development build', async () => {
     globals.__DEV__ = true;
     mockRunDiagnostics.mockResolvedValue(ALL_PASS);
-    await render(<DiagnosticsRoute />);
+    await renderWithTheme(<DiagnosticsRoute />);
     expect(await screen.findByText('All checks passed.')).toBeTruthy();
     expect(screen.getAllByText('PASS')).toHaveLength(7);
     expect(screen.getByText('0000_init, 0001_outbox_dedupe')).toBeTruthy();
@@ -74,7 +76,7 @@ describe('diagnostics route', () => {
       { id: 'tables', passed: false, reason: 'tables_missing', detail: 'outbox' },
       ALL_PASS[6]!,
     ]);
-    await render(<DiagnosticsRoute />);
+    await renderWithTheme(<DiagnosticsRoute />);
     expect(await screen.findByText('1 check failed.')).toBeTruthy();
     expect(screen.getByText('FAIL')).toBeTruthy();
     expect(screen.getByText('These tables are missing: outbox')).toBeTruthy();
@@ -87,7 +89,7 @@ describe('diagnostics route', () => {
   it('says so when the checks cannot run', async () => {
     globals.__DEV__ = true;
     mockRunDiagnostics.mockRejectedValue(new Error('boom'));
-    await render(<DiagnosticsRoute />);
+    await renderWithTheme(<DiagnosticsRoute />);
     expect(await screen.findByText('The checks could not run.')).toBeTruthy();
   });
 });
@@ -95,13 +97,15 @@ describe('diagnostics route', () => {
 describe('home screen diagnostics link', () => {
   it('is shown in a development build', async () => {
     globals.__DEV__ = true;
-    await render(<Index />);
+    await renderWithTheme(<Index />);
     expect(screen.getByText('link:/dev/diagnostics:Diagnostics')).toBeTruthy();
+    expect(screen.getByText('link:/dev/components:Component gallery')).toBeTruthy();
   });
 
   it('is hidden when __DEV__ is false', async () => {
     globals.__DEV__ = false;
-    await render(<Index />);
+    await renderWithTheme(<Index />);
     expect(screen.queryByText(/Diagnostics/)).toBeNull();
+    expect(screen.queryByText(/Component gallery/)).toBeNull();
   });
 });
