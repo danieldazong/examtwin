@@ -45,6 +45,7 @@ export const ICONS = {
   'arrow-forward': 'arrow-forward',
   'brand-pharmacy': 'local-pharmacy',
   delete: 'delete-outline',
+  play: 'play-arrow',
 } as const;
 
 export type IconName = keyof typeof ICONS;

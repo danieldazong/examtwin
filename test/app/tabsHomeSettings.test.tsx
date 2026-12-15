@@ -35,7 +35,10 @@ describe('tabs', () => {
       expect(button.props.accessibilityLabel).toBe(appStrings.tabs[tab]);
       expect(screen.getByText(appStrings.tabs[tab])).toBeTruthy();
     }
-    for (const tab of TABS.slice(1)) {
+    // Exams is built (PROMPT 011); the other tabs are still placeholders.
+    await fireEvent.press(screen.getByTestId('tab-button-exams'));
+    expect(await screen.findByText(appStrings.exams.title)).toBeTruthy();
+    for (const tab of ['practice', 'flashcards', 'progress'] as const) {
       await fireEvent.press(screen.getByTestId(`tab-button-${tab}`));
       expect(await screen.findByText(appStrings.placeholders[tab])).toBeTruthy();
     }

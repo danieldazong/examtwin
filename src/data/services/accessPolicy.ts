@@ -1,27 +1,41 @@
+import type { ExamConfig } from '@/config/schemas/examConfig';
 import type { ExamForm } from '@/config/schemas/examForm';
 
-/** Why a form may not be started. More reasons arrive with premium access (M8). */
+/** Why access is refused. More reasons arrive with premium access (M8). */
 export type AccessDenialReason = 'premium_required';
 
 export type AccessDecision =
   { readonly allowed: true } | { readonly allowed: false; readonly reason: AccessDenialReason };
 
 /**
- * Decides whether a form may be started (decision D25). Injected into the exam session service,
- * so the premium check of M8 can replace the default without touching the service.
+ * Decides access (decisions D25, D34). Injected into the exam session service and the screens, so
+ * the premium check of M8 can replace the default without touching either. Screens never decide
+ * access themselves: they ask this policy.
  */
 export interface AccessPolicy {
+  /** May this installed form be started? Checked again by startSimulation at every start. */
   canStartForm(examId: string, form: ExamForm): AccessDecision;
+  /**
+   * May the user open this simulation number at all, whether or not its form is on the device?
+   * Used by the Exams list (S3) and the exam intro (S4) to show "locked" (D34).
+   */
+  canAccessSimulation(exam: ExamConfig, simulationNumber: number): AccessDecision;
 }
 
+const PREMIUM_REQUIRED: AccessDecision = { allowed: false, reason: 'premium_required' };
+
 /**
- * The default policy: deny by default. Only forms marked free may start. Premium access arrives in
- * M8, and premium content is only ever delivered after a server-side access check (D1).
+ * The default policy: deny by default. Only forms marked free may start, and only the exam's
+ * configured free simulations are open. Premium access arrives in M8, and premium content is only
+ * ever delivered after a server-side access check (D1).
  */
 export const freeFormsOnlyPolicy: AccessPolicy = {
   canStartForm(_examId, form) {
-    return form.isFree === true
+    return form.isFree === true ? { allowed: true } : PREMIUM_REQUIRED;
+  },
+  canAccessSimulation(exam, simulationNumber) {
+    return Number.isSafeInteger(simulationNumber) && exam.freeSimulations.includes(simulationNumber)
       ? { allowed: true }
-      : { allowed: false, reason: 'premium_required' };
+      : PREMIUM_REQUIRED;
   },
 };

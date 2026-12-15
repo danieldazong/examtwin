@@ -1,7 +1,6 @@
-import { TabPlaceholder } from '@/screens/TabPlaceholder';
-import { appStrings } from '@/strings';
+import { ExamsScreen } from '@/screens/ExamsScreen';
 
-/** Exams tab: placeholder until its feature is built. */
+/** Exams tab (S3): every simulation of the current exam and its state. */
 export default function ExamsTab() {
-  return <TabPlaceholder title={appStrings.placeholders.exams} icon="exams" testID="tab-exams" />;
+  return <ExamsScreen />;
 }

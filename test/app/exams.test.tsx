@@ -1,0 +1,201 @@
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+
+import type { AccessPolicy } from '@/data/services/accessPolicy';
+import { ExamsView, formatScore, rowLabel, type ExamsViewProps } from '@/screens/ExamsScreen';
+import { appStrings, componentStrings } from '@/strings';
+
+import { Themed } from '../components/renderWithTheme';
+import { ptceDevContent } from '../helpers/appServices';
+import { renderApp } from './renderApp';
+
+const s = appStrings.exams;
+const globals = globalThis as unknown as { __DEV__: boolean };
+const originalDev = globals.__DEV__;
+afterEach(() => {
+  globals.__DEV__ = originalDev;
+});
+
+/** Opens the Exams tab with the PTCE config, after loading its development content if asked. */
+async function openExams(
+  options: { readonly devContent?: boolean; readonly accessPolicy?: AccessPolicy } = {},
+) {
+  const app = await renderApp({
+    field: 'pharmacy',
+    seed: { examId: 'ptce' },
+    devContent: ptceDevContent,
+    ...(options.accessPolicy === undefined ? {} : { accessPolicy: options.accessPolicy }),
+  });
+  if (options.devContent === true) {
+    await fireEvent.press(await screen.findByTestId('home-settings'));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: appStrings.settings.loadDevContent }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('settings-dev-result').props.children).toBe(
+        'Loaded 90 questions and 1 form',
+      ),
+    );
+    await fireEvent.press(screen.getByTestId('settings-back'));
+  }
+  await fireEvent.press(await screen.findByTestId('tab-button-exams'));
+  expect(await screen.findByTestId('tab-exams')).toBeTruthy();
+  return app;
+}
+
+const row = (n: number) => screen.getByTestId(`exams-row-${n}`);
+
+describe('Exams tab (S3) with development content', () => {
+  it('shows one row per simulation in the config (40 for the PTCE), each with a state', async () => {
+    await openExams({ devContent: true });
+    await waitFor(() => expect(screen.getByTestId('exams-list')).toBeTruthy());
+    expect(screen.getByTestId('exams-exam-line').props.children).toBe(
+      'PTCE · 90 questions · 110 min',
+    );
+    for (let n = 1; n <= 40; n += 1) expect(row(n)).toBeTruthy();
+    expect(screen.queryByTestId('exams-row-41')).toBeNull();
+    expect(screen.queryByTestId('exams-row-0')).toBeNull();
+  });
+
+  it('shows Simulation 1 available, 2 not downloaded and 3 to 40 locked, in words', async () => {
+    await openExams({ devContent: true });
+    await waitFor(() => expect(row(1)).toBeTruthy());
+    expect(row(1).props.accessibilityLabel).toBe('Simulation 1, available');
+    expect(row(2).props.accessibilityLabel).toBe('Simulation 2, not downloaded yet');
+    for (let n = 3; n <= 40; n += 1) {
+      expect(row(n).props.accessibilityLabel).toBe(`Simulation ${n}, locked, premium`);
+    }
+    // Locked says so with an icon and text, not colour alone.
+    expect(screen.getAllByText(s.premium)).toHaveLength(38);
+    expect(screen.getAllByText(s.start)).toHaveLength(1);
+    expect(screen.getAllByText(s.notDownloaded)).toHaveLength(1);
+    // Every row is a button with at least the minimum touch target.
+    for (const n of [1, 2, 3, 40]) {
+      expect(row(n).props.accessibilityRole).toBe('button');
+      expect(row(n)).toHaveStyle({ minHeight: 44 });
+    }
+  });
+
+  it('opens the paywall placeholder from a locked row', async () => {
+    const app = await openExams({ devContent: true });
+    await waitFor(() => expect(row(3)).toBeTruthy());
+    await fireEvent.press(row(3));
+    expect(await screen.findByTestId('paywall')).toBeTruthy();
+    expect(app.getPathname()).toBe('/paywall');
+    expect(screen.getByText(appStrings.paywall.message)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('paywall-back'));
+    expect(await screen.findByTestId('exams-list')).toBeTruthy();
+  });
+
+  it('says "Not downloaded yet" for a simulation that is not on the device, and stays put', async () => {
+    const app = await openExams({ devContent: true });
+    await waitFor(() => expect(row(2)).toBeTruthy());
+    await fireEvent.press(row(2));
+    expect(screen.getByTestId('exams-notice')).toBeTruthy();
+    expect(screen.getByText(s.notDownloadedNotice(2))).toBeTruthy();
+    expect(app.getPathname()).toBe('/exams');
+  });
+
+  it('shows the Go Premium card to users without full access; it opens the paywall', async () => {
+    const app = await openExams({ devContent: true });
+    const card = await screen.findByTestId('exams-go-premium');
+    expect(card.props.accessibilityLabel).toBe(s.goPremiumLabel(40));
+    expect(screen.getByText(s.goPremiumMessage(40))).toBeTruthy();
+    await fireEvent.press(card);
+    expect(await screen.findByTestId('paywall')).toBeTruthy();
+    expect(app.getPathname()).toBe('/paywall');
+  });
+
+  it('hides the Go Premium card when the access policy opens every simulation', async () => {
+    const allowAll: AccessPolicy = {
+      canStartForm: () => ({ allowed: true }),
+      canAccessSimulation: () => ({ allowed: true }),
+    };
+    await openExams({ devContent: true, accessPolicy: allowAll });
+    await waitFor(() => expect(row(1)).toBeTruthy());
+    expect(screen.queryByTestId('exams-go-premium')).toBeNull();
+    expect(row(3).props.accessibilityLabel).toBe('Simulation 3, not downloaded yet');
+  });
+});
+
+describe('Exams tab states', () => {
+  it('shows the empty state when no simulation is on the device, with the developer hint', async () => {
+    await openExams();
+    expect(await screen.findByTestId('exams-empty')).toBeTruthy();
+    expect(screen.getByText(s.emptyTitle)).toBeTruthy();
+    expect(screen.getByText(`${s.emptyMessage}\n\n${s.emptyDevHint}`)).toBeTruthy();
+    expect(screen.queryByTestId('exams-row-1')).toBeNull();
+  });
+
+  it('does not show the developer hint outside development builds', async () => {
+    globals.__DEV__ = false;
+    await openExams();
+    expect(await screen.findByTestId('exams-empty')).toBeTruthy();
+    expect(screen.getByText(s.emptyMessage)).toBeTruthy();
+    expect(screen.queryByText(new RegExp('Settings'))).toBeNull();
+  });
+
+  it('shows the error state when the simulations cannot be read; Retry reads them again', async () => {
+    const app = await openExams({ devContent: true });
+    await waitFor(() => expect(row(1)).toBeTruthy());
+    app.raw.run('ALTER TABLE exam_forms RENAME TO exam_forms_hidden;');
+    await fireEvent.press(screen.getByTestId('tab-button-home'));
+    await fireEvent.press(screen.getByTestId('tab-button-exams'));
+    expect(await screen.findByTestId('exams-error')).toBeTruthy();
+    expect(screen.getByText(s.errorTitle)).toBeTruthy();
+
+    app.raw.run('ALTER TABLE exam_forms_hidden RENAME TO exam_forms;');
+    await fireEvent.press(screen.getByRole('button', { name: componentStrings.retry }));
+    await waitFor(() => expect(row(1)).toBeTruthy());
+    expect(screen.queryByTestId('exams-error')).toBeNull();
+  });
+});
+
+describe('ExamsView', () => {
+  const noop = jest.fn();
+  const base: Omit<ExamsViewProps, 'state'> = {
+    countdown: null,
+    notice: null,
+    showDevHint: false,
+    onRetry: noop,
+    onPressRow: noop,
+    onGoPremium: noop,
+  };
+
+  it('shows the loading state with an accessible label', async () => {
+    await render(
+      <Themed>
+        <ExamsView {...base} state={{ kind: 'loading' }} />
+      </Themed>,
+    );
+    const loading = screen.getByTestId('exams-loading');
+    expect(loading.props.accessibilityLabel).toBe(s.loading);
+    expect(loading.props.accessibilityState).toEqual({ busy: true });
+  });
+
+  it('shows the countdown pill when there is one', async () => {
+    await render(
+      <Themed>
+        <ExamsView {...base} countdown="23 days to your exam" state={{ kind: 'loading' }} />
+      </Themed>,
+    );
+    expect(screen.getByTestId('exams-countdown').props.accessibilityLabel).toBe(
+      '23 days to your exam',
+    );
+  });
+
+  it('labels every row state in words, including completed scores and readiness', () => {
+    expect(rowLabel({ kind: 'in_progress', number: 4, attemptId: 'a' })).toBe(
+      'Simulation 4, in progress',
+    );
+    expect(rowLabel({ kind: 'completed', number: 2, scorePct: 745, readiness: 'close' })).toBe(
+      'Simulation 2, completed, 74.5%, Getting close',
+    );
+    expect(rowLabel({ kind: 'available', number: 1 })).toBe('Simulation 1, available');
+    expect(rowLabel({ kind: 'locked', number: 9, reason: 'premium_required' })).toBe(
+      'Simulation 9, locked, premium',
+    );
+    expect(formatScore(800)).toBe('80%');
+    expect(formatScore(666)).toBe('66.6%');
+  });
+});

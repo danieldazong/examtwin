@@ -10,6 +10,7 @@ import {
   DevContentError,
   type DevContentDeps,
 } from '@/data/devContent';
+import { freeFormsOnlyPolicy } from '@/data/services/accessPolicy';
 import { createExamSessionService } from '@/data/services/examSessionService';
 
 import { contentRepo, fakeBank, getExamConfig, NOW, sequentialUuids } from './fixtures';
@@ -89,7 +90,7 @@ describe('development content guard (D33)', () => {
   it('createAppData builds no development content service outside development builds', async () => {
     const { db } = await createTestDatabase();
     const base = { clock: () => NOW, newId: sequentialUuids(), getExamConfig };
-    const policy = { canStartForm: () => ({ allowed: true as const }) };
+    const policy = freeFormsOnlyPolicy;
     expect(createAppData(db, { ...base, accessPolicy: policy }).devContent).toBeNull();
     expect(
       createAppData(db, { ...base, accessPolicy: policy, isDev: false }).devContent,
@@ -109,7 +110,7 @@ describe('development content guard (D33)', () => {
       clock: () => NOW,
       newId: sequentialUuids(),
       getExamConfig,
-      accessPolicy: { canStartForm: () => ({ allowed: true }) },
+      accessPolicy: freeFormsOnlyPolicy,
       isDev: true,
     });
     expect(caught(() => data.devContent!.load()).code).toBe('not_bundled');

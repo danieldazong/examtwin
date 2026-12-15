@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { contentIdSchema, formatZodIssues, slugSchema } from '@/config/schemas/common';
@@ -100,6 +100,13 @@ export interface AttemptRepository {
   deleteAttemptsOfForms(
     formIds: readonly string[],
   ): { readonly ok: true; readonly attemptIds: readonly string[] } | AttemptFailure;
+  /**
+   * The latest scored simulation (submitted or expired_submitted, with a score) of each form of an
+   * exam, keyed by form id. Used for the Exams list's last score (S3).
+   */
+  latestScoredByForm(
+    examId: string,
+  ): { readonly ok: true; readonly byForm: ReadonlyMap<string, AttemptSummary> } | AttemptFailure;
   /** Attempt summaries for an exam, newest first. */
   listAttempts(
     examId: string,
@@ -375,6 +382,31 @@ export function createAttemptRepository(deps: { readonly db: AppDatabase }): Att
       } catch {
         return failure('database_error', DATABASE_ERROR_MESSAGE);
       }
+    },
+
+    latestScoredByForm(examId) {
+      const found = db
+        .select()
+        .from(attempts)
+        .where(
+          and(
+            eq(attempts.examId, examId),
+            eq(attempts.mode, 'simulation'),
+            inArray(attempts.status, ['submitted', 'expired_submitted']),
+            isNotNull(attempts.scorePct),
+          ),
+        )
+        .orderBy(desc(attempts.submittedAt), desc(attempts.startedAt))
+        .all();
+      const byForm = new Map<string, AttemptSummary>();
+      for (const row of found) {
+        const parsed = parseSummary(row);
+        if (!parsed.ok) return parsed;
+        const summary = parsed.attempt;
+        if (summary === null || summary.formId === null || byForm.has(summary.formId)) continue;
+        byForm.set(summary.formId, summary);
+      }
+      return { ok: true, byForm };
     },
 
     listAttempts(examId, options) {

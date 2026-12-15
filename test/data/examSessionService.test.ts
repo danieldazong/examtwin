@@ -581,6 +581,7 @@ describe('access policy (fake exam: form 1 free, form 2 premium)', () => {
         asked.push([examId, form.number]);
         return { allowed: true };
       },
+      canAccessSimulation: () => ({ allowed: true }),
     };
     const { service } = await setup('fake', fakeBank, { accessPolicy: allowAll });
     const started = service.startSimulation('fake', 2);
@@ -602,6 +603,7 @@ describe('access policy (fake exam: form 1 free, form 2 premium)', () => {
   it('can deny a free form too', async () => {
     const denyAll: AccessPolicy = {
       canStartForm: () => ({ allowed: false, reason: 'premium_required' }),
+      canAccessSimulation: () => ({ allowed: false, reason: 'premium_required' }),
     };
     const { service } = await setup('fake', fakeBank, { accessPolicy: denyAll });
     const started = service.startSimulation('fake', 1);
