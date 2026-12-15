@@ -2,9 +2,11 @@
 
 - Current milestone: M3 Design system and app shell. M2 Local data layer is complete (owner
   device check passed on 2026-12-15: all 7 Diagnostics checks PASS in Expo Go).
-- Last prompt completed: PROMPT 008 (exam session service, outbox and device proof). CI passed on
-  the branch; merged to `main` by fast-forward. PROMPT 008 approved with conditions (see "Carried
-  items from reviews").
+- Last prompt completed: PROMPT 009 (design system foundation), on branch
+  `prompt-009-design-system`. Pushed, not merged; awaiting review, CI and the owner's gallery check
+  (screenshots of `/dev/components` on a phone).
+- PROMPT 008 (exam session service, outbox and device proof) was approved with conditions (see
+  "Carried items from reviews") and merged to `main` by fast-forward.
 - PROMPT 007 (local database foundation) was approved with conditions (carried into PROMPT 008,
   now done) and merged to `main` by fast-forward.
 - PROMPT 006 (engine completion and development content) was approved with conditions and merged
@@ -16,16 +18,24 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next prompt: PROMPT 009 (design system foundation, in progress on `prompt-009-design-system`).
+- Next prompt: PROMPT 010 (app shell and screens), after the PROMPT 009 review and the owner's
+  gallery check. A9 must be decided first.
 - Last updated: 2026-12-15
 
 ## State
 
 - Expo SDK 58 app with Expo Router (`src/app`), TypeScript strict plus `noUncheckedIndexedAccess`,
   `@/*` alias to `src/*`.
-- One placeholder route showing "ExamTwin", plus a developer-only Diagnostics screen
-  (`src/app/dev/diagnostics.tsx`, PROMPT 008) linked from it only when `__DEV__` is true. No
-  backend, no UI features.
+- One placeholder route showing "ExamTwin", plus two developer-only screens linked from it only
+  when `__DEV__` is true: Diagnostics (`src/app/dev/diagnostics.tsx`, PROMPT 008) and the component
+  gallery (`src/app/dev/components.tsx`, PROMPT 009). No backend, no real screens yet.
+- Design system (PROMPT 009): semantic colour tokens, type scale, spacing, radii, elevation and
+  motion (`src/theme`, D26), one light theme with `ThemeProvider` and `useTheme()`; bundled fonts
+  Red Hat Text, Instrument Sans and Spline Sans Mono loaded behind the splash screen with a
+  system-font fallback (D27); Material icons behind semantic names; the core components with all UI
+  states (`src/components`); automated contrast checks (D28).
+- `app.json` sets `userInterfaceStyle: "light"` because no dark theme exists yet. This is a fact
+  about the current build, not the A9 decision.
 - Exam engine (PROMPT 005 and 006, `src/engine`): exam form schema and validation, immutable exam
   session (answers, flags, submit, auto-submit at `endsAt`, abandon), timer helpers, scoring with
   readiness bands, and JSON save and restore with `restoreSession` (D17). Pure TypeScript; time is
@@ -68,6 +78,21 @@
 
 ## Known issues
 
+- Contrast (PROMPT 009, D28): three design pairs fall below WCAG minimums and await an owner
+  decision; nothing was changed. (1) The unselected radio icon (paywall plans) uses `outlineStrong`
+  on white, 1.70:1 (needs 3:1). Proposal: use `onSurfaceVariant` (6.38:1) for that icon only.
+  (2) Yellow (`accent`) progress fills on the grey `outline` track, 1.22:1 (needs 3:1 as a
+  graphic). Proposal: keep the colours, and always show the value as text next to the bar (as the
+  designs already do), so the bar is not the only way to read it; otherwise use `primary` for
+  fills that stand alone. (3) Hairline `outline` borders on white, 1.29:1. Proposal: keep them;
+  cards and options are identified by their content and shadow, not the border alone.
+- The designs use Material Symbols Outlined; the bundled icon font is Material Icons, which has a
+  slightly different (filled) look. Outline variants are used where they exist (`outlined-flag`,
+  `lock-outline`, `info-outline`, `warning-amber`). Check the look in the gallery.
+- The gallery and Diagnostics screens redirect home in production builds, but their code and text
+  are still in the production bundle. Removing dev routes from release builds is an M11 item.
+- Commit `dd01565` (components) does not pass its own tests on its own: its updated diagnostics
+  test expects the gallery link added in the next commit (`8f57526`). The branch head passes.
 - `npm audit` (2026-12-14): 22 moderate in total, 20 in runtime dependencies; none high or
   critical (minimatch/glob in Jest and Expo build tools). Accepted. CI fails only on high or
   critical findings in runtime dependencies. Recheck at each milestone and never use
@@ -177,4 +202,7 @@ Still open:
 
 - A9: light mode only for v1. Not yet recorded in docs/DECISIONS.md. It conflicts with the PRD,
   which lists dark mode in screen S14 and in the accessibility requirements; the PRD must be updated
-  if A9 is approved. Must be decided before M3.
+  if A9 is approved. Must be decided before PROMPT 010. The theme is ready for a dark colour set
+  either way (D26).
+- The three contrast proposals above (PROMPT 009).
+- D26 to D28 (PROMPT 009): pending review.

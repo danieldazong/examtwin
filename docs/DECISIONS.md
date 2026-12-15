@@ -3,16 +3,17 @@
 All decisions below were approved by the owner. Source: PRD section 13 and 13.1. Do not contradict
 them; if one looks wrong, raise it and ask.
 
-| ID           | Date       | Status            |
-| ------------ | ---------- | ----------------- |
-| D1-D12, 13.1 | 2026-12-11 | Approved          |
-| A10          | 2026-12-14 | Decided (no cost) |
-| D13, D14     | 2026-12-14 | Approved          |
-| D15, D16     | 2026-12-14 | Approved          |
-| D17, D18     | 2026-12-15 | Approved          |
-| D19, D20     | 2026-12-15 | Approved          |
-| D21          | 2026-12-15 | Approved (owner)  |
-| D22-D25      | 2026-12-15 | Approved          |
+| ID           | Date       | Status                                 |
+| ------------ | ---------- | -------------------------------------- |
+| D1-D12, 13.1 | 2026-12-11 | Approved                               |
+| A10          | 2026-12-14 | Decided (no cost)                      |
+| D13, D14     | 2026-12-14 | Approved                               |
+| D15, D16     | 2026-12-14 | Approved                               |
+| D17, D18     | 2026-12-15 | Approved                               |
+| D19, D20     | 2026-12-15 | Approved                               |
+| D21          | 2026-12-15 | Approved (owner)                       |
+| D22-D25      | 2026-12-15 | Approved                               |
+| D26-D28      | 2026-12-15 | Specified (PROMPT 009), pending review |
 
 ## D1. Only free content ships in the app
 
@@ -272,3 +273,37 @@ them; if one looks wrong, raise it and ask.
   `freeFormsOnlyPolicy`, allows only forms with `isFree = true` and denies everything else with
   `premium_required`. Premium access replaces the policy in M8, after a server-side check (D1, D2).
 - Reason: Deny by default means a mistake in the premium work can only lock content, never leak it.
+
+## D26. Semantic tokens, light theme only until a dark design exists
+
+- Date: 2026-12-15. Status: Specified in PROMPT 009, pending review.
+- Decision: Colours are tokens named by meaning (`primary`, `onPrimary`, `surfaceCard`,
+  `success`, ...) in `src/theme/tokens.ts`, the only place in `src` with raw colour values.
+  Components read them through `useTheme()`. There is one light theme; a dark theme is added later
+  as another colour set with the same names, without changing components. `app.json` sets
+  `userInterfaceStyle: "light"` until then. This is a fact about the build, not decision A9.
+- Reason: The approved Stitch designs are light only. Semantic names keep components independent of
+  the palette, and a test that rejects raw colours keeps it that way.
+
+## D27. Bundled fonts and icons
+
+- Date: 2026-12-15. Status: Specified in PROMPT 009, pending review.
+- Decision: The design fonts (Red Hat Text 600 and 700, Instrument Sans 400 and 600, Spline Sans
+  Mono 500 and 600) are bundled from the official `@expo-google-fonts` packages, one weight file per
+  import, and loaded with expo-font behind the splash screen. If they fail to load, or take longer
+  than 4 seconds, the app uses system fonts and logs a short safe message. Icons come from the
+  bundled Material Icons set (`@expo/vector-icons`) through our own semantic names in
+  `src/components/Icon.tsx`. Nothing is downloaded from third-party servers at runtime.
+- Reason: Offline-first (D4), privacy (no requests to font CDNs) and a predictable look. Semantic
+  icon names let the icon set change without touching screens.
+
+## D28. Automated contrast checks
+
+- Date: 2026-12-15. Status: Specified in PROMPT 009, pending review.
+- Decision: `test/theme/contrast.test.ts` lists every intended foreground/background token pair and
+  requires WCAG 2.2 contrast of 4.5:1 for normal text and 3:1 for large text, icons and graphics.
+  A design pair that fails is not changed silently: it is listed as a known failure, reported to
+  the owner with a proposed adjustment, and the test fails if any other pair falls below the
+  minimum.
+- Reason: Accessibility (PRD section 10) is checked on every change, and design changes stay the
+  owner's decision.

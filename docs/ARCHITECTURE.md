@@ -306,6 +306,54 @@ phone uses.
 The app opens the database only from the developer diagnostics screen; exam screens are wired to
 the session service in M3 and M4.
 
+## Theme and component system (built in PROMPT 009)
+
+### Theme (D26)
+
+`src/theme/tokens.ts` holds the design tokens from `design/examtwin_design_system.md` and is the
+only file in `src` with raw colour values:
+
+- **Colours** named by meaning: `primary` (navy), `accent` (yellow), `surface` (canvas),
+  `surfaceCard` (white), `onSurface`, `onSurfaceVariant`, `outline`, `success`, `error`,
+  `streak`, each with its `on...` and `...Container` partners.
+- **Type scale**: 14 variants (`displayLg` ... `monoSm`), each with a role (heading, body, mono),
+  weight, size, line height and letter spacing.
+- **Spacing** (4/8 rhythm, 16 pt page margin), **radii** (8 to 24 and full), **motion** (120,
+  220 and 150 ms) and **layout** (44 pt touch target, font scaling capped at 2x, disabled opacity).
+
+`createTheme(colors, { mode, customFonts })` turns them into a `Theme` with ready-to-use text
+styles and elevation (soft navy-tinted shadows). `ThemeProvider` (in `src/app/_layout.tsx`)
+provides it and `useTheme()` reads it. There is one light theme; a dark theme is another colour
+set with the same names, so components do not change.
+
+### Fonts and icons (D27)
+
+The root layout keeps the splash screen up while `useAppFonts()` loads the six bundled font files
+(one import per weight, so unused weights stay out of the bundle). On an error, or after 4
+seconds, it falls back to system fonts with the same weights and logs a short safe message; the
+app never waits on fonts. `src/components/Icon.tsx` maps semantic names (`flag`, `timer`,
+`check`, `cross`, `review-grid`, ...) to bundled Material icons. Icons are decorative unless
+given a label; icon-only buttons must have one (enforced by types).
+
+### Components
+
+`src/components` holds the shared components (listed in `src/components/README.md`). They are
+token-driven, take all text from props or `src/strings`, have accessibility roles and labels,
+scale with the system font size and have 44 pt touch targets. Correct and incorrect answers
+always pair colour with an icon. Default text for state views lives in
+`src/strings/components.ts`.
+
+### Developer gallery
+
+`src/app/dev/components.tsx` shows every component in every state for checking against the
+Stitch designs on a phone. Like Diagnostics it redirects to `/` unless `__DEV__` is true, and the
+home screen links to it only in development builds.
+
+### Contrast (D28)
+
+`test/theme/contrast.test.ts` checks every intended token pair against WCAG 2.2 minimums. Design
+pairs that fail are reported to the owner, not changed (see docs/DEVELOPMENT_STATUS.md).
+
 ## Development content (D18)
 
 `exams/ptce/dev/` holds 90 AI-drafted PTCE-style questions (`dev-questions.json`) and one full

@@ -7,6 +7,24 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Design system foundation (PROMPT 009, M3): semantic colour tokens, type scale, spacing, radii,
+  elevation and motion from the Stitch design system; one light theme with `ThemeProvider` and
+  `useTheme()` (D26).
+- Bundled fonts (Red Hat Text 600/700, Instrument Sans 400/600, Spline Sans Mono 500/600) loaded
+  behind the splash screen with a system-font fallback, and Material icons behind semantic names
+  (D27) (PROMPT 009).
+- Core components with all UI states: Text, Icon, Screen, Card, Button, IconButton, Badge,
+  ProgressBar, ProgressRing, Divider, ListRow, OptionButton, and loading, empty, error, offline and
+  downloading states (PROMPT 009).
+- Developer-only component gallery at `/dev/components` (PROMPT 009).
+- Automated WCAG contrast checks (D28) and a test that rejects raw colours in components and
+  screens (PROMPT 009).
+- Dependencies (PROMPT 009): `expo-font` ~58.0.12, `expo-splash-screen` ~58.0.15,
+  `expo-asset` ~58.0.21, `@expo/vector-icons` ^15.0.2, `react-native-svg` 15.16.0,
+  `@expo-google-fonts/red-hat-text` ^0.4.1, `@expo-google-fonts/instrument-sans` ^0.4.2,
+  `@expo-google-fonts/spline-sans-mono` ^0.4.2.
+- Decisions D26 to D28 (PROMPT 009).
+
 - Exam session service (PROMPT 008, M2): start, resume (auto-submit when time is up), answer,
   clear, flag, submit, abandon and getResult against the local database, with write-through
   saves, atomic attempt plus outbox writes (D23), the effectiveNow clock policy (D24) and the
@@ -70,6 +88,9 @@ All notable changes to this project are recorded here. The format follows
 - `.gitignore` covering env files, signing keys and certificates.
 
 ### Changed
+
+- `app.json` `userInterfaceStyle` is `light` (no dark theme yet) (PROMPT 009).
+- The Diagnostics screen uses theme colour tokens (PROMPT 009).
 
 - Question ids and exam form ids must start with the exam id in uppercase and "-" (D22). The
   development questions were renamed (`MED-D001` is now `PTCE-MED-D001`) (PROMPT 008).

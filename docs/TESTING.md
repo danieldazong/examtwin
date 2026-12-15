@@ -273,11 +273,35 @@ references the dev content.
 - **On the phone:** only the owner's device check proves expo-sqlite itself (see
   docs/DEVELOPMENT_STATUS.md). Jest cannot load the native module.
 
+## Design system tests (PROMPT 009)
+
+- **Contrast (D28):** `test/theme/contrast.test.ts` lists every intended token pair with its use
+  and checks WCAG ratios: 4.5:1 for text, 3:1 for large text, icons and graphics. Pairs that fail in
+  the approved design are listed in `KNOWN_FAILURES` (owner decision pending). The test fails if
+  any other pair falls below the minimum, or if a known failure starts to pass and is still listed.
+- **No raw colours:** `test/theme/noRawColors.test.ts` fails on any hex, `rgb()` or `hsl()` value in
+  `src/components` or `src/app`. Raw colours live only in `src/theme/tokens.ts`.
+- **Theme and fonts:** `test/theme/theme.test.tsx` checks every text variant uses a bundled face,
+  only the used faces are bundled, the system-font fallback, tabular figures for numbers,
+  `useTheme` outside a provider, and `useAppFonts` (loaded, error with a safe log, timeout).
+- **Components:** `test/components/components.test.tsx` renders every component inside
+  `Themed` (`test/components/renderWithTheme.tsx`) and checks roles, labels, every state, 44 pt
+  targets, that disabled and loading buttons cannot be pressed, and that correct and incorrect
+  options draw their icons. RNTL 14's `render`, `rerender` and `fireEvent` are async: always
+  `await` them.
+- **Prop types:** `test/components/types.test.tsx` holds `@ts-expect-error` lines (an
+  `IconButton` or pressable `Card` without a label, unknown icon names, raw colours). They are
+  proven by `npm run typecheck`: if one ever compiles, tsc fails.
+- **Gallery:** `test/app/gallery.test.tsx` proves `/dev/components` redirects home when
+  `__DEV__` is false and shows every section in development.
+- **On the phone:** only the owner's gallery check proves fonts, icons and SVG render on a device.
+
 ## Current status
 
 M1: unit tests for the config schemas, `validateQuestionForExam` and the loader
 (`src/config/__tests__`), the shipped PTCE and Pharmacy configs (`test/config`), and the exam engine
 (`test/engine`, `src/engine/__tests__`), and the development content guard (`test/content`).
 M2: the local database migrations and repositories (`test/data`, `src/data/__tests__`), the
-outbox, the exam session service and the diagnostics (`test/data`, `test/app`). Maestro and
-SQL tests are not set up yet.
+outbox, the exam session service and the diagnostics (`test/data`, `test/app`).
+M3: the theme, contrast checks and components (`test/theme`, `test/components`, `test/app`).
+Maestro and SQL tests are not set up yet.
