@@ -48,7 +48,9 @@ describe('local database migrations (sql.js, real generated migrations)', () => 
     const { db, raw } = await createTestDatabase();
     // Same narrow cast as createTestDatabase: the expo migrator runs on any synchronous Drizzle db.
     await migrate(db as unknown as Parameters<typeof migrate>[0], bundledMigrations);
-    expect(rows(raw, 'SELECT COUNT(*) AS n FROM __drizzle_migrations')).toEqual([{ n: 1 }]);
+    expect(rows(raw, 'SELECT COUNT(*) AS n FROM __drizzle_migrations')).toEqual([
+      { n: bundledMigrations.journal.entries.length },
+    ]);
   });
 
   it('turn foreign keys on for the connection', async () => {
@@ -64,6 +66,7 @@ describe('local database migrations (sql.js, real generated migrations)', () => 
       'exam_form_items_form_question_unique',
       'exam_form_items_question_idx',
       'exam_forms_exam_number_unique',
+      'outbox_pending_dedupe_idx',
       'outbox_status_created_idx',
       'questions_exam_domain_subtopic_idx',
       'questions_exam_idx',
@@ -163,6 +166,35 @@ describe('local database migrations (sql.js, real generated migrations)', () => 
     expect(rows(raw, 'SELECT attempt_count, status, last_error FROM outbox')).toEqual([
       { attempt_count: 0, status: 'pending', last_error: null },
     ]);
+  });
+
+  it('default the outbox dedupe_key, next_attempt_at and sent_at to null', async () => {
+    const { raw } = await createTestDatabase();
+    raw.run(
+      `INSERT INTO outbox (id, entity, operation, payload_json, created_at) VALUES ('o', 'e', 'op', '{}', 0)`,
+    );
+    expect(rows(raw, 'SELECT dedupe_key, next_attempt_at, sent_at FROM outbox')).toEqual([
+      { dedupe_key: null, next_attempt_at: null, sent_at: null },
+    ]);
+  });
+
+  it('allow one pending outbox row per dedupe key, but any number of sent or failed ones', async () => {
+    const { raw } = await createTestDatabase();
+    const insert = (id: string, key: string | null, status: string) =>
+      raw.run(
+        `INSERT INTO outbox (id, entity, operation, payload_json, created_at, dedupe_key, status)
+         VALUES (?, 'e', 'op', '{}', 0, ?, ?)`,
+        [id, key, status],
+      );
+    insert('a', 'attempt:1', 'pending');
+    expect(() => insert('b', 'attempt:1', 'pending')).toThrow(/UNIQUE/);
+    insert('c', 'attempt:1', 'sent');
+    insert('d', 'attempt:1', 'sent');
+    insert('e', 'attempt:1', 'failed');
+    insert('f', null, 'pending');
+    insert('g', null, 'pending');
+    insert('h', 'attempt:2', 'pending');
+    expect(rows(raw, 'SELECT COUNT(*) AS n FROM outbox')).toEqual([{ n: 7 }]);
   });
 
   it('allow at most one current exam', async () => {

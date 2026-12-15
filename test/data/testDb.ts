@@ -4,7 +4,7 @@ import { drizzle as drizzleSqlJs } from 'drizzle-orm/sql-js';
 import initSqlJs, { type Database, type SqlJsStatic } from 'sql.js';
 
 import type { AppDatabase } from '@/data/db/database';
-import { bundledMigrations } from '@/data/db/migrations';
+import { bundledMigrations, type BundledMigrations } from '@/data/db/migrations';
 import * as schema from '@/data/db/schema';
 
 let sqlJs: Promise<SqlJsStatic> | null = null;
@@ -29,13 +29,33 @@ export interface TestDatabase {
  * through the same migrate() function the phone uses (D19).
  */
 export async function createTestDatabase(): Promise<TestDatabase> {
+  return createTestDatabaseAt(bundledMigrations.journal.entries.length);
+}
+
+/** The first `count` generated migrations, as an older app version would have bundled them. */
+export function firstMigrations(count: number): BundledMigrations {
+  const entries = bundledMigrations.journal.entries.slice(0, count);
+  const keys = entries.map((entry) => `m${String(entry.idx).padStart(4, '0')}`);
+  return {
+    journal: { entries },
+    migrations: Object.fromEntries(keys.map((key) => [key, bundledMigrations.migrations[key]!])),
+  };
+}
+
+/** Applies migrations through the same migrate() function the phone uses. */
+export async function applyMigrations(db: AppDatabase, migrations: BundledMigrations) {
+  // The expo migrator only calls db.dialect.migrate(...) on a synchronous Drizzle database, which
+  // the sql.js database is; its declared parameter type names the expo class, hence the cast.
+  await migrate(db as unknown as ExpoDatabase, migrations);
+}
+
+/** A fresh in-memory database with only the first `count` migrations applied (upgrade tests). */
+export async function createTestDatabaseAt(count: number): Promise<TestDatabase> {
   const SQL = await loadSqlJs();
   const raw = new SQL.Database();
   raw.run('PRAGMA foreign_keys = ON;');
   const db = drizzleSqlJs(raw, { schema });
-  // The expo migrator only calls db.dialect.migrate(...) on a synchronous Drizzle database, which
-  // the sql.js database is; its declared parameter type names the expo class, hence the cast.
-  await migrate(db as unknown as ExpoDatabase, bundledMigrations);
+  await applyMigrations(db, firstMigrations(count));
   return { db, raw };
 }
 

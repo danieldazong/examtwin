@@ -156,9 +156,19 @@ export const outbox = sqliteTable(
     attemptCount: integer('attempt_count').notNull().default(0),
     lastError: text('last_error'),
     status: text('status', { enum: OUTBOX_STATUSES }).notNull().default('pending'),
+    // Added in migration 0001 (PROMPT 008).
+    /** Events with the same key coalesce while pending (e.g. "attempt:<id>"). */
+    dedupeKey: text('dedupe_key'),
+    /** Earliest time a retry may be sent (epoch ms); null means "now". */
+    nextAttemptAt: integer('next_attempt_at'),
+    /** When the row was marked sent (epoch ms), used by purgeSent. */
+    sentAt: integer('sent_at'),
   },
   (t) => [
     index('outbox_status_created_idx').on(t.status, t.createdAt),
+    uniqueIndex('outbox_pending_dedupe_idx')
+      .on(t.dedupeKey)
+      .where(sql`${t.status} = 'pending'`),
     check('outbox_status_check', sql`${t.status} IN ('pending', 'sent', 'failed')`),
   ],
 );

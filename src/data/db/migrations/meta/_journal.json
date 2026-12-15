@@ -8,6 +8,13 @@
       "when": 1797291841182,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1797294062114,
+      "tag": "0001_outbox_dedupe",
+      "breakpoints": true
     }
   ]
 }
