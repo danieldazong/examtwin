@@ -1,6 +1,6 @@
 [
   {
-    "id": "MED-D001",
+    "id": "PTCE-MED-D001",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "brand-generic",
@@ -20,7 +20,7 @@
     "version": 1
   },
   {
-    "id": "MED-D002",
+    "id": "PTCE-MED-D002",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "brand-generic",
@@ -40,7 +40,7 @@
     "version": 1
   },
   {
-    "id": "MED-D003",
+    "id": "PTCE-MED-D003",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "brand-generic",
@@ -60,7 +60,7 @@
     "version": 1
   },
   {
-    "id": "MED-D004",
+    "id": "PTCE-MED-D004",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "brand-generic",
@@ -80,7 +80,7 @@
     "version": 1
   },
   {
-    "id": "MED-D005",
+    "id": "PTCE-MED-D005",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "brand-generic",
@@ -105,7 +105,7 @@
     "version": 1
   },
   {
-    "id": "MED-D006",
+    "id": "PTCE-MED-D006",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "brand-generic",
@@ -125,7 +125,7 @@
     "version": 1
   },
   {
-    "id": "MED-D007",
+    "id": "PTCE-MED-D007",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "brand-generic",
@@ -145,7 +145,7 @@
     "version": 1
   },
   {
-    "id": "MED-D008",
+    "id": "PTCE-MED-D008",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "interactions",
@@ -165,7 +165,7 @@
     "version": 1
   },
   {
-    "id": "MED-D009",
+    "id": "PTCE-MED-D009",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "interactions",
@@ -190,7 +190,7 @@
     "version": 1
   },
   {
-    "id": "MED-D010",
+    "id": "PTCE-MED-D010",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "interactions",
@@ -210,7 +210,7 @@
     "version": 1
   },
   {
-    "id": "MED-D011",
+    "id": "PTCE-MED-D011",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "interactions",
@@ -235,7 +235,7 @@
     "version": 1
   },
   {
-    "id": "MED-D012",
+    "id": "PTCE-MED-D012",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "interactions",
@@ -255,7 +255,7 @@
     "version": 1
   },
   {
-    "id": "MED-D013",
+    "id": "PTCE-MED-D013",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "interactions",
@@ -275,7 +275,7 @@
     "version": 1
   },
   {
-    "id": "MED-D014",
+    "id": "PTCE-MED-D014",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "dosage-forms",
@@ -295,7 +295,7 @@
     "version": 1
   },
   {
-    "id": "MED-D015",
+    "id": "PTCE-MED-D015",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "dosage-forms",
@@ -320,7 +320,7 @@
     "version": 1
   },
   {
-    "id": "MED-D016",
+    "id": "PTCE-MED-D016",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "dosage-forms",
@@ -345,7 +345,7 @@
     "version": 1
   },
   {
-    "id": "MED-D017",
+    "id": "PTCE-MED-D017",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "dosage-forms",
@@ -365,7 +365,7 @@
     "version": 1
   },
   {
-    "id": "MED-D018",
+    "id": "PTCE-MED-D018",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "dosage-forms",
@@ -390,7 +390,7 @@
     "version": 1
   },
   {
-    "id": "MED-D019",
+    "id": "PTCE-MED-D019",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "dosage-forms",
@@ -415,7 +415,7 @@
     "version": 1
   },
   {
-    "id": "MED-D020",
+    "id": "PTCE-MED-D020",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "strengths-dosage",
@@ -435,7 +435,7 @@
     "version": 1
   },
   {
-    "id": "MED-D021",
+    "id": "PTCE-MED-D021",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "strengths-dosage",
@@ -460,7 +460,7 @@
     "version": 1
   },
   {
-    "id": "MED-D022",
+    "id": "PTCE-MED-D022",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "strengths-dosage",
@@ -480,7 +480,7 @@
     "version": 1
   },
   {
-    "id": "MED-D023",
+    "id": "PTCE-MED-D023",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "strengths-dosage",
@@ -500,7 +500,7 @@
     "version": 1
   },
   {
-    "id": "MED-D024",
+    "id": "PTCE-MED-D024",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "strengths-dosage",
@@ -525,7 +525,7 @@
     "version": 1
   },
   {
-    "id": "MED-D025",
+    "id": "PTCE-MED-D025",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "strengths-dosage",
@@ -545,7 +545,7 @@
     "version": 1
   },
   {
-    "id": "MED-D026",
+    "id": "PTCE-MED-D026",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "side-effects",
@@ -565,7 +565,7 @@
     "version": 1
   },
   {
-    "id": "MED-D027",
+    "id": "PTCE-MED-D027",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "side-effects",
@@ -585,7 +585,7 @@
     "version": 1
   },
   {
-    "id": "MED-D028",
+    "id": "PTCE-MED-D028",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "side-effects",
@@ -610,7 +610,7 @@
     "version": 1
   },
   {
-    "id": "MED-D029",
+    "id": "PTCE-MED-D029",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "side-effects",
@@ -635,7 +635,7 @@
     "version": 1
   },
   {
-    "id": "MED-D030",
+    "id": "PTCE-MED-D030",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "side-effects",
@@ -655,7 +655,7 @@
     "version": 1
   },
   {
-    "id": "MED-D031",
+    "id": "PTCE-MED-D031",
     "exam": "ptce",
     "domain": "medications",
     "subtopic": "side-effects",
@@ -680,7 +680,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D001",
+    "id": "PTCE-SAF-D001",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "high-alert-lasa",
@@ -700,7 +700,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D002",
+    "id": "PTCE-SAF-D002",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "high-alert-lasa",
@@ -725,7 +725,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D003",
+    "id": "PTCE-SAF-D003",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "high-alert-lasa",
@@ -750,7 +750,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D004",
+    "id": "PTCE-SAF-D004",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "high-alert-lasa",
@@ -770,7 +770,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D005",
+    "id": "PTCE-SAF-D005",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "high-alert-lasa",
@@ -795,7 +795,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D006",
+    "id": "PTCE-SAF-D006",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "high-alert-lasa",
@@ -820,7 +820,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D007",
+    "id": "PTCE-SAF-D007",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "high-alert-lasa",
@@ -845,7 +845,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D008",
+    "id": "PTCE-SAF-D008",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "high-alert-lasa",
@@ -870,7 +870,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D009",
+    "id": "PTCE-SAF-D009",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "high-alert-lasa",
@@ -895,7 +895,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D010",
+    "id": "PTCE-SAF-D010",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "high-alert-lasa",
@@ -920,7 +920,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D011",
+    "id": "PTCE-SAF-D011",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "high-alert-lasa",
@@ -940,7 +940,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D012",
+    "id": "PTCE-SAF-D012",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "error-prevention",
@@ -965,7 +965,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D013",
+    "id": "PTCE-SAF-D013",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "error-prevention",
@@ -985,7 +985,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D014",
+    "id": "PTCE-SAF-D014",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "error-prevention",
@@ -1005,7 +1005,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D015",
+    "id": "PTCE-SAF-D015",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "error-prevention",
@@ -1030,7 +1030,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D016",
+    "id": "PTCE-SAF-D016",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "error-prevention",
@@ -1055,7 +1055,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D017",
+    "id": "PTCE-SAF-D017",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "error-prevention",
@@ -1080,7 +1080,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D018",
+    "id": "PTCE-SAF-D018",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "error-prevention",
@@ -1105,7 +1105,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D019",
+    "id": "PTCE-SAF-D019",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "error-prevention",
@@ -1130,7 +1130,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D020",
+    "id": "PTCE-SAF-D020",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "error-prevention",
@@ -1155,7 +1155,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D021",
+    "id": "PTCE-SAF-D021",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "error-prevention",
@@ -1175,7 +1175,7 @@
     "version": 1
   },
   {
-    "id": "SAF-D022",
+    "id": "PTCE-SAF-D022",
     "exam": "ptce",
     "domain": "patient_safety",
     "subtopic": "error-prevention",
@@ -1200,7 +1200,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D001",
+    "id": "PTCE-ORD-D001",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "calculations",
@@ -1220,7 +1220,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D002",
+    "id": "PTCE-ORD-D002",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "calculations",
@@ -1240,7 +1240,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D003",
+    "id": "PTCE-ORD-D003",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "calculations",
@@ -1260,7 +1260,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D004",
+    "id": "PTCE-ORD-D004",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "calculations",
@@ -1280,7 +1280,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D005",
+    "id": "PTCE-ORD-D005",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "calculations",
@@ -1300,7 +1300,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D006",
+    "id": "PTCE-ORD-D006",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "calculations",
@@ -1320,7 +1320,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D007",
+    "id": "PTCE-ORD-D007",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "calculations",
@@ -1340,7 +1340,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D008",
+    "id": "PTCE-ORD-D008",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "calculations",
@@ -1360,7 +1360,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D009",
+    "id": "PTCE-ORD-D009",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "calculations",
@@ -1380,7 +1380,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D010",
+    "id": "PTCE-ORD-D010",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "calculations",
@@ -1400,7 +1400,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D011",
+    "id": "PTCE-ORD-D011",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "calculations",
@@ -1420,7 +1420,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D012",
+    "id": "PTCE-ORD-D012",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "rx-intake",
@@ -1445,7 +1445,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D013",
+    "id": "PTCE-ORD-D013",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "rx-intake",
@@ -1470,7 +1470,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D014",
+    "id": "PTCE-ORD-D014",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "rx-intake",
@@ -1490,7 +1490,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D015",
+    "id": "PTCE-ORD-D015",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "rx-intake",
@@ -1510,7 +1510,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D016",
+    "id": "PTCE-ORD-D016",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "rx-intake",
@@ -1535,7 +1535,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D017",
+    "id": "PTCE-ORD-D017",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "rx-intake",
@@ -1555,7 +1555,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D018",
+    "id": "PTCE-ORD-D018",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "rx-intake",
@@ -1580,7 +1580,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D019",
+    "id": "PTCE-ORD-D019",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "rx-intake",
@@ -1605,7 +1605,7 @@
     "version": 1
   },
   {
-    "id": "ORD-D020",
+    "id": "PTCE-ORD-D020",
     "exam": "ptce",
     "domain": "order_entry",
     "subtopic": "rx-intake",
@@ -1625,7 +1625,7 @@
     "version": 1
   },
   {
-    "id": "FED-D001",
+    "id": "PTCE-FED-D001",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "controlled-substances",
@@ -1645,7 +1645,7 @@
     "version": 1
   },
   {
-    "id": "FED-D002",
+    "id": "PTCE-FED-D002",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "controlled-substances",
@@ -1665,7 +1665,7 @@
     "version": 1
   },
   {
-    "id": "FED-D003",
+    "id": "PTCE-FED-D003",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "controlled-substances",
@@ -1690,7 +1690,7 @@
     "version": 1
   },
   {
-    "id": "FED-D004",
+    "id": "PTCE-FED-D004",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "controlled-substances",
@@ -1710,7 +1710,7 @@
     "version": 1
   },
   {
-    "id": "FED-D005",
+    "id": "PTCE-FED-D005",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "controlled-substances",
@@ -1730,7 +1730,7 @@
     "version": 1
   },
   {
-    "id": "FED-D006",
+    "id": "PTCE-FED-D006",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "controlled-substances",
@@ -1755,7 +1755,7 @@
     "version": 1
   },
   {
-    "id": "FED-D007",
+    "id": "PTCE-FED-D007",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "recordkeeping",
@@ -1775,7 +1775,7 @@
     "version": 1
   },
   {
-    "id": "FED-D008",
+    "id": "PTCE-FED-D008",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "recordkeeping",
@@ -1800,7 +1800,7 @@
     "version": 1
   },
   {
-    "id": "FED-D009",
+    "id": "PTCE-FED-D009",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "recordkeeping",
@@ -1825,7 +1825,7 @@
     "version": 1
   },
   {
-    "id": "FED-D010",
+    "id": "PTCE-FED-D010",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "recordkeeping",
@@ -1850,7 +1850,7 @@
     "version": 1
   },
   {
-    "id": "FED-D011",
+    "id": "PTCE-FED-D011",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "rems",
@@ -1875,7 +1875,7 @@
     "version": 1
   },
   {
-    "id": "FED-D012",
+    "id": "PTCE-FED-D012",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "rems",
@@ -1900,7 +1900,7 @@
     "version": 1
   },
   {
-    "id": "FED-D013",
+    "id": "PTCE-FED-D013",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "rems",
@@ -1925,7 +1925,7 @@
     "version": 1
   },
   {
-    "id": "FED-D014",
+    "id": "PTCE-FED-D014",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "dscsa",
@@ -1950,7 +1950,7 @@
     "version": 1
   },
   {
-    "id": "FED-D015",
+    "id": "PTCE-FED-D015",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "dscsa",
@@ -1975,7 +1975,7 @@
     "version": 1
   },
   {
-    "id": "FED-D016",
+    "id": "PTCE-FED-D016",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "dscsa",
@@ -2000,7 +2000,7 @@
     "version": 1
   },
   {
-    "id": "FED-D017",
+    "id": "PTCE-FED-D017",
     "exam": "ptce",
     "domain": "federal_requirements",
     "subtopic": "dscsa",

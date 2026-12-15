@@ -77,11 +77,11 @@ describe('PTCE development questions', () => {
     }
   });
 
-  it('has unique ids, named by domain (MED-D001, SAF-D001, ORD-D001, FED-D001)', () => {
+  it('has unique ids, prefixed with the exam and named by domain (PTCE-MED-D001, ...)', () => {
     const questions = parsedQuestions();
     expect(new Set(questions.map((q) => q.id)).size).toBe(questions.length);
     for (const q of questions) {
-      expect(q.id).toMatch(new RegExp(`^${ID_PREFIX_BY_DOMAIN[q.domain]}-D\\d{3}$`));
+      expect(q.id).toMatch(new RegExp(`^PTCE-${ID_PREFIX_BY_DOMAIN[q.domain]}-D\\d{3}$`));
     }
   });
 

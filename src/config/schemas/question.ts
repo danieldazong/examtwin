@@ -116,7 +116,21 @@ export const questionSchema = questionObjectSchema.superRefine((question, ctx) =
 export type Question = z.infer<typeof questionSchema>;
 
 export type QuestionExamErrorCode =
-  'exam_mismatch' | 'unknown_domain' | 'unknown_subtopic' | 'option_count_mismatch';
+  'exam_mismatch' | 'id_prefix' | 'unknown_domain' | 'unknown_subtopic' | 'option_count_mismatch';
+
+/**
+ * Content ids (questions and exam forms) start with the exam id in uppercase followed by "-",
+ * so ids from different exams can never collide (decision D22).
+ */
+export function contentIdPrefix(examId: string): string {
+  return `${examId.toUpperCase()}-`;
+}
+
+/** True when the id carries the prefix for this exam and has something after it. */
+export function hasExamPrefix(id: string, examId: string): boolean {
+  const prefix = contentIdPrefix(examId);
+  return id.length > prefix.length && id.startsWith(prefix);
+}
 
 export interface QuestionExamError {
   readonly code: QuestionExamErrorCode;
@@ -139,6 +153,13 @@ export function validateQuestionForExam(question: Question, exam: ExamConfig): Q
     errors.push({
       code: 'exam_mismatch',
       message: `${label} belongs to exam "${question.exam}", not "${exam.id}"`,
+    });
+  }
+
+  if (!hasExamPrefix(question.id, exam.id)) {
+    errors.push({
+      code: 'id_prefix',
+      message: `${label} must start with "${contentIdPrefix(exam.id)}"`,
     });
   }
 

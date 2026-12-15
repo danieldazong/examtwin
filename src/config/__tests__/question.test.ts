@@ -302,9 +302,29 @@ describe('validateQuestionForExam', () => {
     ]);
   });
 
+  it.each([
+    ['an unprefixed id', 'SYN-0001'],
+    ["another exam's prefix", 'PTCE-SYN-0001'],
+    ['an exam id without the dash after it', 'FAKEX-SYN-0001'],
+    ['the prefix alone', 'FAKE-'],
+  ])('rejects %s', (_label, id) => {
+    const result = validateQuestionForExam({ ...validQuestion(), id }, fakeExamConfig);
+    expect(result.errors).toEqual([
+      { code: 'id_prefix', message: `question "${id}" must start with "FAKE-"` },
+    ]);
+  });
+
+  it.each(['FAKE-0001', 'FAKE-MED-0142', 'FAKE-TWO-SYN-0001'])(
+    'accepts the prefixed id %s',
+    (id) => {
+      expect(validateQuestionForExam({ ...validQuestion(), id }, fakeExamConfig).ok).toBe(true);
+    },
+  );
+
   it('reports every problem together', () => {
     const question = {
       ...validQuestion(),
+      id: 'OTHER-0001',
       exam: 'other',
       domain: 'gamma',
       subtopic: 'gamma-one',
@@ -314,6 +334,7 @@ describe('validateQuestionForExam', () => {
     expect(result.ok).toBe(false);
     expect(result.errors.map((e) => e.code)).toEqual([
       'exam_mismatch',
+      'id_prefix',
       'unknown_domain',
       'unknown_subtopic',
       'option_count_mismatch',

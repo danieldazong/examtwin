@@ -150,24 +150,42 @@ describe('content import validation', () => {
 
   it('rejects question ids that already belong to another exam, writing nothing', async () => {
     const { db, raw } = await createTestDatabase();
-    const otherConfig = { ...fakeExamConfig, id: 'other', field: 'fakefield' };
+    // "FAKE-TWO-..." is a valid id for both exam "fake" (prefix "FAKE-") and exam "fake-two"
+    // (prefix "FAKE-TWO-"), so only the cross-exam ownership check can catch the clash.
+    const twoConfig = { ...fakeExamConfig, id: 'fake-two', field: 'fakefield' };
     const repo = createContentRepository({
       db,
       clock: () => NOW,
-      getExamConfig: (id) => (id === 'other' ? otherConfig : getExamConfig(id)),
+      getExamConfig: (id) => (id === 'fake-two' ? twoConfig : getExamConfig(id)),
     });
     const bank = fakeBank();
-    expect(repo.replaceExamContent('fake', bank, 1, 'free').ok).toBe(true);
+    const shared = { ...bank.questions[0]!, id: 'FAKE-TWO-SYN-0001' };
+    const fakeImport = { ...bank, questions: [...bank.questions, shared] };
+    expect(repo.replaceExamContent('fake', fakeImport, 1, 'free').ok).toBe(true);
     const before = allCounts(raw);
-    const clashing = bank.questions.map((q) => ({ ...q, exam: 'other' }));
-    const result = repo.replaceExamContent('other', { questions: clashing, forms: [] }, 1, 'free');
+    const clashing = [{ ...shared, exam: 'fake-two' }];
+    const result = repo.replaceExamContent(
+      'fake-two',
+      { questions: clashing, forms: [] },
+      1,
+      'free',
+    );
     expect(result.ok ? 'ok' : result.error.code).toBe('invalid_content');
     if (!result.ok) {
-      expect(result.error.problems?.[0]).toBe(
-        `question "${bank.questions[0]!.id}" already belongs to another exam`,
-      );
+      expect(result.error.problems).toEqual([
+        'question "FAKE-TWO-SYN-0001" already belongs to another exam',
+      ]);
     }
     expect(allCounts(raw)).toEqual(before);
+  });
+
+  it('rejects questions whose ids lack the exam prefix, writing nothing', async () => {
+    const { db, raw } = await createTestDatabase();
+    const bank = fakeBank();
+    const questions = bank.questions.map((q, i) => (i === 0 ? { ...q, id: 'PTCE-SYN-0001' } : q));
+    const result = contentRepo(db).replaceExamContent('fake', { questions, forms: [] }, 1, 'free');
+    expect(result.ok ? 'ok' : result.error.code).toBe('invalid_content');
+    expect(allCounts(raw).questions).toBe(0);
   });
 
   it.each([

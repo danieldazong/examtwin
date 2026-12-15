@@ -41,6 +41,39 @@ describe.each(ENGINE_EXAMS)('validateExamForm (%s)', (_name, exam) => {
     expect(messagesOf(result)).toContain(`form "${form.id}" is for exam "other", not "${exam.id}"`);
   });
 
+  it.each([
+    ['an unprefixed form id', 'DEV-1'],
+    ['a wrongly prefixed form id', 'OTHER-DEV-1'],
+  ])('rejects %s', (_label, id) => {
+    const { form, questionsById } = buildValidForm(exam);
+    const result = validateExamForm({ ...form, id }, exam, questionsById);
+    expect(errorsOf(result)).toEqual([
+      {
+        code: 'form_id_prefix',
+        message: `form "${id}" must start with "${exam.id.toUpperCase()}-"`,
+      },
+    ]);
+  });
+
+  it('accepts a correctly prefixed form id', () => {
+    const { form, questionsById } = buildValidForm(exam);
+    const id = `${exam.id.toUpperCase()}-DEV-1`;
+    expect(validateExamForm({ ...form, id }, exam, questionsById).ok).toBe(true);
+  });
+
+  it('rejects a form whose question ids lack the exam prefix', () => {
+    const { form, questionsById } = buildValidForm(exam);
+    const first = form.items[0]!;
+    const original = questionsById.get(first.questionId) as Question;
+    const id = 'NOPREFIX-0001';
+    const items = form.items.map((item, i) => (i === 0 ? { ...item, questionId: id } : item));
+    const lookup = new Map(questionsById);
+    lookup.set(id, { ...original, id });
+    const result = validateExamForm({ ...form, items }, exam, lookup);
+    expect(codesOf(result)).toEqual(['question_not_for_exam']);
+    expect(messagesOf(result)[0]).toContain(`must start with "${exam.id.toUpperCase()}-"`);
+  });
+
   it('rejects a form number above simulationsCount', () => {
     const { form, questionsById } = buildValidForm(exam);
     const number = exam.simulationsCount + 1;

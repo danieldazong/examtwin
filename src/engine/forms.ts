@@ -1,12 +1,19 @@
 import { formatZodIssues } from '@/config/schemas/common';
 import { examConfigSchema, type ExamConfig } from '@/config/schemas/examConfig';
 import { examFormSchema, type ExamForm, type ExamFormItem } from '@/config/schemas/examForm';
-import { questionSchema, validateQuestionForExam, type Question } from '@/config/schemas/question';
+import {
+  contentIdPrefix,
+  hasExamPrefix,
+  questionSchema,
+  validateQuestionForExam,
+  type Question,
+} from '@/config/schemas/question';
 
 export type ExamFormErrorCode =
   | 'invalid_exam_config'
   | 'invalid_form'
   | 'exam_mismatch'
+  | 'form_id_prefix'
   | 'number_out_of_range'
   | 'item_count'
   | 'positions'
@@ -41,6 +48,9 @@ type ErrorSink = (code: ExamFormErrorCode, message: string) => void;
 function checkHeader(form: ExamForm, exam: ExamConfig, add: ErrorSink): void {
   if (form.exam !== exam.id) {
     add('exam_mismatch', `form "${form.id}" is for exam "${form.exam}", not "${exam.id}"`);
+  }
+  if (!hasExamPrefix(form.id, exam.id)) {
+    add('form_id_prefix', `form "${form.id}" must start with "${contentIdPrefix(exam.id)}"`);
   }
   if (form.number > exam.simulationsCount) {
     add(
