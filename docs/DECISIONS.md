@@ -7,6 +7,7 @@ them; if one looks wrong, raise it and ask.
 | ------------ | ---------- | ------------------------------ |
 | D1-D12, 13.1 | 2026-12-11 | Approved                       |
 | A10          | 2026-12-14 | Decided (no cost)              |
+| A9           | 2026-12-15 | Approved (owner)               |
 | D13, D14     | 2026-12-14 | Approved                       |
 | D15, D16     | 2026-12-14 | Approved                       |
 | D17, D18     | 2026-12-15 | Approved                       |
@@ -112,7 +113,7 @@ them; if one looks wrong, raise it and ask.
 - Stack additions: Drizzle ORM over expo-sqlite; Astro (static) on Cloudflare Pages; Resend as
   Supabase SMTP provider; npm as package manager.
 - Deferred to v1.1: Random Exam generator (F6), study reminders (F8), "Notify me" and
-  `exam_interest`, web version of the app, tablet layouts. Phone-only at launch
+  `exam_interest`, dark mode (A9, added 2026-12-15), web version of the app, tablet layouts. Phone-only at launch
   (`supportsTablet: false`).
 - Identity: brand ExamTwin; bundle ID and package `com.examtwin.pharmacy`; business store accounts
   under Nouvrix Med Publishers.
@@ -125,6 +126,15 @@ them; if one looks wrong, raise it and ask.
   when access ends; one account-deletion server function (within 30 days); resolved error reports
   kept 12 months; question spreadsheet is the master source and no admin app at launch.
 - Reason: Owner scope and risk decisions for the first release.
+
+## A9. Light mode only in v1
+
+- Date: 2026-12-15. Status: Approved (owner).
+- Decision: v1 ships in light mode only (`userInterfaceStyle: "light"`). Dark mode is planned for
+  v1.1. The theme stays ready for a dark colour set with the same token names (D26), so adding it
+  later does not change components.
+- Reason: The approved Stitch designs are light only; a dark design does not exist yet. The PRD
+  (S14, section 10 and 13.1) was updated to match.
 
 ## A10. Branch protection
 

@@ -2,9 +2,9 @@
 
 - Current milestone: M3 Design system and app shell. M2 Local data layer is complete (owner
   device check passed on 2026-12-15: all 7 Diagnostics checks PASS in Expo Go).
-- Last prompt completed: PROMPT 009.1 (flaky test fix and contrast decisions), on branch
-  `prompt-009-design-system` together with PROMPT 009. Pushed, not merged; awaiting review, CI and
-  the owner's gallery check (screenshots of `/dev/components` on a phone).
+- Last prompt completed: PROMPT 009.1 (flaky test fix and contrast decisions). PROMPT 009 and
+  009.1 were approved and merged to `main` by fast-forward (2026-12-15). The owner's gallery check
+  passed on the phone on 2026-12-15: the M3 design system is confirmed on a device.
 - PROMPT 008 (exam session service, outbox and device proof) was approved with conditions (see
   "Carried items from reviews") and merged to `main` by fast-forward.
 - PROMPT 007 (local database foundation) was approved with conditions (carried into PROMPT 008,
@@ -18,8 +18,8 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next prompt: PROMPT 010 (app shell and screens), after the PROMPT 009 review and the owner's
-  gallery check. A9 must be decided first.
+- Next prompt: PROMPT 010 (app shell: start-up, navigation, exam picker and Settings), in progress
+  on `prompt-010-app-shell`.
 - Last updated: 2026-12-15
 
 ## State
@@ -34,8 +34,8 @@
   Red Hat Text, Instrument Sans and Spline Sans Mono loaded behind the splash screen with a
   system-font fallback (D27); Material icons behind semantic names; the core components with all UI
   states (`src/components`); automated contrast checks (D28).
-- `app.json` sets `userInterfaceStyle: "light"` because no dark theme exists yet. This is a fact
-  about the current build, not the A9 decision.
+- `app.json` sets `userInterfaceStyle: "light"`: light mode only in v1 (A9, approved 2026-12-15);
+  dark mode is planned for v1.1.
 - Exam engine (PROMPT 005 and 006, `src/engine`): exam form schema and validation, immutable exam
   session (answers, flags, submit, auto-submit at `endsAt`, abandon), timer helpers, scoring with
   readiness bands, and JSON save and restore with `restoreSession` (D17). Pure TypeScript; time is
@@ -182,7 +182,7 @@ From the PROMPT 008 review: PROMPT 008 approved with conditions. Carried items:
   revision matches, so an unsent newer snapshot is never marked as sent.
 - (b) M4: `startSimulation` auto-submits an expired active session before starting.
 - (c) M10: the engine rejects a `startedAt` in the future when called directly.
-- (d) A9 (light mode only for v1) is pending and needed before PROMPT 010.
+- (d) A9 (light mode only for v1): DONE, approved by the owner on 2026-12-15 (docs/DECISIONS.md).
 
 From the PROMPT 006 review, the policy for a phone clock set back is done in PROMPT 008 (D24).
 
@@ -202,7 +202,4 @@ Still open:
 
 ## Pending owner decisions
 
-- A9: light mode only for v1. Not yet recorded in docs/DECISIONS.md. It conflicts with the PRD,
-  which lists dark mode in screen S14 and in the accessibility requirements; the PRD must be updated
-  if A9 is approved. Must be decided before PROMPT 010. The theme is ready for a dark colour set
-  either way (D26).
+- None. (A9 was approved on 2026-12-15: light mode only in v1, dark mode in v1.1.)

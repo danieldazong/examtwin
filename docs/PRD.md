@@ -200,7 +200,7 @@ Locked simulations route through the paywall first. Every exam ends at Results, 
 | S11 | Progress | Score history line, domain and subtopic strengths, counts, streak, for the current exam |
 | S12 | Paywall | Field plans (1, 3 and 12 months), what they cover, restore purchases, note for book owners |
 | S13 | Book unlock (website only) | Choose the book, then the book challenge question and an input field |
-| S14 | Account and settings | Sign in or out, current exam, exam date, reminders, text size, dark mode, privacy policy, delete account |
+| S14 | Account and settings | Sign in or out, current exam, exam date, reminders, text size, privacy policy, delete account |
 | S15 | Flashcards | Deck list by domain and subtopic, then one card at a time with flip, "Got it" and "Again" |
 
 **Bottom tabs:** Home, Simulations, Practice, Flashcards, Progress. Settings opens from the profile icon on Home.
@@ -526,7 +526,7 @@ The exam must never lose a user's answers, even if the phone dies or goes offlin
 | Reliability | Every answer saved locally within 100 ms of the tap. Zero lost answers on app crash or force-close |
 | Speed | App opens to Home in under 2 seconds on a mid-range phone. Moving between questions feels instant (under 100 ms) |
 | Devices | iOS 16+ and Android 10+, phones first. Works on tablets in portrait. Web version for desktop study |
-| Accessibility | Supports system text size up to 200%, screen readers (VoiceOver, TalkBack) and dark mode. Right and wrong are shown with icons (tick and cross), not colour alone. Tap targets at least 44 x 44 points |
+| Accessibility | Supports system text size up to 200%, screen readers (VoiceOver, TalkBack). Light mode only in v1; dark mode is planned for v1.1 (A9). Right and wrong are shown with icons (tick and cross), not colour alone. Tap targets at least 44 x 44 points |
 | Security | Supabase Row Level Security on every table. Book challenge answers checked only on the server. No secrets in the app bundle |
 | Privacy | Collect only email, name and study data. No ads, no tracking across apps |
 | Content updates | New or fixed questions reach users without an app store update (section 7) |
@@ -636,7 +636,7 @@ These decisions come from an architecture review of sections 1–12. **Where thi
 
 **Stack additions:** Drizzle ORM over expo-sqlite for typed local queries and local migrations; Astro (static) on Cloudflare Pages for the website; Resend as Supabase's SMTP provider for auth emails. Package manager: npm.
 
-**Deferred to v1.1 (not built in the first release):** Random Exam generator (F6), study reminders (F8), the "Notify me" button and `exam_interest` table, a web version of the app, tablet layouts. The app is phone-only at launch (iOS `supportsTablet: false`).
+**Deferred to v1.1 (not built in the first release):** Random Exam generator (F6), study reminders (F8), the "Notify me" button and `exam_interest` table, dark mode (A9), a web version of the app, tablet layouts. The app is phone-only at launch (iOS `supportsTablet: false`).
 
 **Identity:** brand ExamTwin. Pharmacy app bundle ID and package name `com.examtwin.pharmacy`. Store accounts are business (organization) accounts under Nouvrix Med Publishers.
 
