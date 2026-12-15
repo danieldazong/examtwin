@@ -48,7 +48,7 @@ export const fakeExamConfig = {
 export const fakeFieldConfig = {
   id: 'fakefield',
   displayName: 'Fake Field',
-  brandIcon: 'pharmacy',
+  brandIcon: 'brand-pharmacy',
   examIds: ['fake'],
   entitlementId: 'fakefield_full',
   productIds: {

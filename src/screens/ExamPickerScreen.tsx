@@ -5,7 +5,6 @@ import { useServices } from '@/bootstrap/ServicesContext';
 import { Badge, Button, Card, Icon, IconButton, Screen, Text } from '@/components';
 import type { IconName } from '@/components';
 import type { ExamConfig } from '@/config/schemas/examConfig';
-import type { FieldBrandIcon } from '@/config/schemas/fieldConfig';
 import { daysUntil } from '@/lib/dates';
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -14,8 +13,6 @@ import { ExamDateField } from './ExamDateField';
 import { useCurrentExam } from './useCurrentExam';
 
 const p = appStrings.picker;
-
-const BRAND_ICONS: Record<FieldBrandIcon, IconName> = { pharmacy: 'brand-pharmacy' };
 
 function Fact({ icon, text }: { readonly icon: IconName; readonly text: string }) {
   const theme = useTheme();
@@ -155,7 +152,7 @@ export function ExamPickerScreen({ mode, onDone, onBack }: ExamPickerScreenProps
             justifyContent: 'center',
           }}
         >
-          <Icon name={BRAND_ICONS[field.brandIcon]} size={20} color="onPrimary" />
+          <Icon name={field.brandIcon} size={20} color="onPrimary" />
         </View>
         <Text variant="titleMd" color="primary">
           {appStrings.brandName}

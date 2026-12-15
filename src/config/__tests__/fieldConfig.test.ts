@@ -1,6 +1,8 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { fakeFieldConfig } from '../../../test/fixtures/fakeExam.config';
+import { ICON_NAMES, ICONS } from '@/components/iconNames';
+
 import { formatZodIssues } from '../schemas/common';
 import { fieldConfigSchema } from '../schemas/fieldConfig';
 
@@ -33,10 +35,33 @@ describe('fieldConfigSchema', () => {
     ]);
   });
 
-  it('rejects a brand icon that is not one of the bundled brand marks', () => {
+  it('rejects a brand icon that is not an icon name, with a clear message', () => {
     expect(problemsOf({ ...fakeFieldConfig, brandIcon: 'rocket' })).toEqual([
-      'brandIcon: brandIcon must be one of: pharmacy',
+      'brandIcon: brandIcon "rocket" is not an icon name in src/components/iconNames.ts',
     ]);
+  });
+
+  it.each([
+    ['an old brand key that is not an icon name', 'pharmacy'],
+    ['a Material glyph name instead of our semantic name', 'local-pharmacy'],
+    ["another family's name", 'home-outline'],
+    ['letter case that differs', 'Brand-Pharmacy'],
+  ])('rejects %s as the brand icon', (_label, brandIcon) => {
+    expect(problemsOf({ ...fakeFieldConfig, brandIcon })).toEqual([
+      `brandIcon: brandIcon "${brandIcon}" is not an icon name in src/components/iconNames.ts`,
+    ]);
+  });
+
+  it('accepts every name in the Icon map as the brand icon (the list is derived from it)', () => {
+    expect(ICON_NAMES).toEqual(Object.keys(ICONS));
+    for (const brandIcon of ICON_NAMES) {
+      expect(problemsOf({ ...fakeFieldConfig, brandIcon })).toEqual([]);
+    }
+  });
+
+  it('follows the Icon map: the allowed list is the map itself, not a copy', () => {
+    const allowed = fieldConfigSchema.shape.brandIcon.options;
+    expect(allowed).toEqual(Object.keys(ICONS));
   });
 
   it('rejects an invalid support email', () => {

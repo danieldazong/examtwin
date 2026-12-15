@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { ICON_NAMES } from '@/components/iconNames';
+
 import { findDuplicates, nonEmptyText, slugSchema } from './common';
 
 const productIdSchema = z
@@ -16,12 +18,15 @@ const productIdsSchema = z.strictObject({
 });
 
 /**
- * Brand marks a field may use in the app header (the exam picker design shows the field's icon
- * next to the app name). Each name maps to a bundled icon in src/components/Icon.tsx; add a new
- * name there and here when a new field needs one.
+ * The brand mark a field shows in the app header (the exam picker design shows the field's icon
+ * next to the app name). It must be one of the app's semantic icon names: the allowed list is
+ * derived from the Icon component's map (src/components/iconNames.ts), never copied by hand, so a
+ * name with no bundled glyph can never pass validation (PROMPT 011).
  */
-export const FIELD_BRAND_ICONS = ['pharmacy'] as const;
-export type FieldBrandIcon = (typeof FIELD_BRAND_ICONS)[number];
+const brandIconSchema = z.enum(ICON_NAMES, {
+  error: (issue) =>
+    `brandIcon "${String(issue.input)}" is not an icon name in src/components/iconNames.ts`,
+});
 
 /**
  * Validates one field app config (D6). Objects are strict, so an unknown key (for example a
@@ -31,10 +36,7 @@ export const fieldConfigSchema = z
   .strictObject({
     id: slugSchema,
     displayName: nonEmptyText(),
-    brandIcon: z.enum(
-      FIELD_BRAND_ICONS,
-      `brandIcon must be one of: ${FIELD_BRAND_ICONS.join(', ')}`,
-    ),
+    brandIcon: brandIconSchema,
     examIds: z.array(slugSchema).min(1, 'a field must list at least one exam'),
     entitlementId: slugSchema,
     productIds: productIdsSchema,
