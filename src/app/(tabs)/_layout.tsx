@@ -7,19 +7,50 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 const t = appStrings.tabs;
 
+const TAB_ICON_SIZE = 22;
+const PILL_PADDING_VERTICAL = 2;
+
+/**
+ * The pill's fixed size. React Navigation draws each tab icon inside a small fixed box (31x28 on
+ * iOS, 24x24 on Android). A pill wider than that box was squeezed to the box's width, leaving the
+ * glyph almost no room, so only a sliver of each icon was drawn (PROMPT 010.1). The pill therefore
+ * has an explicit size, and the tab's icon box is set to the same size with tabBarIconStyle.
+ */
+function pillSize(paddingHorizontal: number) {
+  return {
+    width: TAB_ICON_SIZE + paddingHorizontal * 2,
+    height: TAB_ICON_SIZE + PILL_PADDING_VERTICAL * 2,
+  };
+}
+
 /** Tab icon from design/home: the active tab's icon sits in a soft yellow pill. */
-function TabIcon({ name, focused }: { readonly name: IconName; readonly focused: boolean }) {
+function TabIcon({
+  name,
+  tab,
+  focused,
+}: {
+  readonly name: IconName;
+  readonly tab: string;
+  readonly focused: boolean;
+}) {
   const theme = useTheme();
   return (
     <View
+      testID={`tab-icon-pill-${tab}-${focused ? 'focused' : 'unfocused'}`}
       style={{
-        paddingHorizontal: theme.spacing.md,
-        paddingVertical: 2,
+        ...pillSize(theme.spacing.md),
+        alignItems: 'center',
+        justifyContent: 'center',
         borderRadius: theme.radii.full,
         backgroundColor: focused ? theme.colors.accentContainer : 'transparent',
       }}
     >
-      <Icon name={name} size={22} color={focused ? 'primary' : 'onSurfaceVariant'} />
+      <Icon
+        name={name}
+        size={TAB_ICON_SIZE}
+        color={focused ? 'primary' : 'onSurfaceVariant'}
+        testID={`tab-icon-${tab}-${focused ? 'focused' : 'unfocused'}`}
+      />
     </View>
   );
 }
@@ -47,6 +78,7 @@ export default function TabsLayout() {
           borderTopColor: theme.colors.outline,
         },
         tabBarLabelStyle: theme.typography.labelSm,
+        tabBarIconStyle: pillSize(theme.spacing.md),
         tabBarAllowFontScaling: true,
       }}
     >
@@ -58,7 +90,9 @@ export default function TabsLayout() {
             title: tab.title,
             tabBarAccessibilityLabel: tab.title,
             tabBarButtonTestID: `tab-button-${tab.name}`,
-            tabBarIcon: ({ focused }) => <TabIcon name={tab.icon} focused={focused} />,
+            tabBarIcon: ({ focused }) => (
+              <TabIcon name={tab.icon} tab={tab.name} focused={focused} />
+            ),
           }}
         />
       ))}
