@@ -168,6 +168,43 @@ describe.each([
     });
   });
 
+  describe('summary reads', () => {
+    it('getSummary returns the validated summary, or null for an unknown id', async () => {
+      const { repo, nextId, inProgress } = await setup();
+      const id = nextId();
+      repo.saveSession(inProgress(), { id, now: NOW + 4_000 });
+      const found = repo.getSummary(id);
+      expect(found.ok && found.attempt).toMatchObject({
+        id,
+        examId,
+        status: 'in_progress',
+        updatedAt: NOW + 4_000,
+      });
+      expect(repo.getSummary(nextId())).toEqual({ ok: true, attempt: null });
+      const bad = repo.getSummary('nope');
+      expect(bad.ok ? 'ok' : bad.error.code).toBe('invalid_input');
+    });
+
+    it('getActiveSummary returns the latest in-progress attempt without restoring it', async () => {
+      const { repo, nextId, inProgress, raw } = await setup();
+      expect(repo.getActiveSummary(examId)).toEqual({ ok: true, attempt: null });
+      const id = nextId();
+      repo.saveSession(inProgress(), { id, now: NOW });
+      // A broken session does not stop the summary read (the session is not restored).
+      raw.run(`UPDATE attempts SET session_json = '{}'`);
+      const active = repo.getActiveSummary(examId);
+      expect(active.ok && active.attempt?.id).toBe(id);
+    });
+
+    it('getActiveSummary reports a tampered summary', async () => {
+      const { repo, nextId, inProgress, raw } = await setup();
+      repo.saveSession(inProgress(), { id: nextId(), now: NOW });
+      raw.run(`UPDATE attempts SET started_at = -5`);
+      const active = repo.getActiveSummary(examId);
+      expect(active.ok ? 'ok' : active.error.code).toBe('invalid_stored_data');
+    });
+  });
+
   describe('stored data is untrusted', () => {
     async function saved() {
       const test = await setup();

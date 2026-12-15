@@ -60,6 +60,9 @@ export type AttemptReadResult =
     }
   | AttemptFailure;
 
+export type SummaryReadResult =
+  { readonly ok: true; readonly attempt: AttemptSummary | null } | AttemptFailure;
+
 export interface SaveSessionOptions {
   /** The attempt id (a UUID from the injected id generator). */
   readonly id: string;
@@ -86,6 +89,10 @@ export interface AttemptRepository {
   getAttempt(id: string, options: ReadOptions): AttemptReadResult;
   /** The latest in-progress simulation for an exam, restored, or null if there is none. */
   getActiveSimulation(examId: string, options: ReadOptions): AttemptReadResult | null;
+  /** The validated summary of one attempt (no session), or null if there is none. */
+  getSummary(id: string): SummaryReadResult;
+  /** The summary of the latest in-progress simulation for an exam, or null. No restore. */
+  getActiveSummary(examId: string): SummaryReadResult;
   /** Attempt summaries for an exam, newest first. */
   listAttempts(
     examId: string,
@@ -206,8 +213,37 @@ function summaryMatches(summary: AttemptSummary, session: ExamSession, row: Atte
   );
 }
 
+function parseSummary(row: AttemptRow | undefined): SummaryReadResult {
+  if (row === undefined) return { ok: true, attempt: null };
+  const parsed = summarySchema.safeParse(row);
+  if (!parsed.success) {
+    return failure(
+      'invalid_stored_data',
+      'the stored attempt summary is not valid',
+      formatZodIssues(parsed.error),
+    );
+  }
+  return { ok: true, attempt: parsed.data };
+}
+
 export function createAttemptRepository(deps: { readonly db: AppDatabase }): AttemptRepository {
   const { db } = deps;
+
+  function activeRow(examId: string): AttemptRow | undefined {
+    return db
+      .select()
+      .from(attempts)
+      .where(
+        and(
+          eq(attempts.examId, examId),
+          eq(attempts.mode, 'simulation'),
+          eq(attempts.status, 'in_progress'),
+        ),
+      )
+      .orderBy(desc(attempts.startedAt))
+      .limit(1)
+      .get();
+  }
   // Questions and forms are read through the content repository, so they are validated too.
   const content = createContentRepository({
     db,
@@ -300,20 +336,18 @@ export function createAttemptRepository(deps: { readonly db: AppDatabase }): Att
     },
 
     getActiveSimulation(examId, options) {
-      const row = db
-        .select()
-        .from(attempts)
-        .where(
-          and(
-            eq(attempts.examId, examId),
-            eq(attempts.mode, 'simulation'),
-            eq(attempts.status, 'in_progress'),
-          ),
-        )
-        .orderBy(desc(attempts.startedAt))
-        .limit(1)
-        .get();
+      const row = activeRow(examId);
       return row === undefined ? null : restoreRow(row, options);
+    },
+
+    getSummary(id) {
+      if (!uuidSchema.safeParse(id).success)
+        return failure('invalid_input', 'the attempt id must be a UUID');
+      return parseSummary(db.select().from(attempts).where(eq(attempts.id, id)).get());
+    },
+
+    getActiveSummary(examId) {
+      return parseSummary(activeRow(examId));
     },
 
     listAttempts(examId, options) {

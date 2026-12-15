@@ -1,0 +1,452 @@
+import { slugSchema } from '@/config/schemas/common';
+import { examConfigSchema, type ExamConfig } from '@/config/schemas/examConfig';
+import type { Question } from '@/config/schemas/question';
+import {
+  abandon,
+  clearAnswer,
+  pctTenths,
+  scoreSession,
+  selectAnswer,
+  shouldAutoSubmit,
+  startSession,
+  submit,
+  toggleFlag,
+  type ExamSession,
+  type ScoreReport,
+  type SessionResult,
+} from '@/engine';
+
+import type { AppDatabase } from '../db/database';
+import type { IdGenerator } from '../ids';
+import {
+  createAttemptRepository,
+  type AttemptFailure,
+  type AttemptRepository,
+  type AttemptSummary,
+} from '../repositories/attemptRepository';
+import { createContentRepository, type ContentRepository } from '../repositories/contentRepository';
+import {
+  attemptDedupeKey,
+  attemptSnapshotEvent,
+  createOutboxRepository,
+} from '../repositories/outboxRepository';
+import { DATABASE_ERROR_MESSAGE, isEpochMs, type Clock } from '../repositories/shared';
+import { freeFormsOnlyPolicy, type AccessDenialReason, type AccessPolicy } from './accessPolicy';
+
+/*
+ * The exam session service is the only place that combines the pure engine with the repositories.
+ * Every change is written through at once, and the attempt and its outbox snapshot are saved in one
+ * transaction (D23). Every operation uses effectiveNow (D24), so time never moves backwards inside
+ * a session. Error messages name ids and positions only, never question text.
+ */
+
+export type SessionServiceErrorCode =
+  | 'invalid_input'
+  | 'invalid_clock'
+  | 'unknown_exam'
+  | 'invalid_exam_config'
+  | 'form_not_found'
+  | 'content_missing'
+  | 'invalid_content'
+  | 'access_denied'
+  | 'active_exists'
+  | 'not_found'
+  | 'not_in_progress'
+  | 'not_scored'
+  | 'time_expired_submitted'
+  | 'score_mismatch'
+  | 'invalid_stored_data'
+  | 'storage_error';
+
+export interface SessionServiceError {
+  readonly code: SessionServiceErrorCode;
+  readonly message: string;
+  /** Present for 'access_denied'. */
+  readonly reason?: AccessDenialReason;
+}
+
+export interface SessionServiceFailure {
+  readonly ok: false;
+  readonly error: SessionServiceError;
+}
+
+/** Returned instead of the requested change when time had run out: the attempt was submitted. */
+export interface TimeExpiredSubmitted {
+  readonly ok: false;
+  readonly error: SessionServiceError & { readonly code: 'time_expired_submitted' };
+  readonly attemptId: string;
+  readonly session: ExamSession;
+  readonly score: ScoreReport;
+}
+
+export type StartResult =
+  | { readonly ok: true; readonly attemptId: string; readonly session: ExamSession }
+  | SessionServiceFailure;
+
+export type ResumedAttempt =
+  | {
+      readonly attemptId: string;
+      readonly session: ExamSession;
+      readonly autoSubmitted: false;
+    }
+  | {
+      readonly attemptId: string;
+      readonly session: ExamSession;
+      readonly autoSubmitted: true;
+      readonly score: ScoreReport;
+    };
+
+export type ResumeResult =
+  { readonly ok: true; readonly resumed: ResumedAttempt | null } | SessionServiceFailure;
+
+export type ChangeResult =
+  | { readonly ok: true; readonly session: ExamSession }
+  | TimeExpiredSubmitted
+  | SessionServiceFailure;
+
+export type ScoredResult =
+  | {
+      readonly ok: true;
+      readonly session: ExamSession;
+      readonly score: ScoreReport;
+      /** The score as stored: tenths of a percent (750 = 75.0%). */
+      readonly scorePct: number;
+    }
+  | SessionServiceFailure;
+
+export interface ExamSessionService {
+  startSimulation(examId: string, formNumber: number): StartResult;
+  resumeActive(examId: string): ResumeResult;
+  answer(attemptId: string, position: number, optionIndex: number): ChangeResult;
+  clearAnswer(attemptId: string, position: number): ChangeResult;
+  toggleFlag(attemptId: string, position: number): ChangeResult;
+  submit(attemptId: string): ScoredResult;
+  abandon(attemptId: string): ChangeResult;
+  getResult(attemptId: string): ScoredResult;
+}
+
+export interface ExamSessionServiceDeps {
+  readonly db: AppDatabase;
+  readonly clock: Clock;
+  readonly newId: IdGenerator;
+  /** Returns the (untrusted) config of an exam id, or undefined if the exam is unknown. */
+  readonly getExamConfig: (examId: string) => unknown;
+  /** Defaults to freeFormsOnlyPolicy (deny everything that is not free; D25). */
+  readonly accessPolicy?: AccessPolicy;
+}
+
+/**
+ * The latest time the session has recorded: its start, any answer, submit or abandon, and the
+ * time it was last saved (which is itself an earlier effectiveNow).
+ */
+export function latestRecordedTime(session: ExamSession, savedAt: number | null = null): number {
+  const times = [session.startedAt, session.submittedAt, session.abandonedAt, savedAt];
+  for (const answer of session.answers) times.push(answer.answeredAt);
+  return Math.max(...times.filter((t): t is number => t !== null));
+}
+
+/** D24: the clock, but never earlier than anything the session has already recorded. */
+export function effectiveNow(
+  clockNow: number,
+  session: ExamSession,
+  savedAt: number | null = null,
+): number {
+  return Math.max(clockNow, latestRecordedTime(session, savedAt));
+}
+
+/** Score in tenths of a percent, as stored in attempts.score_pct. */
+export function storedScorePct(report: ScoreReport): number {
+  return report.total === 0 ? 0 : pctTenths(report.correct, report.total);
+}
+
+function fail(
+  code: SessionServiceErrorCode,
+  message: string,
+  reason?: AccessDenialReason,
+): SessionServiceFailure {
+  return { ok: false, error: reason === undefined ? { code, message } : { code, message, reason } };
+}
+
+/** Thrown inside a transaction to roll it back; carries the typed failure out. */
+class RollBack extends Error {
+  constructor(readonly failure: SessionServiceFailure) {
+    super(failure.error.code);
+  }
+}
+
+function fromAttemptFailure(result: AttemptFailure): SessionServiceFailure {
+  switch (result.error.code) {
+    case 'not_found':
+    case 'content_missing':
+    case 'invalid_input':
+      return fail(result.error.code, result.error.message);
+    case 'database_error':
+      return fail('storage_error', DATABASE_ERROR_MESSAGE);
+    default:
+      return fail('invalid_stored_data', result.error.message);
+  }
+}
+
+/** A loaded attempt with everything needed to change, submit or score it. */
+interface Loaded {
+  readonly attemptId: string;
+  readonly summary: AttemptSummary;
+  readonly exam: ExamConfig;
+  readonly session: ExamSession;
+  readonly now: number;
+}
+
+export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSessionService {
+  const { db, clock, newId, getExamConfig } = deps;
+  const accessPolicy = deps.accessPolicy ?? freeFormsOnlyPolicy;
+  const content: ContentRepository = createContentRepository({ db, clock, getExamConfig });
+  const attempts: AttemptRepository = createAttemptRepository({ db });
+
+  function readClock(): number | SessionServiceFailure {
+    const now = clock();
+    return isEpochMs(now) ? now : fail('invalid_clock', 'the clock did not return a valid time');
+  }
+
+  function loadExam(examId: string): ExamConfig | SessionServiceFailure {
+    if (!slugSchema.safeParse(examId).success)
+      return fail('invalid_input', 'the exam id is not valid');
+    const raw = getExamConfig(examId);
+    if (raw === undefined) return fail('unknown_exam', `exam "${examId}" is not configured`);
+    const parsed = examConfigSchema.safeParse(raw);
+    return parsed.success
+      ? parsed.data
+      : fail('invalid_exam_config', `the config of exam "${examId}" is not valid`);
+  }
+
+  function loadQuestions(ids: readonly string[]): Map<string, Question> | SessionServiceFailure {
+    const loaded = content.getQuestionsByIds(ids);
+    if (loaded.invalid.length > 0) {
+      return fail('invalid_content', `${loaded.invalid.length} stored question(s) are not valid`);
+    }
+    if (loaded.missing.length > 0) {
+      return fail('content_missing', `${loaded.missing.length} question(s) are not installed`);
+    }
+    return new Map(loaded.questions.map((q) => [q.id, q] as const));
+  }
+
+  /**
+   * Saves the attempt and enqueues its snapshot in ONE transaction (D23). The snapshot coalesces
+   * with any pending snapshot of the same attempt. `guard` runs first, inside the transaction.
+   */
+  function persist(
+    attemptId: string,
+    session: ExamSession,
+    scorePct: number | null,
+    now: number,
+    guard?: (repo: AttemptRepository) => SessionServiceFailure | null,
+  ): SessionServiceFailure | null {
+    try {
+      db.transaction((tx) => {
+        const txAttempts = createAttemptRepository({ db: tx });
+        const blocked = guard?.(txAttempts) ?? null;
+        if (blocked !== null) throw new RollBack(blocked);
+        const saved = txAttempts.saveSession(session, { id: attemptId, now, scorePct });
+        if (!saved.ok) throw new RollBack(fromAttemptFailure(saved));
+        const event = attemptSnapshotEvent(attemptId, session, scorePct);
+        const queued = createOutboxRepository({ db: tx }).enqueue(event, {
+          dedupeKey: attemptDedupeKey(attemptId),
+          now,
+          id: newId(),
+        });
+        if (!queued.ok) throw new RollBack(fail('storage_error', DATABASE_ERROR_MESSAGE));
+      });
+      return null;
+    } catch (error) {
+      return error instanceof RollBack
+        ? error.failure
+        : fail('storage_error', DATABASE_ERROR_MESSAGE);
+    }
+  }
+
+  function score(
+    session: ExamSession,
+    exam: ExamConfig,
+  ): { report: ScoreReport } | SessionServiceFailure {
+    const questions = loadQuestions(session.items.map((item) => item.questionId));
+    if (!(questions instanceof Map)) return questions;
+    const scored = scoreSession(session, exam, questions);
+    return scored.ok
+      ? { report: scored.report }
+      : fail('invalid_stored_data', `the attempt could not be scored: ${scored.error.code}`);
+  }
+
+  /** Submits, scores and saves with the score and final snapshot, atomically. */
+  function submitAndSave(
+    loaded: Loaded,
+  ): { session: ExamSession; report: ScoreReport; scorePct: number } | SessionServiceFailure {
+    const submitted = submit(loaded.session, loaded.now);
+    if (!submitted.ok) return fail('not_in_progress', submitted.error.message);
+    const scored = score(submitted.session, loaded.exam);
+    if ('ok' in scored) return scored;
+    const scorePct = storedScorePct(scored.report);
+    const problem = persist(loaded.attemptId, submitted.session, scorePct, loaded.now);
+    if (problem !== null) return problem;
+    return { session: submitted.session, report: scored.report, scorePct };
+  }
+
+  function autoSubmit(loaded: Loaded): TimeExpiredSubmitted | SessionServiceFailure {
+    const done = submitAndSave(loaded);
+    if ('ok' in done) return done;
+    return {
+      ok: false,
+      error: {
+        code: 'time_expired_submitted',
+        message: 'time was up; the attempt has been submitted',
+      },
+      attemptId: loaded.attemptId,
+      session: done.session,
+      score: done.report,
+    };
+  }
+
+  /** Loads and restores an attempt by id, with effectiveNow worked out (D24). */
+  function load(attemptId: string): Loaded | SessionServiceFailure {
+    const clockNow = readClock();
+    if (typeof clockNow !== 'number') return clockNow;
+    const found = attempts.getSummary(attemptId);
+    if (!found.ok) return fromAttemptFailure(found);
+    if (found.attempt === null) return fail('not_found', 'no attempt has this id');
+    const exam = loadExam(found.attempt.examId);
+    if ('ok' in exam) return exam;
+    const read = attempts.getAttempt(attemptId, { examConfig: exam, now: clockNow });
+    if (!read.ok) return fromAttemptFailure(read);
+    const now = effectiveNow(clockNow, read.session, read.attempt.updatedAt);
+    return { attemptId, summary: read.attempt, exam, session: read.session, now };
+  }
+
+  function change(
+    attemptId: string,
+    apply: (session: ExamSession, now: number) => SessionResult,
+  ): ChangeResult {
+    const loaded = load(attemptId);
+    if ('ok' in loaded) return loaded;
+    if (loaded.session.status !== 'in_progress') {
+      return fail('not_in_progress', `the attempt is ${loaded.session.status}`);
+    }
+    if (shouldAutoSubmit(loaded.session, loaded.now)) return autoSubmit(loaded);
+    const changed = apply(loaded.session, loaded.now);
+    if (!changed.ok) return fail('invalid_input', changed.error.message);
+    const problem = persist(attemptId, changed.session, null, loaded.now);
+    return problem ?? { ok: true, session: changed.session };
+  }
+
+  return {
+    startSimulation(examId, formNumber) {
+      const exam = loadExam(examId);
+      if ('ok' in exam) return exam;
+      if (!Number.isSafeInteger(formNumber) || formNumber < 1) {
+        return fail('invalid_input', 'the form number must be a whole number of 1 or more');
+      }
+      const found = content.getForm(examId, formNumber);
+      if (!found.ok) return fail('invalid_content', found.error.message);
+      if (found.form === null) return fail('form_not_found', `form ${formNumber} is not installed`);
+      const form = found.form;
+      const access = accessPolicy.canStartForm(examId, form);
+      if (!access.allowed) {
+        return fail('access_denied', `form ${formNumber} cannot be started`, access.reason);
+      }
+      const questions = loadQuestions(form.items.map((item) => item.questionId));
+      if (!(questions instanceof Map)) return questions;
+      const now = readClock();
+      if (typeof now !== 'number') return now;
+      const started = startSession({ form, examConfig: exam, questionsById: questions, now });
+      if (!started.ok) return fail('invalid_content', started.error.message);
+
+      const attemptId = newId();
+      const problem = persist(attemptId, started.session, null, now, (repo) => {
+        const active = repo.getActiveSummary(examId);
+        if (!active.ok) return fromAttemptFailure(active);
+        return active.attempt === null
+          ? null
+          : fail('active_exists', `exam "${examId}" already has a simulation in progress`);
+      });
+      return problem ?? { ok: true, attemptId, session: started.session };
+    },
+
+    resumeActive(examId) {
+      const exam = loadExam(examId);
+      if ('ok' in exam) return exam;
+      const clockNow = readClock();
+      if (typeof clockNow !== 'number') return clockNow;
+      const read = attempts.getActiveSimulation(examId, { examConfig: exam, now: clockNow });
+      if (read === null) return { ok: true, resumed: null };
+      if (!read.ok) return fromAttemptFailure(read);
+      const loaded: Loaded = {
+        attemptId: read.attempt.id,
+        summary: read.attempt,
+        exam,
+        session: read.session,
+        now: effectiveNow(clockNow, read.session, read.attempt.updatedAt),
+      };
+      if (!shouldAutoSubmit(loaded.session, loaded.now)) {
+        return {
+          ok: true,
+          resumed: { attemptId: loaded.attemptId, session: loaded.session, autoSubmitted: false },
+        };
+      }
+      const done = submitAndSave(loaded);
+      if ('ok' in done) return done;
+      return {
+        ok: true,
+        resumed: {
+          attemptId: loaded.attemptId,
+          session: done.session,
+          autoSubmitted: true,
+          score: done.report,
+        },
+      };
+    },
+
+    answer(attemptId, position, optionIndex) {
+      return change(attemptId, (session, now) => selectAnswer(session, position, optionIndex, now));
+    },
+
+    clearAnswer(attemptId, position) {
+      return change(attemptId, (session, now) => clearAnswer(session, position, now));
+    },
+
+    toggleFlag(attemptId, position) {
+      return change(attemptId, (session, now) => toggleFlag(session, position, now));
+    },
+
+    submit(attemptId) {
+      const loaded = load(attemptId);
+      if ('ok' in loaded) return loaded;
+      if (loaded.session.status !== 'in_progress') {
+        return fail('not_in_progress', `the attempt is already ${loaded.session.status}`);
+      }
+      const done = submitAndSave(loaded);
+      if ('ok' in done) return done;
+      return { ok: true, session: done.session, score: done.report, scorePct: done.scorePct };
+    },
+
+    abandon(attemptId) {
+      return change(attemptId, (session, now) => abandon(session, now));
+    },
+
+    getResult(attemptId) {
+      const loaded = load(attemptId);
+      if ('ok' in loaded) return loaded;
+      const { session, summary } = loaded;
+      if (session.status === 'in_progress') {
+        return fail('not_in_progress', 'the attempt has not been submitted');
+      }
+      if (session.status === 'abandoned') {
+        return fail('not_scored', 'an abandoned attempt is never scored');
+      }
+      // Re-score from the restored session; the stored score is only a cross-check.
+      const scored = score(session, loaded.exam);
+      if ('ok' in scored) return scored;
+      const scorePct = storedScorePct(scored.report);
+      if (summary.scorePct !== scorePct) {
+        return fail('score_mismatch', 'the stored score does not match the re-scored attempt');
+      }
+      return { ok: true, session, score: scored.report, scorePct };
+    },
+  };
+}
