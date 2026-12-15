@@ -1,32 +1,32 @@
 import { loadActiveField } from '@/config/activeField';
-import { systemClock } from '@/lib/clock';
+import { systemClock, type Clock } from '@/lib/clock';
 
-import { openAppDatabase } from './db/client';
-import type { AppDatabase } from './db/database';
+import { openAppDatabaseConnection, type DatabaseConnection } from './db/client';
 import { bundledMigrations } from './db/migrations';
 import { runDiagnostics, type DiagnosticResult } from './diagnostics';
 
-let database: Promise<AppDatabase> | null = null;
-
-/** Opens the on-device database once; a failed open is retried on the next call. */
-function getDatabase(): Promise<AppDatabase> {
-  database ??= openAppDatabase().catch((error: unknown) => {
-    database = null;
-    throw error;
-  });
-  return database;
-}
-
 /**
- * Runs the diagnostics against the real on-device database (developer builds only). This is the
- * small function the diagnostics screen calls; it never touches Drizzle or expo-sqlite itself.
+ * Runs the diagnostics against the real on-device database (developer builds only). It opens its
+ * own connection for the run and closes it afterwards, so "Reset local data" can always delete the
+ * file. This is the small function the app's services expose; it never touches Drizzle itself.
  */
-export function runDeviceDiagnostics(): Promise<readonly DiagnosticResult[]> {
-  return runDiagnostics({
-    loadField: () => loadActiveField(),
-    openDatabase: getDatabase,
-    migrations: bundledMigrations,
-    expectedJournalMode: 'wal',
-    clock: systemClock,
-  });
+export async function runDeviceDiagnostics(
+  clock: Clock = systemClock,
+): Promise<readonly DiagnosticResult[]> {
+  const opened: DatabaseConnection[] = [];
+  try {
+    return await runDiagnostics({
+      loadField: () => loadActiveField(),
+      openDatabase: async () => {
+        const connection = await openAppDatabaseConnection();
+        opened.push(connection);
+        return connection.db;
+      },
+      migrations: bundledMigrations,
+      expectedJournalMode: 'wal',
+      clock,
+    });
+  } finally {
+    await Promise.all(opened.map((connection) => connection.close().catch(() => undefined)));
+  }
 }
