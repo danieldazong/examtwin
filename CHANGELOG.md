@@ -7,6 +7,19 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Exam session service (PROMPT 008, M2): start, resume (auto-submit when time is up), answer,
+  clear, flag, submit, abandon and getResult against the local database, with write-through
+  saves, atomic attempt plus outbox writes (D23), the effectiveNow clock policy (D24) and the
+  default-deny access policy that only starts free forms (D25).
+- Outbox repository (PROMPT 008): versioned `attempt.snapshot` events validated on write and
+  read, coalescing by dedupe key, `listDue`, `markSent`, `markFailed` with backoff (30 s doubling,
+  30 min cap, `failed` after 10 attempts) and `purgeSent`. No sending yet (M6).
+- Migration `0001_outbox_dedupe` (PROMPT 008): outbox `dedupe_key`, `next_attempt_at` and
+  `sent_at`, and a partial unique index on pending dedupe keys. Upgrade test with existing data.
+- Developer-only Diagnostics screen (PROMPT 008) at `/dev/diagnostics`, linked from the home
+  screen in development builds only; it checks config, database, migrations, PRAGMAs, tables and
+  a round trip. First text in `src/strings` (`dev.ts`).
+- Decisions D22 to D25 (PROMPT 008).
 - Local database foundation (PROMPT 007, M2): expo-sqlite with Drizzle ORM, the first migration
   (`content_versions`, `questions`, `exam_forms`, `exam_form_items`, `attempts`, `user_exams`,
   `outbox`), `openAppDatabase` (WAL, foreign keys, bundled migrations), and the content, attempt
@@ -58,6 +71,9 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Question ids and exam form ids must start with the exam id in uppercase and "-" (D22). The
+  development questions were renamed (`MED-D001` is now `PTCE-MED-D001`) (PROMPT 008).
+- Test databases use WAL like the phone (PROMPT 008).
 - Duplicate options are compared after trimming and collapsing inner whitespace, keeping letter
   case, so Tall Man pairs are valid (PROMPT 007).
 - FED-D010's stem asks which count method the DEA permits (PROMPT 006 review).

@@ -17,22 +17,22 @@ exam-specific here.
 
 ## API
 
-| Function                                                           | What it does                                                                                    |
-| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `validateExamForm(form, examConfig, questionsById)`                | Checks a fixed simulation against its exam and question bank; lists every problem               |
-| `startSession({ form, examConfig, questionsById, now })`           | Starts an attempt: `endsAt = now + minutes`, items in position order, options in stored order   |
-| `selectAnswer(session, position, optionIndex, now)`                | Selects or changes an answer                                                                    |
-| `clearAnswer(session, position, now)`                              | Removes an answer (keeps the flag)                                                              |
-| `toggleFlag(session, position, now)`                               | Flags or unflags a position                                                                     |
-| `submit(session, now)`                                             | `submitted`, or `expired_submitted` with `submittedAt = endsAt` at or after `endsAt`            |
-| `abandon(session, now)`                                            | `abandoned` with `abandonedAt = now`; refused with `time_expired` at or after `endsAt`          |
-| `getProgress(session)`                                             | Answered, unanswered and flagged counts and positions (review grid); works for every status     |
-| `remainingMs`, `isExpired`, `shouldAutoSubmit`                     | Timer helpers computed from `endsAt` (never a running counter)                                  |
-| `timeWarning(remainingMs, thresholds?)`                            | The warning in force (default thresholds 10 and 1 minutes), or null                             |
-| `scoreSession(session, examConfig, questionsById)`                 | Score, per-domain and per-subtopic results, readiness, time used and review rows                |
-| `pctTenths`, `percent`, `readinessFor`                             | Integer-maths percent (one decimal, half up) and readiness bands (D16)                          |
-| `restoreSession({ stored, form, examConfig, questionsById, now })` | Restores a saved session after checking everything; says `mustAutoSubmit` if time ran out       |
-| `storedSessionSchema`, `isPlainJson`                               | Strict zod shape of a stored session; the plain-JSON check restoreSession runs before the shape |
+| Function                                                           | What it does                                                                                                                              |
+| ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `validateExamForm(form, examConfig, questionsById)`                | Checks a fixed simulation against its exam and question bank (form and question ids must carry the exam prefix, D22); lists every problem |
+| `startSession({ form, examConfig, questionsById, now })`           | Starts an attempt: `endsAt = now + minutes`, items in position order, options in stored order                                             |
+| `selectAnswer(session, position, optionIndex, now)`                | Selects or changes an answer                                                                                                              |
+| `clearAnswer(session, position, now)`                              | Removes an answer (keeps the flag)                                                                                                        |
+| `toggleFlag(session, position, now)`                               | Flags or unflags a position                                                                                                               |
+| `submit(session, now)`                                             | `submitted`, or `expired_submitted` with `submittedAt = endsAt` at or after `endsAt`                                                      |
+| `abandon(session, now)`                                            | `abandoned` with `abandonedAt = now`; refused with `time_expired` at or after `endsAt`                                                    |
+| `getProgress(session)`                                             | Answered, unanswered and flagged counts and positions (review grid); works for every status                                               |
+| `remainingMs`, `isExpired`, `shouldAutoSubmit`                     | Timer helpers computed from `endsAt` (never a running counter)                                                                            |
+| `timeWarning(remainingMs, thresholds?)`                            | The warning in force (default thresholds 10 and 1 minutes), or null                                                                       |
+| `scoreSession(session, examConfig, questionsById)`                 | Score, per-domain and per-subtopic results, readiness, time used and review rows                                                          |
+| `pctTenths`, `percent`, `readinessFor`                             | Integer-maths percent (one decimal, half up) and readiness bands (D16)                                                                    |
+| `restoreSession({ stored, form, examConfig, questionsById, now })` | Restores a saved session after checking everything; says `mustAutoSubmit` if time ran out                                                 |
+| `storedSessionSchema`, `isPlainJson`                               | Strict zod shape of a stored session; the plain-JSON check restoreSession runs before the shape                                           |
 
 Changes are refused with a typed error when the position or option is out of range, the session is
 no longer in progress, `now` is before `startedAt` (`invalid_time`) or `now >= endsAt`

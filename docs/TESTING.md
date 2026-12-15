@@ -230,7 +230,7 @@ references the dev content.
 ## Database tests (PROMPT 007)
 
 - Database tests live in `test/data`. `test/data/testDb.ts` creates a fresh in-memory sql.js
-  database per test, turns on foreign keys and applies the real migrations from
+  database per test, turns on WAL and foreign keys (as the phone does) and applies the real migrations from
   `src/data/db/migrations` with the app's own `migrate` function (D19). Nothing is shared
   between tests.
 - `rows(raw, sql, params)` reads the raw database to check exact stored values. Tests also corrupt
@@ -244,10 +244,40 @@ references the dev content.
   check constraints and defaults that the migration creates.
 - The storage boundary (D20) is enforced by lint, not by a test.
 
+## Session service, outbox and diagnostics tests (PROMPT 008)
+
+- **Exam-prefixed ids (D22):** `src/config/__tests__/question.test.ts` and
+  `test/engine/forms.test.ts` reject unprefixed and wrongly prefixed question and form ids and
+  accept correct ones; `test/content/devContent.test.ts` checks the `PTCE-MED-D001` pattern.
+- **Migration upgrade:** `test/data/migrationUpgrade.test.ts` builds a database with only
+  migration 0000 (`createTestDatabaseAt(1)`), writes content, attempts, a current exam and outbox
+  rows, applies every migration and checks every row is intact, the new columns are null, the
+  pending dedupe rule works and the repositories still read the old data.
+- **Outbox:** `test/data/outboxRepository.test.ts` covers validation (unknown type, other version,
+  extra fields such as question text), coalescing, never coalescing into sent or failed rows,
+  `listDue` order and retry times, the exact backoff schedule and cap, `failed` after 10
+  attempts, tampered payloads and `purgeSent`.
+- **Session service:** `test/data/examSessionService.test.ts` runs for the fake exam and the PTCE
+  development content with a controllable clock. It covers start (free form, premium denied by
+  default, injected policies, `active_exists`), atomic save plus enqueue (an SQLite trigger makes
+  the outbox write fail and the test proves the attempt was not saved either), write-through
+  (a fresh repository read after every change), resume and auto-submit once, answer after
+  expiry, submit (score equals the engine's), abandon, the clock set back and far forward, and
+  `getResult` with a tampered score or session.
+- **Diagnostics:** `test/data/diagnostics.test.ts` runs `runDiagnostics` on sql.js: all PASS on a
+  healthy database, FAIL with a reason for a missing table, missing migration, foreign keys off,
+  wrong journal mode, invalid config and a database that cannot open, and the `user_exams` rows
+  restored exactly. `test/app/diagnostics.test.tsx` (React Native Testing Library) proves the
+  route redirects to `/` and runs nothing when `__DEV__` is false, shows PASS and FAIL rows, and
+  that the home screen's Diagnostics link is hidden outside development.
+- **On the phone:** only the owner's device check proves expo-sqlite itself (see
+  docs/DEVELOPMENT_STATUS.md). Jest cannot load the native module.
+
 ## Current status
 
 M1: unit tests for the config schemas, `validateQuestionForExam` and the loader
 (`src/config/__tests__`), the shipped PTCE and Pharmacy configs (`test/config`), and the exam engine
 (`test/engine`, `src/engine/__tests__`), and the development content guard (`test/content`).
-M2: the local database migrations and repositories (`test/data`, `src/data/__tests__`). Maestro and
+M2: the local database migrations and repositories (`test/data`, `src/data/__tests__`), the
+outbox, the exam session service and the diagnostics (`test/data`, `test/app`). Maestro and
 SQL tests are not set up yet.

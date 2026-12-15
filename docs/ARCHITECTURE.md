@@ -170,10 +170,12 @@ migrations. Only `src/data` touches it, and lint enforces that (D20).
 | `src/data/db/migrations.ts` | Typed access to the bundled migrations                                               |
 | `src/data/db/client.ts`     | `openAppDatabase()`: opens `examtwin.db`, WAL mode, foreign keys on, runs migrations |
 | `src/data/db/database.ts`   | `AppDatabase`: Drizzle's synchronous SQLite base type that repositories accept       |
-| `src/data/repositories/`    | Content, attempt and user exam repositories                                          |
+| `src/data/repositories/`    | Content, attempt, user exam and outbox repositories                                  |
+| `src/data/services/`        | Exam session service and access policy (PROMPT 008)                                  |
+| `src/data/diagnostics.ts`   | Developer-only database checks; `deviceDiagnostics.ts` runs them on the phone        |
 | `src/data/ids.ts`           | `uuidGenerator` (expo-crypto `randomUUID`); tests inject deterministic ids           |
 
-### Tables (migration 0000_init)
+### Tables (migrations 0000_init and 0001_outbox_dedupe)
 
 Column names are snake_case, times are epoch-millisecond integers, structured fields are TEXT JSON
 and booleans are 0/1 integers with CHECK constraints.
@@ -186,7 +188,10 @@ and booleans are 0/1 integers with CHECK constraints.
 | `exam_form_items`  | (`form_id`, `position`) | FK to forms (cascade delete) and questions; unique (`form_id`, `question_id`)             |
 | `attempts`         | `id` (UUID)             | `session_json` (engine session, D17) plus summary columns; score in tenths                |
 | `user_exams`       | `exam_id`               | Partial unique index: at most one row with `is_current = 1`                               |
-| `outbox`           | `id` (UUID)             | Pending changes for sync (D4). Table only; no sync logic yet                              |
+| `outbox`           | `id` (UUID)             | Pending changes for sync (D4); see "Outbox" below. No sending yet (M6)                    |
+
+Migration 0001 added `dedupe_key`, `next_attempt_at` and `sent_at` to `outbox`, with a partial unique
+index on `dedupe_key` where `status = 'pending'`.
 
 `questions` also stores `reviewed_by`, so a stored question can be re-validated with the
 question schema (reviewed and live questions need a reviewer).
@@ -211,10 +216,77 @@ because Drizzle includes query parameters (which can hold question text) in them
   upserts by id after checking the session shape; a finished attempt cannot be changed and an id
   cannot be reused for another session. `getAttempt` and `getActiveSimulation` load the form and
   questions (validated), restore the session with `restoreSession` and check the summary columns
-  match it; the result includes `mustAutoSubmit`. `listAttempts` returns summaries only.
+  match it; the result includes `mustAutoSubmit`. `getSummary` and `getActiveSummary` read the
+  summary columns only (no restore). `listAttempts` returns summaries only.
 - **User exams** (`createUserExamRepository({ db })`): `setCurrentExam` clears the old current
   exam and sets the new one in one transaction; `getCurrentExam`; `setExamDate` accepts a real
   `YYYY-MM-DD` date or null.
+- **Outbox** (`createOutboxRepository({ db })`): see below.
+
+### Outbox and coalescing (D23)
+
+The outbox holds changes waiting to be sent to the server. Sending arrives in M6; nothing here
+uses the network.
+
+- Events are validated with a versioned zod schema before writing and again when read. The first
+  event is `attempt.snapshot` version 1: attemptId, examId, formId, status, startedAt, endsAt,
+  submittedAt, abandonedAt, scorePct and `answers[{ position, questionId, selectedIndex, flagged,
+answeredAt }]`. Ids, positions, indexes and times only: no question text, no personal data.
+- `enqueue(event, { dedupeKey, now, id })`: if a PENDING row has the same dedupe key, its payload
+  is replaced (coalescing) and it keeps its place in the queue; otherwise a new row is inserted.
+  Sent and failed rows are never coalesced into. The partial unique index makes a second pending
+  row with the same key impossible.
+- `listDue(now, limit)`: pending rows with no retry time or one that is due, oldest first. Rows
+  whose stored payload no longer validates are reported separately and never returned as events.
+- `markSent(ids, now)` records `sent_at`. `markFailed(id, safeErrorCode, now)` counts the attempt
+  and schedules the retry: 30 s, 1 min, 2 min, 4 min, ... capped at 30 min; after 10 attempts the
+  row becomes `failed`. Error codes are short machine codes, never driver messages.
+- `purgeSent(olderThan)` deletes sent rows sent before the cut-off.
+
+### Exam session service
+
+`createExamSessionService({ db, clock, newId, getExamConfig, accessPolicy? })` in
+`src/data/services/examSessionService.ts` is the only place that combines the engine with the
+repositories. Screens will call it (M3); they never call the engine and the database separately.
+
+| Operation                             | What it does                                                                                                                                                                                                          |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `startSimulation(examId, formNumber)` | Loads and validates the form and its questions, asks the access policy, refuses `active_exists` if a simulation is in progress, starts the engine session, then saves it and enqueues its snapshot in one transaction |
+| `resumeActive(examId)`                | Returns the in-progress simulation, or null. If time is up it submits it (`expired_submitted`), scores it, saves it with the score and the final snapshot, and returns it marked `autoSubmitted`                      |
+| `answer`, `clearAnswer`, `toggleFlag` | Apply the engine change and save at once (write-through), coalescing the pending snapshot. If time is up they submit the attempt instead and return `time_expired_submitted` with the score                           |
+| `submit(attemptId)`                   | Submit, score, save with the score and enqueue the final snapshot, atomically. Submitting twice is refused                                                                                                            |
+| `abandon(attemptId)`                  | Abandons an attempt in progress; after time is up it auto-submits instead                                                                                                                                             |
+| `getResult(attemptId)`                | Re-scores the restored session and checks it against the stored score (`score_mismatch` if they differ). A stored score is never trusted alone                                                                        |
+
+**Atomic writes (D23).** The attempt and its snapshot are written in one SQLite transaction. The
+repositories run inside it (their own transactions become savepoints); any failure rolls back
+both writes.
+
+**Clock policy (D24).** Every operation uses `effectiveNow = max(clock(), latest recorded time)`.
+The latest recorded time is the largest of startedAt, any answeredAt, submittedAt, abandonedAt
+and the attempt's last save time. So a clock set back never times an answer before an earlier one
+or before the start, and a clock set forward is honoured, which can only end the exam sooner.
+
+**Access policy (D25).** `AccessPolicy.canStartForm(examId, form)` returns `{ allowed: true }` or
+a typed denial. The default `freeFormsOnlyPolicy` allows only forms with `isFree = true`
+(`premium_required` otherwise). Premium access replaces it in M8, after a server-side check (D1).
+
+Errors are typed (`invalid_input`, `unknown_exam`, `form_not_found`, `access_denied`,
+`active_exists`, `not_found`, `not_in_progress`, `not_scored`, `time_expired_submitted`,
+`score_mismatch`, `content_missing`, `invalid_content`, `invalid_stored_data`,
+`storage_error`, ...) and never contain question text or driver messages.
+
+### Diagnostics (developer only)
+
+`src/app/dev/diagnostics.tsx` is reachable only when `__DEV__` is true; in a production build the
+route redirects to `/`, and the home screen's "Diagnostics" link is hidden. The screen calls
+`runDeviceDiagnostics()` from `src/data/deviceDiagnostics.ts` and never touches Drizzle or
+expo-sqlite. `runDiagnostics` (`src/data/diagnostics.ts`, tested on sql.js) checks, in order: the
+active field and exams load (`loadActiveField`), the database opens, every bundled migration is
+applied (by tag), `PRAGMA foreign_keys = 1`, `PRAGMA journal_mode = wal`, every schema table
+exists, and a write and read round trip through `userExamRepository.setCurrentExam` with the
+active exam, after which the `user_exams` rows are restored exactly. Each check is PASS or FAIL
+with a reason code; the text lives in `src/strings/dev.ts`.
 
 ### Migrations
 
@@ -227,11 +299,12 @@ Metro resolves the `sql` extension, so migrations are part of the app bundle. On
 ### Test driver (D19)
 
 Jest cannot load expo-sqlite (native code), so database tests use sql.js (SQLite compiled to
-WebAssembly) through `drizzle-orm/sql-js`. Each test gets a fresh in-memory database with
-foreign keys on, and the same bundled migrations are applied with the same `migrate` function the
+WebAssembly) through `drizzle-orm/sql-js`. Each test gets a fresh in-memory database with WAL and
+foreign keys on (the phone's settings), and the same bundled migrations are applied with the same `migrate` function the
 phone uses.
 
-The app does not open the database yet; screens are wired to repositories in M3 and M4.
+The app opens the database only from the developer diagnostics screen; exam screens are wired to
+the session service in M3 and M4.
 
 ## Development content (D18)
 

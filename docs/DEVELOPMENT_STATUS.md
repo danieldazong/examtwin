@@ -1,9 +1,13 @@
 # Development status
 
-- Current milestone: M2 Local data layer. M1 Domain and exam engine is complete (PROMPT 006).
-- Last prompt completed: PROMPT 007 (local database foundation). CI passed on the branch and on
-  `main`; merged to `main` by fast-forward. PROMPT 007 approved with conditions (see "Carried items
-  from reviews").
+- Current milestone: M2 Local data layer. M2 is complete when the owner's device check passes
+  (every Diagnostics check PASS in Expo Go, screenshot). M1 Domain and exam engine is complete
+  (PROMPT 006).
+- Last prompt completed: PROMPT 008 (exam session service, outbox and device proof), on branch
+  `prompt-008-session-service`. Pushed, not merged; awaiting review, CI and the owner's device
+  check.
+- PROMPT 007 (local database foundation) was approved with conditions (carried into PROMPT 008,
+  now done) and merged to `main` by fast-forward.
 - PROMPT 006 (engine completion and development content) was approved with conditions and merged
   to `main` by fast-forward.
 - PROMPT 005 (exam engine) was approved with conditions (carried into PROMPT 006, now done) and
@@ -12,19 +16,24 @@
   reviews") and merged to `main`.
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
-- Open M0 item: owner phone test in Expo Go. Must pass before M3.
-- Next prompt: PROMPT 008 (in progress on `prompt-008-session-service`)
+- Open M0 item: owner phone test in Expo Go. Must pass before M3. The PROMPT 008 device check
+  (Diagnostics screen) covers it.
+- Next prompt: PROMPT 009 (M3), after the PROMPT 008 review and the owner's device check.
 - Last updated: 2026-12-15
 
 ## State
 
 - Expo SDK 58 app with Expo Router (`src/app`), TypeScript strict plus `noUncheckedIndexedAccess`,
   `@/*` alias to `src/*`.
-- One placeholder route showing "ExamTwin". No database, no backend, no UI features.
+- One placeholder route showing "ExamTwin", plus a developer-only Diagnostics screen
+  (`src/app/dev/diagnostics.tsx`, PROMPT 008) linked from it only when `__DEV__` is true. No
+  backend, no UI features.
 - Exam engine (PROMPT 005 and 006, `src/engine`): exam form schema and validation, immutable exam
   session (answers, flags, submit, auto-submit at `endsAt`, abandon), timer helpers, scoring with
   readiness bands, and JSON save and restore with `restoreSession` (D17). Pure TypeScript; time is
   always passed in (D15); integer-maths percentages (D16). Not used by any screen yet.
+- Exam-prefixed ids (PROMPT 008, D22): question and form ids start with the exam id in uppercase
+  and "-" (`PTCE-MED-D001`, `PTCE-DEV-1`).
 - Question rules (PROMPT 006): content id pattern `^[A-Z0-9][A-Z0-9_-]{0,63}$` for questions and
   forms, and text length limits (stem 1000, option 300, explanation 3000, source_ref 300, flashcard
   front 200 and back 500, reviewed_by 100).
@@ -34,9 +43,9 @@
 - Config system (PROMPT 004): zod schemas for exam, field and question configs
   (`src/config/schemas`), the PTCE exam config, the Pharmacy field config, static registries and
   the `loadActiveField` loader (`EXPO_PUBLIC_FIELD_ID`, default `pharmacy`). Path aliases `@/*`,
-  `@exams/*`, `@fields/*`. The app does not call the loader yet.
+  `@exams/*`, `@fields/*`. Only the Diagnostics screen calls the loader so far.
 - Tooling in place: ESLint (Expo config), Prettier, Jest (`jest-expo`) and React Native Testing
-  Library (installed, not yet used by a test). Tests import Jest functions from `@jest/globals`;
+  Library (used by `test/app`; `render` and `fireEvent` are async in version 14). Tests import Jest functions from `@jest/globals`;
   app code cannot see Jest globals. `npm run check` runs typecheck, lint, format check and tests.
 - Documentation set complete (see docs/README.md).
 - Private GitHub repository connected; `main` is pushed and tracks `origin/main`.
@@ -50,6 +59,13 @@
   and content, attempt and user exam repositories that validate every write and read. Tested in
   Jest on sql.js with the real migrations (D19). Only `src/data` may import storage modules (D20,
   lint). The app does not open the database yet.
+- PROMPT 008 (`src/data`): migration `0001_outbox_dedupe` (outbox `dedupe_key`,
+  `next_attempt_at`, `sent_at`, partial unique index on pending dedupe keys); the outbox repository
+  (versioned `attempt.snapshot` events, coalescing, retry backoff; no sending until M6); the exam
+  session service (start, resume, answer, clear, flag, submit, abandon, getResult) with atomic
+  attempt plus outbox writes (D23), the effectiveNow clock policy (D24) and the default-deny
+  access policy (D25); and `runDiagnostics`, which only the developer Diagnostics screen opens the
+  database for. No exam screen uses the service yet (M3).
 - Not set up yet: EAS, Supabase, RevenueCat, Sentry, PostHog, Zustand, Maestro, sync.
 
 ## Known issues
@@ -75,24 +91,37 @@
   domain is confirmed.
 - The development questions in `exams/ptce/dev/` are AI-drafted and have not been checked by a
   pharmacist or CPhT. They must never be used for study or shipped (D18).
-- `restoreSession` does not reject a stored session whose `startedAt` is later than `now` (for
-  example after the phone clock moves back). Any change to such a session is refused with
-  `invalid_time` until `now` passes `startedAt`. Decide how the app handles clock changes in M2.
+- `restoreSession` does not reject a stored session whose `startedAt` is later than `now`. The
+  session service never passes such a time: it uses effectiveNow (D24), so a clock set back is
+  lifted to the session's latest recorded time. Code that calls the engine directly must do the
+  same.
 - Typed routes (`experiments.typedRoutes` in `app.json`) are off. If they are turned on, `expo start`
   will add `.expo/types/**/*.ts` and `expo-env.d.ts` back to `tsconfig.json#include` and generate
   `expo-env.d.ts`. That change is expected and must be committed; `expo-env.d.ts` itself stays
   git-ignored, as Expo recommends. While typed routes are off, Expo removes those entries, which is
   why `tsconfig.json` does not list them.
 
-- Question ids are a primary key across all exams. Importing an exam whose question ids are already
-  used by another exam is refused (nothing is written). Exam banks must use distinct id prefixes.
+- Question ids are a primary key across all exams. Ids carry the exam prefix (D22), and importing
+  an exam whose question ids are already used by another exam is still refused (nothing is
+  written). An exam id that is itself a prefix of another (`fake` and `fake-two`) can still
+  produce the same id; the import check catches that case.
 - `attempts.form_id` has no foreign key, so re-importing content never deletes attempt history.
   Restoring an attempt whose form is no longer installed returns `content_missing`.
 - Drizzle is pinned to the stable releases (drizzle-orm 0.45.4, drizzle-kit 0.31.11), per D21. The
   Drizzle Expo docs now install the 1.0 release candidate (`@rc`). Before any 1.0 upgrade, test that
   existing on-device databases migrate cleanly.
-- The repositories are not wired to the app yet (M3 and M4). The app wiring must pass a clock
-  (`Date.now`), `uuidGenerator` and an exam config lookup.
+- The session service is not wired to any exam screen yet (M3 and M4). The app wiring must pass a
+  clock (`Date.now`), `uuidGenerator`, an exam config lookup and the database from
+  `openAppDatabase`.
+- `startSimulation` refuses with `active_exists` while an in-progress simulation exists, even one
+  whose time is up. The M3 screens must call `resumeActive` first, which auto-submits it.
+- Outbox sending (M6) must not lose a coalesced update: if a pending row is coalesced after
+  `listDue` read it and before `markSent`, the newer payload would be marked sent unsent. The M6
+  sender must check the payload it sent is still the stored one (for example by comparing it in
+  the same transaction as `markSent`).
+- The Diagnostics screen restores the `user_exams` rows exactly after its round trip and writes
+  no other table. Opening it creates the on-device database file (`examtwin.db`) if it does not
+  exist yet, which is expected.
 
 ## Carried items from reviews
 
@@ -118,8 +147,11 @@ From the PROMPT 006 review (approved with conditions):
 
 From the PROMPT 007 review: PROMPT 007 approved with conditions. Carried into PROMPT 008:
 
-- Exam-prefixed question ids.
-- On-device database proof (owner phone check required to close M2).
+- Exam-prefixed question ids: done in PROMPT 008 (D22).
+- On-device database proof (owner phone check required to close M2): the Diagnostics screen is
+  built (PROMPT 008); waiting for the owner's device check and screenshot.
+
+From the PROMPT 006 review, the policy for a phone clock set back is done in PROMPT 008 (D24).
 
 Still open:
 
