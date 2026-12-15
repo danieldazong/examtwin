@@ -7,7 +7,14 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "plugins": ["expo-router", "expo-sqlite", "expo-font", "expo-splash-screen", "expo-asset"],
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      "expo-font",
+      "expo-splash-screen",
+      "expo-asset",
+      "@react-native-community/datetimepicker"
+    ],
     "ios": {
       "bundleIdentifier": "com.examtwin.pharmacy",
       "supportsTablet": false
