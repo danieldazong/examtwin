@@ -127,11 +127,10 @@ export function ExamPickerScreen({ mode, onDone, onBack }: ExamPickerScreenProps
   const save = () => {
     if (selectedId === null) return;
     setSaving(true);
-    const now = clock();
-    const setCurrent = userExams.setCurrentExam(selectedId, now);
-    const setDate = setCurrent.ok ? userExams.setExamDate(selectedId, examDate, now) : setCurrent;
+    // One transaction: the exam and its date are saved together, or not at all.
+    const saved = userExams.saveExamSelection(selectedId, examDate, clock());
     setSaving(false);
-    if (!setDate.ok) {
+    if (!saved.ok) {
       setSaveError(true);
       return;
     }

@@ -145,3 +145,67 @@ describe('user exam repository', () => {
     expect(rows(raw, 'SELECT COUNT(*) AS n FROM user_exams')).toEqual([{ n: 0 }]);
   });
 });
+
+describe('saveExamSelection (one transaction, PROMPT 011)', () => {
+  function stored(raw: Parameters<typeof rows>[0]) {
+    return rows(raw, 'SELECT exam_id, is_current, exam_date FROM user_exams ORDER BY exam_id');
+  }
+
+  it('makes the exam current and saves its date together', async () => {
+    const { repo, raw } = await setup();
+    expect(repo.saveExamSelection('ptce', '2027-03-15', NOW)).toEqual({ ok: true });
+    expect(stored(raw)).toEqual([{ exam_id: 'ptce', is_current: 1, exam_date: '2027-03-15' }]);
+    expect(repo.saveExamSelection('fake', null, NOW + 1)).toEqual({ ok: true });
+    expect(stored(raw)).toEqual([
+      { exam_id: 'fake', is_current: 1, exam_date: null },
+      { exam_id: 'ptce', is_current: 0, exam_date: '2027-03-15' },
+    ]);
+  });
+
+  it('clears the date of the chosen exam when saved with null', async () => {
+    const { repo, raw } = await setup();
+    repo.saveExamSelection('ptce', '2027-03-15', NOW);
+    repo.saveExamSelection('ptce', null, NOW + 1);
+    expect(stored(raw)).toEqual([{ exam_id: 'ptce', is_current: 1, exam_date: null }]);
+  });
+
+  it('rolls back a failure partway through (a new exam): the previous selection stays intact', async () => {
+    const { repo, raw } = await setup();
+    repo.saveExamSelection('ptce', '2027-03-15', NOW);
+    const before = stored(raw);
+    // The first write (un-marking ptce) succeeds; the second (inserting fake) is refused.
+    raw.run(`CREATE TRIGGER refuse_fake BEFORE INSERT ON user_exams WHEN NEW.exam_id = 'fake'
+             BEGIN SELECT RAISE(ABORT, 'refused by test'); END;`);
+    const result = repo.saveExamSelection('fake', '2027-06-01', NOW + 1);
+    expect(result.ok ? 'ok' : result.error).toEqual({
+      code: 'database_error',
+      message: 'the database rejected the change; nothing was written',
+    });
+    expect(stored(raw)).toEqual(before);
+    expect(currentIds(raw)).toEqual(['ptce']);
+  });
+
+  it('rolls back a failure partway through (an exam already saved): no date or flag changes', async () => {
+    const { repo, raw } = await setup();
+    repo.saveExamSelection('fake', '2027-01-10', NOW);
+    repo.saveExamSelection('ptce', '2027-03-15', NOW + 1);
+    const before = stored(raw);
+    raw.run(`CREATE TRIGGER refuse_fake_update BEFORE UPDATE ON user_exams
+             WHEN NEW.exam_id = 'fake' AND NEW.is_current = 1
+             BEGIN SELECT RAISE(ABORT, 'refused by test'); END;`);
+    const result = repo.saveExamSelection('fake', '2027-06-01', NOW + 2);
+    expect(result.ok ? 'ok' : result.error.code).toBe('database_error');
+    expect(stored(raw)).toEqual(before);
+  });
+
+  it.each([
+    ['an invalid exam id', 'PTCE', '2027-03-15', NOW],
+    ['an invalid date', 'ptce', '2027-02-30', NOW],
+    ['an invalid time', 'ptce', null, Number.NaN],
+  ])('rejects %s, writing nothing', async (_label, examId: string, date: string | null, now) => {
+    const { repo, raw } = await setup();
+    const result = repo.saveExamSelection(examId, date, now);
+    expect(result.ok ? 'ok' : result.error.code).toBe('invalid_input');
+    expect(rows(raw, 'SELECT COUNT(*) AS n FROM user_exams')).toEqual([{ n: 0 }]);
+  });
+});

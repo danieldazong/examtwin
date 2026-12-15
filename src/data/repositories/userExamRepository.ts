@@ -25,6 +25,15 @@ export interface UserExamRepository {
   setCurrentExam(examId: string, now: number): { readonly ok: true } | UserExamFailure;
   /** The current exam, or null if none is set. */
   getCurrentExam(): { readonly ok: true; readonly exam: UserExam | null } | UserExamFailure;
+  /**
+   * The exam picker's save: makes this exam the current one AND sets (or clears) its date, in ONE
+   * transaction. If any write fails, nothing changes: the previous selection stays current.
+   */
+  saveExamSelection(
+    examId: string,
+    isoDate: string | null,
+    now: number,
+  ): { readonly ok: true } | UserExamFailure;
   /** Sets or clears the exam date. Adds the exam (not current) if it is not there yet. */
   setExamDate(
     examId: string,
@@ -102,6 +111,35 @@ export function createUserExamRepository(deps: { readonly db: AppDatabase }): Us
             'the stored current exam is not valid',
             formatZodIssues(parsed.error),
           );
+    },
+
+    saveExamSelection(examId, isoDate, now) {
+      const parsed = setDateSchema.safeParse({ examId, isoDate, now });
+      if (!parsed.success) {
+        return failure(
+          'invalid_input',
+          'the exam id, date or time is not valid',
+          formatZodIssues(parsed.error),
+        );
+      }
+      try {
+        db.transaction((tx) => {
+          tx.update(userExams)
+            .set({ isCurrent: false, updatedAt: now })
+            .where(and(eq(userExams.isCurrent, true), ne(userExams.examId, examId)))
+            .run();
+          tx.insert(userExams)
+            .values({ examId, isCurrent: true, examDate: isoDate, createdAt: now, updatedAt: now })
+            .onConflictDoUpdate({
+              target: userExams.examId,
+              set: { isCurrent: true, examDate: isoDate, updatedAt: now },
+            })
+            .run();
+        });
+      } catch {
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
+      return { ok: true };
     },
 
     setExamDate(examId, isoDate, now) {
