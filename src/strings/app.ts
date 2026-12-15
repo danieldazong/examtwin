@@ -95,5 +95,24 @@ export const appStrings = {
     resetCancel: 'Cancel',
     resetting: 'Deleting local data',
     resetFailed: 'Local data could not be deleted. Please try again.',
+    loadDevContent: 'Load development content',
+    removeDevContent: 'Remove development content',
+    devContentLoaded: (questions: number, forms: number) =>
+      `Loaded ${plural(questions, '1 question', `${questions} questions`)} and ${plural(forms, '1 form', `${forms} forms`)}`,
+    devContentRemoved: (questions: number, forms: number, attempts: number) =>
+      `Removed ${plural(questions, '1 question', `${questions} questions`)}, ${plural(forms, '1 form', `${forms} forms`)} and ${plural(attempts, '1 attempt', `${attempts} attempts`)}`,
+    removeDevTitle: 'Remove development content?',
+    removeDevMessage:
+      'This deletes the draft development questions, their simulation and every attempt on it. Your exam choice and date are kept.',
+    removeDevConfirm: 'Remove development content',
+    removeDevCancel: 'Cancel',
+    devContentErrors: {
+      not_development_build: 'Development content is only available in development builds.',
+      not_bundled:
+        'This build does not include development content. Set EXPO_PUBLIC_DEV_CONTENT=1 and restart Metro with a cleared cache (npx expo start -c).',
+      invalid_bundle: 'The development content in this build is not valid. Nothing was loaded.',
+      invalid_content: 'The development content did not pass validation. Nothing was loaded.',
+      storage_error: 'The database rejected the change. Nothing was changed.',
+    },
   },
 } as const;

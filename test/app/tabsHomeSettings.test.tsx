@@ -5,7 +5,8 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { countdownText } from '@/screens/HomeScreen';
 import { appStrings, devStrings } from '@/strings';
 
-import { localTime, testClock } from '../helpers/appServices';
+import { rows } from '../data/testDb';
+import { fakeDevContent, localTime, testClock } from '../helpers/appServices';
 import { chooseDate } from './datePickerMock';
 import { renderApp } from './renderApp';
 
@@ -237,5 +238,68 @@ describe('Settings (S14, provisional)', () => {
     expect(app.getPathname()).toBe('/exam-picker');
     expect(screen.getByTestId('exam-picker-first-run')).toBeTruthy();
     expect(screen.queryByTestId('exam-picker-back')).toBeNull();
+  });
+});
+
+describe('Settings > Developer: development content (PROMPT 011, D33)', () => {
+  async function openSettings(options: Parameters<typeof renderApp>[0]) {
+    const app = await renderApp(options);
+    await fireEvent.press(await screen.findByTestId('home-settings'));
+    expect(await screen.findByTestId('settings')).toBeTruthy();
+    return app;
+  }
+  const result = () => screen.getByTestId('settings-dev-result');
+
+  it('loads the bundled development content and says how much', async () => {
+    await openSettings({ seed: { examId: 'fake' }, devContent: fakeDevContent() });
+    await fireEvent.press(screen.getByRole('button', { name: st.loadDevContent }));
+    expect(result().props.children).toBe('Loaded 20 questions and 1 form');
+    // Loading again gives the same result (no duplicates).
+    await fireEvent.press(screen.getByRole('button', { name: st.loadDevContent }));
+    expect(result().props.children).toBe('Loaded 20 questions and 1 form');
+  });
+
+  it('explains how to enable it when this build only has the stub (the default in Jest)', async () => {
+    await openSettings({ seed: { examId: 'fake' } });
+    await fireEvent.press(screen.getByRole('button', { name: st.loadDevContent }));
+    expect(result().props.children).toBe(st.devContentErrors.not_bundled);
+    expect(result().props.accessibilityRole).toBe('alert');
+  });
+
+  it('shows the validation error and loads nothing when the content is invalid', async () => {
+    const content = fakeDevContent();
+    const broken = { fake: { ...content.fake, forms: [{ ...content.fake.forms[0]!, items: [] }] } };
+    const app = await openSettings({ seed: { examId: 'fake' }, devContent: broken });
+    await fireEvent.press(screen.getByRole('button', { name: st.loadDevContent }));
+    expect(result().props.children).toBe(st.devContentErrors.invalid_content);
+    expect(rows(app.raw, 'SELECT COUNT(*) AS n FROM questions')).toEqual([{ n: 0 }]);
+  });
+
+  it('asks before removing; Cancel keeps the content, Remove deletes it', async () => {
+    await openSettings({ seed: { examId: 'fake' }, devContent: fakeDevContent() });
+    await fireEvent.press(screen.getByRole('button', { name: st.loadDevContent }));
+
+    await fireEvent.press(screen.getByTestId('settings-remove-dev'));
+    expect(screen.getByTestId('remove-dev-confirmation')).toBeTruthy();
+    expect(screen.getByText(st.removeDevTitle)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: st.removeDevCancel }));
+    expect(screen.queryByTestId('remove-dev-confirmation')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('settings-remove-dev'));
+    await fireEvent.press(screen.getByTestId('remove-dev-confirm'));
+    expect(screen.queryByTestId('remove-dev-confirmation')).toBeNull();
+    expect(result().props.children).toBe('Removed 20 questions, 1 form and 0 attempts');
+  });
+
+  it('is not offered outside development builds', async () => {
+    globals.__DEV__ = false;
+    await openSettings({ seed: { examId: 'fake' }, isDev: false, devContent: fakeDevContent() });
+    expect(screen.queryByText(st.loadDevContent)).toBeNull();
+    expect(screen.queryByText(st.removeDevContent)).toBeNull();
+  });
+
+  it('is not offered when the service is missing, even with __DEV__ true', async () => {
+    await openSettings({ seed: { examId: 'fake' }, isDev: false, devContent: fakeDevContent() });
+    expect(screen.queryByText(st.loadDevContent)).toBeNull();
   });
 });

@@ -7,6 +7,8 @@ import { Button, Card, Divider, IconButton, ListRow, Screen, Text } from '@/comp
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { DevContentError } from '@/data/devContent';
+
 import { ExamDateField } from './ExamDateField';
 import { useCurrentExam } from './useCurrentExam';
 
@@ -24,48 +26,79 @@ function Section({ title, children }: { readonly title: string; readonly childre
   );
 }
 
-/** In-app confirmation for "Reset local data" (not a native alert). */
-function ResetConfirmation({
+interface ConfirmationText {
+  readonly title: string;
+  readonly message: string;
+  readonly confirm: string;
+  readonly cancel: string;
+}
+
+/** In-app confirmation for a destructive developer action (not a native alert). */
+function Confirmation({
+  text,
   busy,
-  failed,
+  failure,
   onConfirm,
   onCancel,
+  testID,
 }: {
+  readonly text: ConfirmationText;
   readonly busy: boolean;
-  readonly failed: boolean;
+  readonly failure: string | null;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
+  readonly testID: string;
 }) {
   return (
-    <Card testID="reset-confirmation">
+    <Card testID={`${testID}-confirmation`}>
       <Text variant="titleLg" color="error" accessibilityRole="header">
-        {st.resetTitle}
+        {text.title}
       </Text>
-      <Text variant="bodyMd">{st.resetMessage}</Text>
-      {failed ? (
+      <Text variant="bodyMd">{text.message}</Text>
+      {failure === null ? null : (
         <Text variant="bodySm" color="error" accessibilityRole="alert">
-          {st.resetFailed}
+          {failure}
         </Text>
-      ) : null}
+      )}
       <Button
-        label={st.resetConfirm}
+        label={text.confirm}
         variant="secondary"
         icon="delete"
         onPress={onConfirm}
         loading={busy}
         fullWidth
-        testID="reset-confirm"
+        testID={`${testID}-confirm`}
       />
       <Button
-        label={st.resetCancel}
+        label={text.cancel}
         variant="outline"
         onPress={onCancel}
         disabled={busy}
         fullWidth
-        testID="reset-cancel"
+        testID={`${testID}-cancel`}
       />
     </Card>
   );
+}
+
+const RESET_TEXT: ConfirmationText = {
+  title: st.resetTitle,
+  message: st.resetMessage,
+  confirm: st.resetConfirm,
+  cancel: st.resetCancel,
+};
+
+const REMOVE_DEV_TEXT: ConfirmationText = {
+  title: st.removeDevTitle,
+  message: st.removeDevMessage,
+  confirm: st.removeDevConfirm,
+  cancel: st.removeDevCancel,
+};
+
+/** The message for a development content failure (never question text). */
+function devContentFailure(error: unknown): string {
+  if (error instanceof DevContentError) return st.devContentErrors[error.code];
+  return st.devContentErrors.storage_error;
 }
 
 /**
@@ -76,10 +109,11 @@ function ResetConfirmation({
 export function SettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { userExams, clock, appInfo, resetLocalData } = useServices();
+  const { userExams, clock, appInfo, resetLocalData, devContent } = useServices();
   const { current, refresh } = useCurrentExam();
   const [saveError, setSaveError] = useState(false);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<'reset' | 'remove-dev' | null>(null);
+  const [devResult, setDevResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [resetting, setResetting] = useState(false);
   const [resetFailed, setResetFailed] = useState(false);
   const showDeveloper = __DEV__ && resetLocalData !== null;
@@ -89,6 +123,30 @@ export function SettingsScreen() {
     const result = userExams.setExamDate(current.config.id, isoDate, clock());
     setSaveError(!result.ok);
     refresh();
+  };
+
+  const loadDevContent = () => {
+    if (devContent === null) return;
+    try {
+      const loaded = devContent.load();
+      setDevResult({ ok: true, text: st.devContentLoaded(loaded.questionCount, loaded.formCount) });
+    } catch (error) {
+      setDevResult({ ok: false, text: devContentFailure(error) });
+    }
+  };
+
+  const removeDevContent = () => {
+    if (devContent === null) return;
+    try {
+      const removed = devContent.remove();
+      setDevResult({
+        ok: true,
+        text: st.devContentRemoved(removed.questionCount, removed.formCount, removed.attemptCount),
+      });
+    } catch (error) {
+      setDevResult({ ok: false, text: devContentFailure(error) });
+    }
+    setConfirming(null);
   };
 
   const reset = async () => {
@@ -117,12 +175,23 @@ export function SettingsScreen() {
         </Text>
       </View>
 
-      {confirming ? (
-        <ResetConfirmation
+      {confirming === 'reset' ? (
+        <Confirmation
+          text={RESET_TEXT}
           busy={resetting}
-          failed={resetFailed}
+          failure={resetFailed ? st.resetFailed : null}
           onConfirm={() => void reset()}
-          onCancel={() => setConfirming(false)}
+          onCancel={() => setConfirming(null)}
+          testID="reset"
+        />
+      ) : confirming === 'remove-dev' ? (
+        <Confirmation
+          text={REMOVE_DEV_TEXT}
+          busy={false}
+          failure={null}
+          onConfirm={removeDevContent}
+          onCancel={() => setConfirming(null)}
+          testID="remove-dev"
         />
       ) : (
         <>
@@ -194,13 +263,43 @@ export function SettingsScreen() {
                   testID="settings-gallery"
                 />
                 <Divider />
+                {devContent === null ? null : (
+                  <>
+                    <Divider />
+                    <ListRow
+                      title={st.loadDevContent}
+                      icon="download"
+                      onPress={loadDevContent}
+                      testID="settings-load-dev"
+                    />
+                    <Divider />
+                    <ListRow
+                      title={st.removeDevContent}
+                      icon="delete"
+                      onPress={() => setConfirming('remove-dev')}
+                      testID="settings-remove-dev"
+                    />
+                  </>
+                )}
+                <Divider />
                 <ListRow
                   title={st.resetLocalData}
                   icon="delete"
-                  onPress={() => setConfirming(true)}
+                  onPress={() => setConfirming('reset')}
                   testID="settings-reset"
                 />
               </Card>
+              {devResult === null ? null : (
+                <Text
+                  variant="bodySm"
+                  color={devResult.ok ? 'success' : 'error'}
+                  accessibilityRole={devResult.ok ? 'text' : 'alert'}
+                  accessibilityLiveRegion="polite"
+                  testID="settings-dev-result"
+                >
+                  {devResult.text}
+                </Text>
+              )}
             </Section>
           ) : null}
         </>

@@ -24,7 +24,7 @@ import { createTestBootstrapDeps, type TestDepsOptions } from '../helpers/appSer
  * layout does, over an in-memory database. Only the storage and the clock are test doubles.
  */
 export async function renderApp(options: TestDepsOptions & { readonly initialUrl?: string } = {}) {
-  const { deps, deleteData } = await createTestBootstrapDeps(options);
+  const { deps, deleteData, raw } = await createTestBootstrapDeps(options);
   const onSettled = jest.fn();
   const root = (startup: BootstrapDeps) =>
     function TestRootLayout() {
@@ -53,5 +53,5 @@ export async function renderApp(options: TestDepsOptions & { readonly initialUrl
     },
     { initialUrl: options.initialUrl ?? '/' },
   );
-  return { ...result, deps, deleteData, onSettled };
+  return { ...result, deps, deleteData, onSettled, raw };
 }

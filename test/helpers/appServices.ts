@@ -1,12 +1,15 @@
+import devForm from '@exams/ptce/dev/dev-form-1.json';
+import devQuestions from '@exams/ptce/dev/dev-questions.json';
 import { jest } from '@jest/globals';
 
 import type { BootstrapDeps } from '@/bootstrap/bootstrap';
 import { bootstrap } from '@/bootstrap/bootstrap';
 import type { Services } from '@/bootstrap/services';
-import { loadFieldConfig, type ConfigRegistries } from '@/config/activeField';
+import { defaultRegistries, loadFieldConfig, type ConfigRegistries } from '@/config/activeField';
 import { createAppData, type OpenedAppData } from '@/data/appData';
-import { freeFormsOnlyPolicy } from '@/data/services/accessPolicy';
+import { freeFormsOnlyPolicy, type AccessPolicy } from '@/data/services/accessPolicy';
 
+import { fakeBank, sequentialUuids } from '../data/fixtures';
 import { createTestDatabase } from '../data/testDb';
 import { fakeExamConfig, fakeFieldConfig } from '../fixtures/fakeExam.config';
 
@@ -49,6 +52,18 @@ export function testClock(start = localTime(2026, 12, 15)) {
 export interface TestDepsOptions {
   readonly clock?: () => number;
   readonly isDev?: boolean;
+  /**
+   * What "@dev-content" should hold (Jest maps the alias to the stub, null). Pass the real dev
+   * content, imported as JSON, to test loading it.
+   */
+  readonly devContent?: unknown;
+  /** Replaces the default access policy (free forms only, D25). */
+  readonly accessPolicy?: AccessPolicy;
+  /**
+   * 'pharmacy' runs with the shipped field and exam configs (the PTCE), for tests that check the
+   * real config values; the default is the fake field with two fake exams.
+   */
+  readonly field?: 'fake' | 'pharmacy';
   /** Saved before start-up, as if chosen on an earlier run. */
   readonly seed?: { readonly examId: string; readonly examDate?: string | null };
 }
@@ -72,16 +87,24 @@ export async function createTestBootstrapDeps(options: TestDepsOptions = {}) {
     raw.run('DELETE FROM user_exams;');
   });
   const deps: BootstrapDeps = {
-    loadField: () => loadFieldConfig('fakefield', testRegistries),
+    loadField: () =>
+      options.field === 'pharmacy'
+        ? loadFieldConfig('pharmacy', defaultRegistries)
+        : loadFieldConfig('fakefield', testRegistries),
     openData: async (dataDeps) => ({
-      ...createAppData(db, dataDeps),
+      ...createAppData(
+        db,
+        options.devContent === undefined
+          ? dataDeps
+          : { ...dataDeps, devContentBundle: options.devContent },
+      ),
       close: async () => undefined,
     }),
     deleteData,
     runDiagnostics: async () => [],
     clock,
-    newId: () => 'test-id',
-    accessPolicy: freeFormsOnlyPolicy,
+    newId: sequentialUuids(),
+    accessPolicy: options.accessPolicy ?? freeFormsOnlyPolicy,
     appInfo: { name: 'Test App', version: '9.8.7' },
     isDev: options.isDev ?? true,
     logDev: jest.fn<(message: string) => void>(),
@@ -108,3 +131,20 @@ export async function createTestServices(
   }
   return services;
 }
+
+/**
+ * Development content for the fake exam: its synthetic questions as drafts and form 1 only (free),
+ * so a test can load it through Settings > Developer as the PTCE dev content is loaded on a phone.
+ */
+export function fakeDevContent() {
+  const bank = fakeBank();
+  return {
+    fake: {
+      questions: bank.questions.map((q) => ({ ...q, status: 'draft', reviewed_by: '' })),
+      forms: [bank.forms[0]!],
+    },
+  };
+}
+
+/** The real PTCE development content, imported directly as JSON (Jest maps the alias to null). */
+export const ptceDevContent = { ptce: { questions: devQuestions, forms: [devForm] } };
