@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { act, render, renderHook, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
+import '../helpers/preloadReactNative';
+
 import { fontAssets, fontFaces } from '@/theme/fonts';
 import { lightTheme } from '@/theme/theme';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';

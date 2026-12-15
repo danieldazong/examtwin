@@ -1,3 +1,5 @@
+import '../helpers/preloadReactNative';
+
 import { render } from '@testing-library/react-native';
 import type { ReactElement, ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
