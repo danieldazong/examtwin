@@ -273,12 +273,32 @@ references the dev content.
 - **On the phone:** only the owner's device check proves expo-sqlite itself (see
   docs/DEVELOPMENT_STATUS.md). Jest cannot load the native module.
 
+## Console guard and flaky tests (PROMPT 009.1)
+
+- **Console guard:** `test/setup/consoleGuard.ts` runs for every test file (`setupFilesAfterEnv`).
+  Any `console.error` or `console.warn` during a test fails that test. A test that expects a
+  message opts in explicitly with `allowConsole('warn', /pattern/)`, and can read the messages with
+  `consoleCalls('warn')`. Never allow a broad pattern such as `/.*/`; fix the cause instead.
+  Messages logged outside a test (at file load, in `beforeAll`) are not caught.
+- **Preloading React Native:** test files that render components import
+  `test/helpers/preloadReactNative.ts` (`renderWithTheme` does it for you). React Native loads its
+  components lazily; without the preload, the first render in a file paid that one-time cost
+  (about 1 s, much more on a busy machine) inside the first test's 5 s timeout. That was the cause
+  of the flaky diagnostics failure found in PROMPT 009.1.
+- **Repeat runs:** `node scripts/repeat-tests.mjs --runs 20` runs the whole suite 20 times (add
+  `--in-band` for one process, `--out <folder>` to keep the JSON results). It prints every failing
+  test with its message and exits 1 if any run failed. Use it whenever a test failed once and passed
+  again: never re-run until green, never add retries or raise timeouts to hide a failure.
+- **A timed-out test can fail the next one:** its unfinished async work keeps running and RNTL's
+  global `screen` points at the most recent render. When two tests in one file fail together, look
+  at the first one.
+
 ## Design system tests (PROMPT 009)
 
 - **Contrast (D28):** `test/theme/contrast.test.ts` lists every intended token pair with its use
-  and checks WCAG ratios: 4.5:1 for text, 3:1 for large text, icons and graphics. Pairs that fail in
-  the approved design are listed in `KNOWN_FAILURES` (owner decision pending). The test fails if
-  any other pair falls below the minimum, or if a known failure starts to pass and is still listed.
+  and checks WCAG ratios: 4.5:1 for text, 3:1 for large text, icons and graphics. Only the pairs in
+  `ACCEPTED_EXCEPTIONS` (approved by the owner, each with a reason, D28) may fall below. Any other
+  failing pair fails the test, and so does an exception that starts to pass but is still listed.
 - **No raw colours:** `test/theme/noRawColors.test.ts` fails on any hex, `rgb()` or `hsl()` value in
   `src/components` or `src/app`. Raw colours live only in `src/theme/tokens.ts`.
 - **Theme and fonts:** `test/theme/theme.test.tsx` checks every text variant uses a bundled face,

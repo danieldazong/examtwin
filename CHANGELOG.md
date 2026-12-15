@@ -7,6 +7,12 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Console guard: any unexpected `console.error` or `console.warn` fails the test; tests opt in
+  with `allowConsole()` (PROMPT 009.1).
+- `scripts/repeat-tests.mjs` runs the whole suite many times and reports every failure, to find
+  flaky tests (PROMPT 009.1).
+- `ProgressBar` `valueLabel` shows the value as visible text (PROMPT 009.1).
+
 - Design system foundation (PROMPT 009, M3): semantic colour tokens, type scale, spacing, radii,
   elevation and motion from the Stitch design system; one light theme with `ThemeProvider` and
   `useTheme()` (D26).
@@ -89,6 +95,13 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- Owner contrast decisions (D28, PROMPT 009.1): the yellow (`accent`) `ProgressBar` needs a
+  visible `valueLabel` and the accent `ProgressRing` visible centre content (type errors
+  otherwise); the unselected radio icon uses `onSurfaceVariant`; hairline borders are accepted as
+  decorative. The contrast test keeps an explicit list of accepted exceptions.
+- D26 to D28 approved (PROMPT 009.1).
+- CLAUDE.md: every commit must pass `npm run check` on its own (PROMPT 009.1).
+
 - `app.json` `userInterfaceStyle` is `light` (no dark theme yet) (PROMPT 009).
 - The Diagnostics screen uses theme colour tokens (PROMPT 009).
 
@@ -105,6 +118,9 @@ All notable changes to this project are recorded here. The format follows
 - `ci:` added to the allowed commit prefixes in CLAUDE.md (PROMPT 003).
 
 ### Fixed
+
+- Flaky diagnostics tests: React Native components are preloaded at test-file load, so the
+  one-time lazy loading no longer counts against the first test's timeout (PROMPT 009.1).
 
 - `npm run check` failed on Windows checkouts (`core.autocrlf=true`) because files had CRLF line
   endings; `.gitattributes` now forces LF (PROMPT 003).

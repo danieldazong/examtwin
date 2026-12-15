@@ -3,17 +3,17 @@
 All decisions below were approved by the owner. Source: PRD section 13 and 13.1. Do not contradict
 them; if one looks wrong, raise it and ask.
 
-| ID           | Date       | Status                                 |
-| ------------ | ---------- | -------------------------------------- |
-| D1-D12, 13.1 | 2026-12-11 | Approved                               |
-| A10          | 2026-12-14 | Decided (no cost)                      |
-| D13, D14     | 2026-12-14 | Approved                               |
-| D15, D16     | 2026-12-14 | Approved                               |
-| D17, D18     | 2026-12-15 | Approved                               |
-| D19, D20     | 2026-12-15 | Approved                               |
-| D21          | 2026-12-15 | Approved (owner)                       |
-| D22-D25      | 2026-12-15 | Approved                               |
-| D26-D28      | 2026-12-15 | Specified (PROMPT 009), pending review |
+| ID           | Date       | Status                         |
+| ------------ | ---------- | ------------------------------ |
+| D1-D12, 13.1 | 2026-12-11 | Approved                       |
+| A10          | 2026-12-14 | Decided (no cost)              |
+| D13, D14     | 2026-12-14 | Approved                       |
+| D15, D16     | 2026-12-14 | Approved                       |
+| D17, D18     | 2026-12-15 | Approved                       |
+| D19, D20     | 2026-12-15 | Approved                       |
+| D21          | 2026-12-15 | Approved (owner)               |
+| D22-D25      | 2026-12-15 | Approved                       |
+| D26-D28      | 2026-12-15 | Approved (owner, PROMPT 009.1) |
 
 ## D1. Only free content ships in the app
 
@@ -276,7 +276,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D26. Semantic tokens, light theme only until a dark design exists
 
-- Date: 2026-12-15. Status: Specified in PROMPT 009, pending review.
+- Date: 2026-12-15. Status: Approved (owner, PROMPT 009.1).
 - Decision: Colours are tokens named by meaning (`primary`, `onPrimary`, `surfaceCard`,
   `success`, ...) in `src/theme/tokens.ts`, the only place in `src` with raw colour values.
   Components read them through `useTheme()`. There is one light theme; a dark theme is added later
@@ -287,7 +287,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D27. Bundled fonts and icons
 
-- Date: 2026-12-15. Status: Specified in PROMPT 009, pending review.
+- Date: 2026-12-15. Status: Approved (owner, PROMPT 009.1).
 - Decision: The design fonts (Red Hat Text 600 and 700, Instrument Sans 400 and 600, Spline Sans
   Mono 500 and 600) are bundled from the official `@expo-google-fonts` packages, one weight file per
   import, and loaded with expo-font behind the splash screen. If they fail to load, or take longer
@@ -299,11 +299,23 @@ them; if one looks wrong, raise it and ask.
 
 ## D28. Automated contrast checks
 
-- Date: 2026-12-15. Status: Specified in PROMPT 009, pending review.
+- Date: 2026-12-15. Status: Approved (owner, PROMPT 009.1).
 - Decision: `test/theme/contrast.test.ts` lists every intended foreground/background token pair and
   requires WCAG 2.2 contrast of 4.5:1 for normal text and 3:1 for large text, icons and graphics.
-  A design pair that fails is not changed silently: it is listed as a known failure, reported to
-  the owner with a proposed adjustment, and the test fails if any other pair falls below the
-  minimum.
+  A design pair that fails is not changed silently: it is reported to the owner with a proposed
+  adjustment. Only pairs the owner accepts are listed in the test's `ACCEPTED_EXCEPTIONS`, each with
+  its reason; any other failing pair fails the test.
 - Reason: Accessibility (PRD section 10) is checked on every change, and design changes stay the
   owner's decision.
+- Contrast decisions, 2026-12-15, approved by owner (PROMPT 009.1):
+  1. The unselected radio icon on the paywall plan cards uses `onSurfaceVariant` (6.48:1 on white)
+     instead of `outlineStrong` (1.70:1). `outlineStrong` is decorative only.
+  2. The yellow (`accent`) fill on the grey `outline` track (1.22:1) is allowed only when a visible
+     value label is shown, so the graphic is not the only way to read the value. `ProgressBar`
+     enforces this in its types (an accent bar needs `valueLabel`), and so does `ProgressRing` (an
+     accent ring needs visible centre content). Bars without a visible value use the navy
+     (`primary`) fill. Accepted exception in the contrast test.
+  3. Hairline borders (`outline` on `surfaceCard`, 1.29:1) are accepted as decorative. Accepted
+     exception in the contrast test.
+- Rule: any border or outline that carries meaning (for example the review grid's unanswered state
+  in M4) must reach 3:1 against its background or have a second cue, such as an icon or text.

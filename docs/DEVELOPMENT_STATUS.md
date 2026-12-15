@@ -2,9 +2,9 @@
 
 - Current milestone: M3 Design system and app shell. M2 Local data layer is complete (owner
   device check passed on 2026-12-15: all 7 Diagnostics checks PASS in Expo Go).
-- Last prompt completed: PROMPT 009 (design system foundation), on branch
-  `prompt-009-design-system`. Pushed, not merged; awaiting review, CI and the owner's gallery check
-  (screenshots of `/dev/components` on a phone).
+- Last prompt completed: PROMPT 009.1 (flaky test fix and contrast decisions), on branch
+  `prompt-009-design-system` together with PROMPT 009. Pushed, not merged; awaiting review, CI and
+  the owner's gallery check (screenshots of `/dev/components` on a phone).
 - PROMPT 008 (exam session service, outbox and device proof) was approved with conditions (see
   "Carried items from reviews") and merged to `main` by fast-forward.
 - PROMPT 007 (local database foundation) was approved with conditions (carried into PROMPT 008,
@@ -78,14 +78,10 @@
 
 ## Known issues
 
-- Contrast (PROMPT 009, D28): three design pairs fall below WCAG minimums and await an owner
-  decision; nothing was changed. (1) The unselected radio icon (paywall plans) uses `outlineStrong`
-  on white, 1.70:1 (needs 3:1). Proposal: use `onSurfaceVariant` (6.48:1) for that icon only.
-  (2) Yellow (`accent`) progress fills on the grey `outline` track, 1.22:1 (needs 3:1 as a
-  graphic). Proposal: keep the colours, and always show the value as text next to the bar (as the
-  designs already do), so the bar is not the only way to read it; otherwise use `primary` for
-  fills that stand alone. (3) Hairline `outline` borders on white, 1.29:1. Proposal: keep them;
-  cards and options are identified by their content and shadow, not the border alone.
+- Contrast (D28): the owner decided the three failing design pairs on 2026-12-15 (radio icon uses
+  `onSurfaceVariant`; yellow progress only with a visible value; hairline borders decorative). See
+  D28. Meaningful borders, such as the review grid's unanswered state in M4, must reach 3:1 or have
+  a second cue.
 - The designs use Material Symbols Outlined; the bundled icon font is Material Icons, which has a
   slightly different (filled) look. Outline variants are used where they exist (`outlined-flag`,
   `lock-outline`, `info-outline`, `warning-amber`). Check the look in the gallery.
@@ -93,6 +89,12 @@
   are still in the production bundle. Removing dev routes from release builds is an M11 item.
 - Commit `dd01565` (components) does not pass its own tests on its own: its updated diagnostics
   test expects the gallery link added in the next commit (`8f57526`). The branch head passes.
+  From PROMPT 009.1 every commit must pass `npm run check` on its own (CLAUDE.md).
+- Flaky test (fixed in PROMPT 009.1): the first rendering test in a file paid React Native's
+  lazy component loading inside its 5 s timeout; on a busy machine the first diagnostics test timed
+  out and its late render then failed the next test. Components are now preloaded at file load
+  (`test/helpers/preloadReactNative.ts`) and unexpected console errors or warnings fail tests
+  (`test/setup/consoleGuard.ts`). See docs/TESTING.md.
 - `npm audit` (2026-12-14): 22 moderate in total, 20 in runtime dependencies; none high or
   critical (minimatch/glob in Jest and Expo build tools). Accepted. CI fails only on high or
   critical findings in runtime dependencies. Recheck at each milestone and never use
@@ -204,5 +206,3 @@ Still open:
   which lists dark mode in screen S14 and in the accessibility requirements; the PRD must be updated
   if A9 is approved. Must be decided before PROMPT 010. The theme is ready for a dark colour set
   either way (D26).
-- The three contrast proposals above (PROMPT 009).
-- D26 to D28 (PROMPT 009): pending review.

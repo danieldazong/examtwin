@@ -40,6 +40,7 @@ Expo (latest stable SDK), React Native, TypeScript strict, Expo Router (src/app)
 ## Testing rules
 - Write tests with every change. Run "npm run check" before reporting a task as done.
 - Never delete, skip or weaken an existing test to make new code pass.
+- Every commit must pass npm run check on its own, so any commit can be checked out and rolled back to safely.
 - Test unhappy paths: invalid input, unauthorized access, offline, duplicate requests, time running out.
 
 ## Git rules
