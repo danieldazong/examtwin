@@ -3,6 +3,7 @@ import { act, render, renderHook, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
 import '../helpers/preloadReactNative';
+import { allowConsole, consoleCalls } from '../setup/consoleGuard';
 
 import { fontAssets, fontFaces } from '@/theme/fonts';
 import { lightTheme } from '@/theme/theme';
@@ -75,9 +76,9 @@ describe('ThemeProvider and useTheme', () => {
   });
 
   it('throws a clear error outside a provider', async () => {
-    const spy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    // React reports the render error on console.error; it is expected here.
+    allowConsole('error', /useTheme must be used inside a ThemeProvider/);
     await expect(render(<Probe />)).rejects.toThrow('useTheme must be used inside a ThemeProvider');
-    spy.mockRestore();
   });
 });
 
@@ -97,13 +98,14 @@ describe('useAppFonts', () => {
   });
 
   it('falls back on an error and logs a safe message', async () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    allowConsole('warn', /bundled fonts failed to load/);
     mockUseFonts.mockReturnValue([false, new Error('C:\\secret\\path font.ttf')]);
     const { result } = await renderHook(() => useAppFonts());
     expect(result.current).toBe('fallback');
-    expect(warn).toHaveBeenCalledWith('[fonts] bundled fonts failed to load; using system fonts');
-    expect(JSON.stringify(warn.mock.calls)).not.toContain('secret');
-    warn.mockRestore();
+    expect(consoleCalls('warn')).toEqual([
+      '[fonts] bundled fonts failed to load; using system fonts',
+    ]);
+    expect(consoleCalls('error')).toEqual([]);
   });
 
   it('never blocks: falls back when loading takes too long', async () => {

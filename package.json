@@ -72,6 +72,9 @@
       "/node_modules/",
       "/design/",
       "/website/"
+    ],
+    "setupFilesAfterEnv": [
+      "<rootDir>/test/setup/consoleGuard.ts"
     ]
   }
 }
