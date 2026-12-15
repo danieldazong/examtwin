@@ -90,18 +90,9 @@
 
 ## Known issues
 
-- PROMPT 010.1 (seen in Metro during the phone check): `@react-native-community/datetimepicker`
-  logs "`onChange` is deprecated. Use `onValueChange`, `onDismiss`, and `onNeutralButtonPress`
-  instead." from the exam date field. Not changed in 010.1 (no other changes allowed); to fix in a
-  later prompt.
-
-- PROMPT 010: Home re-reads the clock when it comes into focus, not while it stays open: the
-  countdown updates at midnight only after leaving and returning to Home (or reopening the app).
 - PROMPT 010: Settings strings (including "Reset local data") are in the production bundle, like
   the gallery's; the features are unreachable there (`resetLocalData` is null and the section is
   hidden when `__DEV__` is false). Removing dev code from release builds is an M11 item.
-- PROMPT 010: the picker and Settings save with two repository calls (current exam, then date), not
-  one transaction; if the second fails the screen says so and the user can try again.
 
 - Contrast (D28): the owner decided the three failing design pairs on 2026-12-15 (radio icon uses
   `onSurfaceVariant`; yellow progress only with a visible value; hairline borders decorative). See
@@ -211,8 +202,8 @@ From the PROMPT 008 review: PROMPT 008 approved with conditions. Carried items:
 
 From the PROMPT 010 and 010.1 reviews: both approved (2026-12-15). Carried items:
 
-- PROMPT 011: the DateTimePicker warning "`onChange` is deprecated" (seen in Metro): move the exam
-  date field to `onValueChange` and `onDismiss`.
+- PROMPT 011, DONE: the DateTimePicker warning "`onChange` is deprecated" (seen in Metro): the exam
+  date field now uses `onValueChange` and `onDismiss` (checked with the real library in Jest).
 - PROMPT 014 polish: the tab pill uses the design's 4 pt vertical padding (`py-gutter-xs`; 2 pt
   today).
 - PROMPT 014 polish: Settings trailing values use the body font for text; monospace only for

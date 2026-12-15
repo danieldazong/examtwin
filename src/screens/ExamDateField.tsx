@@ -1,4 +1,4 @@
-import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 
@@ -50,9 +50,10 @@ export function ExamDateField({
   const formatted = value === null ? null : formatLocalDate(value);
   const today = localDateFromIso(localIsoDate(clock())) ?? undefined;
 
-  const handleChange = (event: DateTimePickerEvent, date?: Date) => {
+  // The picker's current API (9.x): onValueChange when a date is chosen, onDismiss when it is
+  // closed without one. The old onChange is deprecated and logs a warning (PROMPT 011).
+  const handleValueChange = (_event: unknown, date: Date) => {
     setOpen(false);
-    if (event.type !== 'set' || date === undefined) return;
     const iso = isoDateOfLocalDate(date);
     if (isBeforeToday(iso, clock())) {
       setError(p.pastDate);
@@ -107,7 +108,8 @@ export function ExamDateField({
           value={(value === null ? null : localDateFromIso(value)) ?? today ?? new Date(clock())}
           minimumDate={today}
           display={Platform.OS === 'ios' ? 'inline' : 'default'}
-          onChange={handleChange}
+          onValueChange={handleValueChange}
+          onDismiss={() => setOpen(false)}
         />
       ) : null}
       {error === null ? null : (
