@@ -80,7 +80,7 @@
 
 - Contrast (PROMPT 009, D28): three design pairs fall below WCAG minimums and await an owner
   decision; nothing was changed. (1) The unselected radio icon (paywall plans) uses `outlineStrong`
-  on white, 1.70:1 (needs 3:1). Proposal: use `onSurfaceVariant` (6.38:1) for that icon only.
+  on white, 1.70:1 (needs 3:1). Proposal: use `onSurfaceVariant` (6.48:1) for that icon only.
   (2) Yellow (`accent`) progress fills on the grey `outline` track, 1.22:1 (needs 3:1 as a
   graphic). Proposal: keep the colours, and always show the value as text next to the bar (as the
   designs already do), so the bar is not the only way to read it; otherwise use `primary` for
