@@ -9,6 +9,7 @@ import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { useCurrentExam } from './useCurrentExam';
+import { useNow } from './useNow';
 
 const h = appStrings.home;
 
@@ -121,6 +122,9 @@ export function HomeScreen() {
   const router = useRouter();
   const { clock } = useServices();
   const { current } = useCurrentExam();
+  // Re-read on focus and when the app comes back to the foreground, so the countdown is right
+  // after midnight passes in the background (PROMPT 011).
+  const now = useNow(clock);
   return (
     <SafeAreaView
       edges={['top', 'right', 'left']}
@@ -129,7 +133,7 @@ export function HomeScreen() {
     >
       <HomeHeader
         shortName={current?.config.name ?? null}
-        countdown={countdownText(current?.examDate ?? null, clock())}
+        countdown={countdownText(current?.examDate ?? null, now)}
         onChangeExam={() => router.push('/exam-picker?mode=change')}
         onOpenSettings={() => router.push('/settings')}
       />

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, jest } from '@jest/globals';
-import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
+import { AppState, type AppStateStatus } from 'react-native';
 
 import { countdownText } from '@/screens/HomeScreen';
 import { appStrings, devStrings } from '@/strings';
@@ -77,6 +78,69 @@ describe('Home countdown pill (D32)', () => {
     await fireEvent.press(screen.getByTestId('tab-button-exams'));
     await fireEvent.press(screen.getByTestId('tab-button-home'));
     await waitFor(() => expect(screen.queryByTestId('home-countdown')).toBeNull());
+  });
+});
+
+describe('Home countdown refresh on returning to the foreground (PROMPT 011)', () => {
+  type Listener = (state: AppStateStatus) => void;
+
+  /** Captures the AppState listeners the app registers, so the test can "foreground" the app. */
+  function mockAppState() {
+    const listeners = new Set<Listener>();
+    const spy = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((_type: string, listener: Listener) => {
+        listeners.add(listener);
+        return { remove: () => listeners.delete(listener) } as ReturnType<
+          typeof AppState.addEventListener
+        >;
+      });
+    const emit = async (state: AppStateStatus) => {
+      await act(async () => {
+        for (const listener of [...listeners]) listener(state);
+      });
+    };
+    return { spy, listeners, emit };
+  }
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('recomputes when the app becomes active, across midnight, without leaving Home', async () => {
+    const appState = mockAppState();
+    const clock = testClock(localTime(2026, 12, 15, 23, 59, 59));
+    await renderApp({ clock: clock.read, seed: { examId: 'fake', examDate: '2026-12-16' } });
+    const label = () => screen.getByTestId('home-countdown').props.accessibilityLabel;
+    expect(await screen.findByTestId('home-countdown')).toBeTruthy();
+    expect(label()).toBe('1 day to your exam');
+    expect(appState.listeners.size).toBeGreaterThan(0);
+
+    // The phone sleeps past midnight with the app in the background, then the user returns.
+    await appState.emit('background');
+    clock.set(localTime(2026, 12, 16, 0, 0, 1));
+    expect(label()).toBe('1 day to your exam'); // nothing re-read while in the background
+    await appState.emit('active');
+    await waitFor(() => expect(label()).toBe('Exam today'));
+
+    // The next midnight passes in the background too: the date has passed, so the pill hides.
+    await appState.emit('background');
+    clock.set(localTime(2026, 12, 17, 7, 30));
+    await appState.emit('active');
+    await waitFor(() => expect(screen.queryByTestId('home-countdown')).toBeNull());
+  });
+
+  it('ignores the app going to the background or inactive', async () => {
+    const appState = mockAppState();
+    const clock = testClock(localTime(2026, 12, 15, 23, 59, 59));
+    await renderApp({ clock: clock.read, seed: { examId: 'fake', examDate: '2026-12-16' } });
+    expect(await screen.findByTestId('home-countdown')).toBeTruthy();
+    clock.set(localTime(2026, 12, 16, 9, 0));
+    await appState.emit('inactive');
+    await appState.emit('background');
+    expect(screen.getByTestId('home-countdown').props.accessibilityLabel).toBe(
+      '1 day to your exam',
+    );
   });
 });
 
