@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-/** Returns the current time in epoch milliseconds. Injected, so repositories never read the clock. */
-export type Clock = () => number;
+/** Repositories receive the clock (D29); they never read the time themselves. */
+export type { Clock } from '@/lib/clock';
 
 export interface RepositoryError<TCode extends string> {
   readonly code: TCode;

@@ -6,6 +6,12 @@ const prettierRecommended = require('eslint-plugin-prettier/recommended');
 const STORAGE_IMPORT_MESSAGE =
   'Storage is only reachable through src/data (D20). Use a repository from src/data instead.';
 
+/** D29: src/lib/clock.ts is the only place that reads the device time. */
+const CLOCK_MESSAGE =
+  'Use the injected Clock (src/lib/clock.ts) instead (D29). Only src/lib/clock.ts reads the time.';
+const RANDOM_MESSAGE =
+  'Math.random is not allowed in src (D29). Use the injected id generator (src/data/ids.ts).';
+
 module.exports = defineConfig([
   expoConfig,
   prettierRecommended,
@@ -46,6 +52,27 @@ module.exports = defineConfig([
             },
           ],
         },
+      ],
+    },
+  },
+  {
+    // D29: one clock source. Date.now(), new Date() with no arguments and Math.random() are
+    // forbidden in src, except in src/lib/clock.ts and in tests.
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
+    ignores: ['src/lib/clock.ts', 'src/**/__tests__/**'],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'Date', property: 'now', message: CLOCK_MESSAGE },
+        { object: 'Math', property: 'random', message: RANDOM_MESSAGE },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "NewExpression[callee.name='Date'][arguments.length=0]",
+          message: CLOCK_MESSAGE,
+        },
+        { selector: "CallExpression[callee.name='Date']", message: CLOCK_MESSAGE },
       ],
     },
   },

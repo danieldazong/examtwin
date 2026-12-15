@@ -1,0 +1,73 @@
+/**
+ * Calendar dates in the user's local time zone (PRD 13.1: day boundaries at local midnight).
+ * Dates are stored as ISO calendar dates (YYYY-MM-DD) with no time zone. "Now" always comes from
+ * an injected clock (D29); nothing here reads the device time itself.
+ */
+
+const ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MS_PER_DAY = 86_400_000;
+
+interface CalendarDate {
+  readonly year: number;
+  readonly month: number; // 1-12
+  readonly day: number;
+}
+
+function pad(value: number, width: number): string {
+  return String(value).padStart(width, '0');
+}
+
+function format({ year, month, day }: CalendarDate): string {
+  return `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}`;
+}
+
+/** Parses a real calendar date (rejects 2026-02-30 and other impossible dates), or null. */
+export function parseIsoDate(iso: string): CalendarDate | null {
+  const match = ISO_DATE.exec(iso);
+  if (match === null) return null;
+  const date = { year: Number(match[1]), month: Number(match[2]), day: Number(match[3]) };
+  const check = new Date(Date.UTC(date.year, date.month - 1, date.day));
+  const valid =
+    check.getUTCFullYear() === date.year &&
+    check.getUTCMonth() === date.month - 1 &&
+    check.getUTCDate() === date.day;
+  return valid ? date : null;
+}
+
+/** The local calendar date of an instant, as YYYY-MM-DD. */
+export function localIsoDate(epochMs: number): string {
+  const local = new Date(epochMs);
+  return format({ year: local.getFullYear(), month: local.getMonth() + 1, day: local.getDate() });
+}
+
+/** The local calendar date shown by a Date (for example one returned by the date picker). */
+export function isoDateOfLocalDate(date: Date): string {
+  return localIsoDate(date.getTime());
+}
+
+/** Local midnight at the start of an ISO date, as a Date (for the date picker's value). */
+export function localDateFromIso(iso: string): Date | null {
+  const parsed = parseIsoDate(iso);
+  return parsed === null ? null : new Date(parsed.year, parsed.month - 1, parsed.day);
+}
+
+/** Whole calendar days from one ISO date to another (negative if `to` is earlier). DST-safe. */
+export function daysBetween(fromIso: string, toIso: string): number | null {
+  const from = parseIsoDate(fromIso);
+  const to = parseIsoDate(toIso);
+  if (from === null || to === null) return null;
+  const fromUtc = Date.UTC(from.year, from.month - 1, from.day);
+  const toUtc = Date.UTC(to.year, to.month - 1, to.day);
+  return Math.round((toUtc - fromUtc) / MS_PER_DAY);
+}
+
+/** Calendar days from today (local, per the clock's time) to an ISO date; 0 means today. */
+export function daysUntil(isoDate: string, nowMs: number): number | null {
+  return daysBetween(localIsoDate(nowMs), isoDate);
+}
+
+/** True if the ISO date is before today's local date. Invalid dates count as before (rejected). */
+export function isBeforeToday(isoDate: string, nowMs: number): boolean {
+  const days = daysUntil(isoDate, nowMs);
+  return days === null || days < 0;
+}

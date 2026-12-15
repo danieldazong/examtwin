@@ -1,4 +1,5 @@
 import { loadActiveField } from '@/config/activeField';
+import { systemClock } from '@/lib/clock';
 
 import { openAppDatabase } from './db/client';
 import type { AppDatabase } from './db/database';
@@ -26,6 +27,6 @@ export function runDeviceDiagnostics(): Promise<readonly DiagnosticResult[]> {
     openDatabase: getDatabase,
     migrations: bundledMigrations,
     expectedJournalMode: 'wal',
-    clock: () => Date.now(),
+    clock: systemClock,
   });
 }
