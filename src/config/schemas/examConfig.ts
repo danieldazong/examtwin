@@ -30,7 +30,10 @@ const domainSchema = z.strictObject({
 const examConfigObjectSchema = z.strictObject({
   id: slugSchema,
   field: slugSchema,
+  /** Short name, for example the exam's acronym (shown in the Home exam pill). */
   name: nonEmptyText(),
+  /** The exam's full title, shown in the exam picker (S16). */
+  fullName: nonEmptyText(),
   examBody: nonEmptyText(),
   format: z.enum(EXAM_FORMATS, `format must be one of: ${EXAM_FORMATS.join(', ')}`),
   totalQuestions: positiveInt,

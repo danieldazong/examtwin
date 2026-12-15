@@ -12,6 +12,7 @@ export const ptceExamConfig = {
   id: 'ptce',
   field: 'pharmacy',
   name: 'PTCE',
+  fullName: 'Pharmacy Technician Certification Exam',
   examBody: 'Pharmacy Technician Certification Board',
   format: 'fixed',
   totalQuestions: 90,

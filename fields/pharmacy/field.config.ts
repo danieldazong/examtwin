@@ -7,6 +7,7 @@ import type { FieldConfig } from '@/config/schemas/fieldConfig';
 export const pharmacyFieldConfig = {
   id: 'pharmacy',
   displayName: 'ExamTwin Pharmacy',
+  brandIcon: 'pharmacy',
   examIds: ['ptce'],
   entitlementId: 'pharmacy_full',
   productIds: {

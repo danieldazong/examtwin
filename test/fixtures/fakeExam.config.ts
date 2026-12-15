@@ -9,6 +9,7 @@ export const fakeExamConfig = {
   id: 'fake',
   field: 'fakefield',
   name: 'Fake Exam',
+  fullName: 'Fake Exam for Testing',
   examBody: 'Fake Exam Board',
   format: 'fixed',
   totalQuestions: 20,
@@ -47,6 +48,7 @@ export const fakeExamConfig = {
 export const fakeFieldConfig = {
   id: 'fakefield',
   displayName: 'Fake Field',
+  brandIcon: 'pharmacy',
   examIds: ['fake'],
   entitlementId: 'fakefield_full',
   productIds: {

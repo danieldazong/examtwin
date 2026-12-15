@@ -20,6 +20,14 @@ describe('examConfigSchema', () => {
     expect(problemsOf(fakeExamConfig)).toEqual([]);
   });
 
+  it('requires a non-empty full name for the exam picker', () => {
+    const { fullName: _omitted, ...withoutFullName } = validExam();
+    expect(problemsOf(withoutFullName)).toEqual([expect.stringMatching(/^fullName: /)]);
+    expect(problemsOf({ ...validExam(), fullName: '  ' })).toEqual([
+      expect.stringMatching(/^fullName: /),
+    ]);
+  });
+
   it('rejects domain scored counts that do not add up to total minus unscored', () => {
     const exam = validExam();
     exam.domains[0]!.scored = 11;

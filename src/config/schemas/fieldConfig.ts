@@ -16,6 +16,14 @@ const productIdsSchema = z.strictObject({
 });
 
 /**
+ * Brand marks a field may use in the app header (the exam picker design shows the field's icon
+ * next to the app name). Each name maps to a bundled icon in src/components/Icon.tsx; add a new
+ * name there and here when a new field needs one.
+ */
+export const FIELD_BRAND_ICONS = ['pharmacy'] as const;
+export type FieldBrandIcon = (typeof FIELD_BRAND_ICONS)[number];
+
+/**
  * Validates one field app config (D6). Objects are strict, so an unknown key (for example a
  * stray API key) is rejected: field configs hold public identifiers only, never secrets.
  */
@@ -23,6 +31,10 @@ export const fieldConfigSchema = z
   .strictObject({
     id: slugSchema,
     displayName: nonEmptyText(),
+    brandIcon: z.enum(
+      FIELD_BRAND_ICONS,
+      `brandIcon must be one of: ${FIELD_BRAND_ICONS.join(', ')}`,
+    ),
     examIds: z.array(slugSchema).min(1, 'a field must list at least one exam'),
     entitlementId: slugSchema,
     productIds: productIdsSchema,

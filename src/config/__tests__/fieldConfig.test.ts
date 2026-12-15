@@ -33,6 +33,12 @@ describe('fieldConfigSchema', () => {
     ]);
   });
 
+  it('rejects a brand icon that is not one of the bundled brand marks', () => {
+    expect(problemsOf({ ...fakeFieldConfig, brandIcon: 'rocket' })).toEqual([
+      'brandIcon: brandIcon must be one of: pharmacy',
+    ]);
+  });
+
   it('rejects an invalid support email', () => {
     expect(problemsOf({ ...fakeFieldConfig, supportEmail: 'not-an-email' })).toEqual([
       'supportEmail: supportEmail must be a valid email address',
