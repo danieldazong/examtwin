@@ -1,0 +1,107 @@
+import { Redirect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+
+import type { DiagnosticResult } from '@/data/diagnostics';
+import { runDeviceDiagnostics } from '@/data/deviceDiagnostics';
+import { devStrings } from '@/strings';
+
+/**
+ * Developer-only diagnostics (PROMPT 008). In a production build __DEV__ is false and this route
+ * only redirects home. Plain React Native components: no design system yet.
+ */
+export default function DiagnosticsRoute() {
+  if (!__DEV__) return <Redirect href="/" />;
+  return <DiagnosticsScreen />;
+}
+
+type State =
+  | { readonly kind: 'running' }
+  | { readonly kind: 'done'; readonly results: readonly DiagnosticResult[] }
+  | { readonly kind: 'error' };
+
+function DiagnosticsScreen() {
+  const [state, setState] = useState<State>({ kind: 'running' });
+  const [run, setRun] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    runDeviceDiagnostics().then(
+      (results) => {
+        if (active) setState({ kind: 'done', results });
+      },
+      () => {
+        if (active) setState({ kind: 'error' });
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [run]);
+
+  const runAgain = useCallback(() => {
+    setState({ kind: 'running' });
+    setRun((n) => n + 1);
+  }, []);
+
+  return (
+    <ScrollView contentContainerStyle={styles.container}>
+      <Text style={styles.title} accessibilityRole="header">
+        {devStrings.diagnosticsTitle}
+      </Text>
+      <Text style={styles.intro}>{devStrings.diagnosticsIntro}</Text>
+      {state.kind === 'running' ? <Text>{devStrings.running}</Text> : null}
+      {state.kind === 'error' ? <Text>{devStrings.couldNotRun}</Text> : null}
+      {state.kind === 'done' ? <Results results={state.results} /> : null}
+      <Pressable accessibilityRole="button" onPress={runAgain} style={styles.button}>
+        <Text style={styles.buttonText}>{devStrings.runAgain}</Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
+
+function Results({ results }: { readonly results: readonly DiagnosticResult[] }) {
+  const failed = results.filter((result) => !result.passed).length;
+  return (
+    <View>
+      <Text style={styles.summary}>
+        {failed === 0 ? devStrings.allPassed : devStrings.someFailed(failed)}
+      </Text>
+      {results.map((result) => (
+        <CheckRow key={result.id} result={result} />
+      ))}
+    </View>
+  );
+}
+
+function CheckRow({ result }: { readonly result: DiagnosticResult }) {
+  const reason = result.passed ? null : devStrings.reasons[result.reason];
+  const detail = [reason, result.detail].filter((part) => part !== null).join(' ');
+  return (
+    <View style={styles.row} testID={`check-${result.id}`}>
+      <Text style={[styles.badge, result.passed ? styles.pass : styles.fail]}>
+        {result.passed ? devStrings.pass : devStrings.fail}
+      </Text>
+      <View style={styles.rowText}>
+        <Text style={styles.label}>{devStrings.checks[result.id]}</Text>
+        {detail.length > 0 ? <Text style={styles.detail}>{detail}</Text> : null}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { padding: 24, paddingTop: 64, gap: 12 },
+  title: { fontSize: 24, fontWeight: '600' },
+  intro: { fontSize: 14 },
+  summary: { fontSize: 16, fontWeight: '600', marginBottom: 8 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingVertical: 8 },
+  badge: { fontWeight: '700', width: 48 },
+  pass: { color: '#1B7F3B' },
+  fail: { color: '#B3261E' },
+  rowText: { flex: 1 },
+  label: { fontSize: 15 },
+  detail: { fontSize: 13, opacity: 0.75 },
+  button: { marginTop: 16, padding: 12, borderWidth: 1, borderRadius: 8, alignItems: 'center' },
+  buttonText: { fontSize: 15 },
+});

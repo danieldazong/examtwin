@@ -25,7 +25,7 @@ export interface TestDatabase {
 }
 
 /**
- * A fresh in-memory database with foreign keys on and the real generated migrations applied
+ * A fresh in-memory database with WAL and foreign keys on and the real generated migrations applied
  * through the same migrate() function the phone uses (D19).
  */
 export async function createTestDatabase(): Promise<TestDatabase> {
@@ -53,6 +53,8 @@ export async function applyMigrations(db: AppDatabase, migrations: BundledMigrat
 export async function createTestDatabaseAt(count: number): Promise<TestDatabase> {
   const SQL = await loadSqlJs();
   const raw = new SQL.Database();
+  // The same connection settings as openAppDatabase on the phone.
+  raw.run('PRAGMA journal_mode = WAL;');
   raw.run('PRAGMA foreign_keys = ON;');
   const db = drizzleSqlJs(raw, { schema });
   await applyMigrations(db, firstMigrations(count));
