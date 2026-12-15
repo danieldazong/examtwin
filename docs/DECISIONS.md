@@ -3,18 +3,20 @@
 All decisions below were approved by the owner. Source: PRD section 13 and 13.1. Do not contradict
 them; if one looks wrong, raise it and ask.
 
-| ID           | Date       | Status                         |
-| ------------ | ---------- | ------------------------------ |
-| D1-D12, 13.1 | 2026-12-11 | Approved                       |
-| A10          | 2026-12-14 | Decided (no cost)              |
-| A9           | 2026-12-15 | Approved (owner)               |
-| D13, D14     | 2026-12-14 | Approved                       |
-| D15, D16     | 2026-12-14 | Approved                       |
-| D17, D18     | 2026-12-15 | Approved                       |
-| D19, D20     | 2026-12-15 | Approved                       |
-| D21          | 2026-12-15 | Approved (owner)               |
-| D22-D25      | 2026-12-15 | Approved                       |
-| D26-D28      | 2026-12-15 | Approved (owner, PROMPT 009.1) |
+| ID           | Date       | Status                                 |
+| ------------ | ---------- | -------------------------------------- |
+| D1-D12, 13.1 | 2026-12-11 | Approved                               |
+| A10          | 2026-12-14 | Decided (no cost)                      |
+| A9           | 2026-12-15 | Approved (owner)                       |
+| D13, D14     | 2026-12-14 | Approved                               |
+| D15, D16     | 2026-12-14 | Approved                               |
+| D17, D18     | 2026-12-15 | Approved                               |
+| D19, D20     | 2026-12-15 | Approved                               |
+| D21          | 2026-12-15 | Approved (owner)                       |
+| D22-D25      | 2026-12-15 | Approved                               |
+| D26-D28      | 2026-12-15 | Approved (owner, PROMPT 009.1)         |
+| D29-D31      | 2026-12-15 | Specified (PROMPT 010), pending review |
+| D32          | 2026-12-15 | Approved (owner, during PROMPT 010)    |
 
 ## D1. Only free content ships in the app
 
@@ -329,3 +331,39 @@ them; if one looks wrong, raise it and ask.
      exception in the contrast test.
 - Rule: any border or outline that carries meaning (for example the review grid's unanswered state
   in M4) must reach 3:1 against its background or have a second cue, such as an icon or text.
+
+## D29. Single clock source, enforced by lint
+
+- Date: 2026-12-15. Status: Specified in PROMPT 010, pending review.
+- Decision: `src/lib/clock.ts` is the only app file that reads the device time. Everything else
+  receives a `Clock` (through `useServices()` in screens). ESLint forbids `Date.now()`,
+  `new Date()` with no arguments and `Math.random()` in `src` outside that file and tests. Ids come
+  from the expo-crypto uuid generator (`src/data/ids.ts`). Local dates use `src/lib/dates.ts`.
+- Reason: Deterministic tests (fake clocks, including around local midnight) and one place to
+  reason about time (D15, D24).
+
+## D30. First launch goes straight to the exam picker
+
+- Date: 2026-12-15. Status: Specified in PROMPT 010, pending review.
+- Decision: With no current exam, the app opens the exam picker (S16); otherwise the tabs. The
+  three onboarding cards of S1 are dropped for v1 because they were never designed.
+- Reason: The fastest path to a first question (PRD section 4) with only approved designs.
+
+## D31. Coming-soon exams hidden in v1
+
+- Date: 2026-12-15. Status: Specified in PROMPT 010, pending review.
+- Decision: The exam picker lists only the exams in the active field config. "Coming soon" cards
+  and "Notify me" from the design are not shown in v1 (deferred to v1.1 with `exam_interest`,
+  13.1).
+- Reason: No promises about exams that cannot be chosen, and no data collection without a backend.
+
+## D32. Home header: Settings gear, exam pill and countdown rules
+
+- Date: 2026-12-15. Status: Approved (owner, during PROMPT 010).
+- Decision: The Home header is the one in design/home (exam pill on the left, countdown pill) plus
+  a gear "settings" icon button (44 pt, label "Settings") that opens Settings. No person icon:
+  there are no accounts in v1. The exam pill opens the exam picker in change mode and returns to
+  Home; its label is "Current exam: <short name>. Change exam". Countdown pill, by the injected
+  clock and the user's local date: no date: hidden; today: "Exam today"; 1 day: "1 day to your
+  exam"; N days: "N days to your exam"; date passed: hidden.
+- Reason: PRD S2 asks for an icon to Settings that the design lacks; the owner chose a gear.

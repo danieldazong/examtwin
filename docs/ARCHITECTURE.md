@@ -354,6 +354,58 @@ home screen links to it only in development builds.
 `test/theme/contrast.test.ts` checks every intended token pair against WCAG 2.2 minimums. Design
 pairs that fail are reported to the owner, not changed (see docs/DEVELOPMENT_STATUS.md).
 
+## App shell (built in PROMPT 010)
+
+### Start-up sequence
+
+`src/app/_layout.tsx` keeps the splash screen up and runs, in order:
+
+1. Fonts (`useAppFonts`, D27): loaded, or system fonts after an error or 4 s.
+2. `loadActiveField()`: the field config and its exams, validated with zod.
+3. `openAppData()` (src/data): opens the database, applies migrations and builds the repositories
+   and the exam session service on that one connection.
+4. The service container is built and provided (`ServicesProvider`).
+5. The splash screen hides, in every outcome.
+
+The sequence after fonts is `bootstrap()` in `src/bootstrap/bootstrap.ts`; it never throws.
+An invalid config shows a fatal screen with a safe message and no retry. A database open or
+migration failure shows an error screen with Retry, which runs the sequence again. Error details
+and logs appear only in development builds; production shows no stack traces, file paths or driver
+messages.
+
+### Service container
+
+`useServices()` (`src/bootstrap`) is the only way screens reach app services: the clock (D29), the
+uuid generator (expo-crypto), the field and exam configs (`getExamConfig`), the access policy
+(D25), the repositories and the exam session service bound to the opened database, the
+diagnostics runner and, in development builds only, `resetLocalData` (null in production).
+Screens never import `src/data/db` (D20, enforced by lint). Tests build the same container over an
+in-memory database (`test/helpers/appServices.ts`).
+
+### Clock (D29)
+
+`src/lib/clock.ts` is the only file in `src` that reads the device time. ESLint forbids
+`Date.now()`, `new Date()` without arguments and `Math.random()` everywhere else in `src`
+(tests excepted). Local calendar dates (exam date, countdown, "today") use `src/lib/dates.ts`,
+which works on the injected clock's time in the user's time zone.
+
+### Navigation map
+
+```
+/ (index)                first-run routing: no current exam -> /exam-picker, else -> /home
+/exam-picker             S16 exam picker; ?mode=change pre-selects and returns (Settings, Home)
+/(tabs)                  bottom tabs
+  /home                  S2: header (exam pill, countdown, Settings gear), placeholder content
+  /exams /practice /flashcards /progress   placeholders
+/settings                S14 (provisional): exam, date, about, Developer (dev builds only)
+/dev/diagnostics         developer only (redirects home in production)
+/dev/components          developer only (redirects home in production)
+```
+
+Route files in `src/app` stay thin; screen components live in `src/screens`. "Reset local data"
+closes and deletes the database, runs start-up again and remounts the navigator, so the app
+restarts at first-run routing.
+
 ## Development content (D18)
 
 `exams/ptce/dev/` holds 90 AI-drafted PTCE-style questions (`dev-questions.json`) and one full

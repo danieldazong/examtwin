@@ -2,9 +2,12 @@
 
 - Current milestone: M3 Design system and app shell. M2 Local data layer is complete (owner
   device check passed on 2026-12-15: all 7 Diagnostics checks PASS in Expo Go).
-- Last prompt completed: PROMPT 009.1 (flaky test fix and contrast decisions). PROMPT 009 and
-  009.1 were approved and merged to `main` by fast-forward (2026-12-15). The owner's gallery check
-  passed on the phone on 2026-12-15: the M3 design system is confirmed on a device.
+- Last prompt completed: PROMPT 010 (app shell: start-up, navigation, exam picker and Settings),
+  on branch `prompt-010-app-shell`. Pushed, not merged; awaiting review, CI and the owner's phone
+  check (screenshots of the picker, tabs and Settings).
+- PROMPT 009 and 009.1 were approved and merged to `main` by fast-forward (2026-12-15). The
+  owner's gallery check passed on the phone on 2026-12-15: the M3 design system is confirmed on a
+  device.
 - PROMPT 008 (exam session service, outbox and device proof) was approved with conditions (see
   "Carried items from reviews") and merged to `main` by fast-forward.
 - PROMPT 007 (local database foundation) was approved with conditions (carried into PROMPT 008,
@@ -18,17 +21,18 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next prompt: PROMPT 010 (app shell: start-up, navigation, exam picker and Settings), in progress
-  on `prompt-010-app-shell`.
+- Next prompt: PROMPT 011, after the PROMPT 010 review and the owner's phone check.
 - Last updated: 2026-12-15
 
 ## State
 
 - Expo SDK 58 app with Expo Router (`src/app`), TypeScript strict plus `noUncheckedIndexedAccess`,
   `@/*` alias to `src/*`.
-- One placeholder route showing "ExamTwin", plus two developer-only screens linked from it only
-  when `__DEV__` is true: Diagnostics (`src/app/dev/diagnostics.tsx`, PROMPT 008) and the component
-  gallery (`src/app/dev/components.tsx`, PROMPT 009). No backend, no real screens yet.
+- App shell (PROMPT 010): start-up sequence (splash, fonts, config, database, service container)
+  with fatal-config and database-error screens; `useServices()`; first-run routing to the exam
+  picker (S16); five tabs (Home header built, other content placeholders); Settings (S14,
+  provisional) with a developer section (Diagnostics, component gallery, Reset local data) only in
+  development builds. Single clock source enforced by lint (D29). No backend, no exam screens yet.
 - Design system (PROMPT 009): semantic colour tokens, type scale, spacing, radii, elevation and
   motion (`src/theme`, D26), one light theme with `ThemeProvider` and `useTheme()`; bundled fonts
   Red Hat Text, Instrument Sans and Spline Sans Mono loaded behind the splash screen with a
@@ -77,6 +81,14 @@
 - Not set up yet: EAS, Supabase, RevenueCat, Sentry, PostHog, Zustand, Maestro, sync.
 
 ## Known issues
+
+- PROMPT 010: Home re-reads the clock when it comes into focus, not while it stays open: the
+  countdown updates at midnight only after leaving and returning to Home (or reopening the app).
+- PROMPT 010: Settings strings (including "Reset local data") are in the production bundle, like
+  the gallery's; the features are unreachable there (`resetLocalData` is null and the section is
+  hidden when `__DEV__` is false). Removing dev code from release builds is an M11 item.
+- PROMPT 010: the picker and Settings save with two repository calls (current exam, then date), not
+  one transaction; if the second fails the screen says so and the user can try again.
 
 - Contrast (D28): the owner decided the three failing design pairs on 2026-12-15 (radio icon uses
   `onSurfaceVariant`; yellow progress only with a visible value; hairline borders decorative). See
@@ -202,4 +214,9 @@ Still open:
 
 ## Pending owner decisions
 
-- None. (A9 was approved on 2026-12-15: light mode only in v1, dark mode in v1.1.)
+- "Step 1 of 2" in the exam picker design (PROMPT 010 report, section 9): the step indicator is
+  not shown until the owner chooses an option.
+- D29 to D31 (PROMPT 010): pending review.
+- PROMPT 010 additions to confirm: the exam body line on each picker card (PRD 170), the back
+  button in the picker's change mode, the dropped "We'll set a daily study goal" sentence (no such
+  feature), the exam `fullName` and field `brandIcon` config keys, and Settings' provisional layout.

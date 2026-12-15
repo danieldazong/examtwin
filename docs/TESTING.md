@@ -316,6 +316,23 @@ references the dev content.
   `__DEV__` is false and shows every section in development.
 - **On the phone:** only the owner's gallery check proves fonts, icons and SVG render on a device.
 
+## App shell tests (PROMPT 010)
+
+- **Start-up:** `test/bootstrap/bootstrap.test.tsx` runs `bootstrap()` and `AppBootstrap` with fake
+  dependencies: success, fatal config (no retry, details in development only), database failure and
+  Retry, splash hidden in every outcome, Reset only in development builds.
+- **Routes:** `test/app/renderApp.tsx` renders the real route files with expo-router's
+  `renderRouter` under the real start-up sequence, over an in-memory database
+  (`test/helpers/appServices.ts`: a fake field with two exams and a clock the test moves). Used by
+  `routingAndPicker.test.tsx` and `tabsHomeSettings.test.tsx`.
+- **Native date picker:** mocked in those files as a View that keeps its props;
+  `test/app/datePickerMock.ts` "chooses" or dismisses a date.
+- **Dates and midnight:** build instants with `new Date(y, m - 1, d, h, min, s)` (local time) so
+  tests hold in any time zone. Inside `waitFor`, use synchronous queries (`getBy...`), never
+  `findBy...`: nested async queries overlap `act()` and the console guard fails the test.
+- **Lint rules:** the clock rule (D29) and the storage boundary (D20) were proven with temporary
+  violations (PROMPT 010 report, section 14).
+
 ## Current status
 
 M1: unit tests for the config schemas, `validateQuestionForExam` and the loader
@@ -323,5 +340,6 @@ M1: unit tests for the config schemas, `validateQuestionForExam` and the loader
 (`test/engine`, `src/engine/__tests__`), and the development content guard (`test/content`).
 M2: the local database migrations and repositories (`test/data`, `src/data/__tests__`), the
 outbox, the exam session service and the diagnostics (`test/data`, `test/app`).
-M3: the theme, contrast checks and components (`test/theme`, `test/components`, `test/app`).
+M3: the theme, contrast checks and components (`test/theme`, `test/components`, `test/app`);
+the app shell: start-up, routing, picker, tabs and Settings (`test/bootstrap`, `test/app`).
 Maestro and SQL tests are not set up yet.

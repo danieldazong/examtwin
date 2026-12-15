@@ -7,6 +7,16 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- App shell (PROMPT 010): start-up sequence with fatal-config and database-error screens, the
+  service container (`useServices()`), first-run routing to the exam picker, five tabs, the Home
+  header (exam pill, countdown, Settings gear), the exam picker (S16) with an optional exam date,
+  and provisional Settings (S14) with a developer-only section and Reset local data.
+- Single clock source enforced by lint, and local calendar date helpers (D29) (PROMPT 010).
+- Config: exam `fullName` and field `brandIcon` (PROMPT 010).
+- Dependency: `@react-native-community/datetimepicker` 9.2.1, for the optional exam date
+  (PROMPT 010).
+- Decisions D29 to D32 (PROMPT 010).
+
 - Console guard: any unexpected `console.error` or `console.warn` fails the test; tests opt in
   with `allowConsole()` (PROMPT 009.1).
 - `scripts/repeat-tests.mjs` runs the whole suite many times and reports every failure, to find
@@ -94,6 +104,11 @@ All notable changes to this project are recorded here. The format follows
 - `.gitignore` covering env files, signing keys and certificates.
 
 ### Changed
+
+- The placeholder home screen is gone; its developer links moved to Settings > Developer, and
+  Diagnostics runs through the service container (PROMPT 010).
+- Device diagnostics open and close their own connection per run (PROMPT 010).
+- A9 approved: light mode only in v1; the PRD now lists dark mode for v1.1 (PROMPT 010).
 
 - Owner contrast decisions (D28, PROMPT 009.1): the yellow (`accent`) `ProgressBar` needs a
   visible `valueLabel` and the accent `ProgressRing` visible centre content (type errors
