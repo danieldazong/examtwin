@@ -12,6 +12,37 @@ const CLOCK_MESSAGE =
 const RANDOM_MESSAGE =
   'Math.random is not allowed in src (D29). Use the injected id generator (src/data/ids.ts).';
 
+const STORAGE_PATTERN = {
+  group: [
+    'expo-sqlite',
+    'expo-sqlite/*',
+    'drizzle-orm',
+    'drizzle-orm/*',
+    '@/data/db',
+    '@/data/db/*',
+    '**/data/db',
+    '**/data/db/*',
+  ],
+  message: STORAGE_IMPORT_MESSAGE,
+};
+
+/**
+ * PROMPT 010.1: icons are drawn only by src/components/Icon.tsx, from the one bundled icon font
+ * (MaterialIcons). Any other family's font is not bundled and draws broken glyphs on a phone.
+ */
+const ICON_PATTERN = {
+  group: [
+    '@expo/vector-icons',
+    '@expo/vector-icons/*',
+    'react-native-vector-icons',
+    'react-native-vector-icons/*',
+    '@react-native-vector-icons/*',
+    'expo-symbols',
+  ],
+  message:
+    'Icons are only drawn by src/components/Icon.tsx. Use <Icon name="..." /> with a semantic name.',
+};
+
 module.exports = defineConfig([
   expoConfig,
   prettierRecommended,
@@ -27,33 +58,30 @@ module.exports = defineConfig([
       'src/data/db/migrations/**',
     ],
   },
+  // no-restricted-imports: in flat config a later block replaces this rule rather than adding to
+  // it, so each block below lists every restriction that applies to its files.
   {
     // D20: expo-sqlite, drizzle-orm and src/data/db are only imported inside src/data (and by the
-    // data layer's own tests in test/data).
+    // data layer's own tests in test/data). Outside src, only the storage rule applies.
     files: ['**/*.{js,jsx,ts,tsx}'],
-    ignores: ['src/data/**', 'test/data/**'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: [
-                'expo-sqlite',
-                'expo-sqlite/*',
-                'drizzle-orm',
-                'drizzle-orm/*',
-                '@/data/db',
-                '@/data/db/*',
-                '**/data/db',
-                '**/data/db/*',
-              ],
-              message: STORAGE_IMPORT_MESSAGE,
-            },
-          ],
-        },
-      ],
-    },
+    ignores: ['src/**', 'test/data/**'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [STORAGE_PATTERN] }] },
+  },
+  {
+    // In src (outside src/data): no storage modules, and icons only through Icon.tsx (PROMPT 010.1).
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
+    ignores: ['src/data/**', 'src/components/Icon.tsx'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [STORAGE_PATTERN, ICON_PATTERN] }] },
+  },
+  {
+    // src/data may use storage, but not icon libraries.
+    files: ['src/data/**/*.{js,jsx,ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [ICON_PATTERN] }] },
+  },
+  {
+    // Icon.tsx is the one file that imports the icon library; storage is still off limits.
+    files: ['src/components/Icon.tsx'],
+    rules: { 'no-restricted-imports': ['error', { patterns: [STORAGE_PATTERN] }] },
   },
   {
     // D29: one clock source. Date.now(), new Date() with no arguments and Math.random() are
