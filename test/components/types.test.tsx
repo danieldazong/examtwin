@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { Card, IconButton, Text } from '@/components';
+import { Card, IconButton, ProgressBar, ProgressRing, Text } from '@/components';
 
 /*
  * Type-level checks. They are proven by `npm run typecheck` (tsc): if one of the marked lines ever
@@ -22,6 +22,21 @@ function typeChecks(): void {
       {null}
     </Card>
   );
+
+  // D28: a yellow (accent) bar or ring must show its value as visible text.
+  // @ts-expect-error an accent ProgressBar needs a valueLabel
+  void (<ProgressBar value={0.4} label="Done" tone="accent" />);
+  void (<ProgressBar value={0.4} label="Done" tone="accent" valueLabel="40%" />);
+  void (<ProgressBar value={0.4} label="Done" />);
+  void (<ProgressBar value={0.4} label="Done" tone="success" />);
+  // @ts-expect-error an accent ProgressRing needs visible centre content
+  void (<ProgressRing value={0.4} label="Done" tone="accent" />);
+  void (
+    <ProgressRing value={0.4} label="Done" tone="accent">
+      <Text>40%</Text>
+    </ProgressRing>
+  );
+  void (<ProgressRing value={0.4} label="Done" />);
 
   // Only semantic icon names and colour tokens are accepted, never raw values.
   // @ts-expect-error not one of our icon names

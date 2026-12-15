@@ -40,6 +40,8 @@ export const devStrings = {
     progressBar: (tone: string) => `Sample ${tone} progress, 38 percent`,
     ringLabel: 'Sample score, 78 percent',
     ringValue: '78%',
+    progressValue: '38%',
+    ringSmallValue: '48%',
     cardTitle: 'Elevated card',
     cardBody: 'White card on the light canvas with a hairline border.',
     heroTitle: 'Hero card',

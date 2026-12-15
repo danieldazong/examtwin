@@ -6,20 +6,36 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { clampProgress, type ProgressTone } from './ProgressBar';
 
-export interface ProgressRingProps {
+interface ProgressRingBaseProps {
   /** Progress from 0 to 1; values outside are clamped. */
   readonly value: number;
   /** What the ring shows, for screen readers (for example "Score 78 percent"). */
   readonly label: string;
-  readonly tone?: ProgressTone;
   /** Diameter in points. Defaults to 160 (results); the home readiness ring is 64. */
   readonly size?: number;
   /** Stroke width in points. Defaults to size / 12. */
   readonly strokeWidth?: number;
-  /** Content in the middle (for example the percentage). */
-  readonly children?: ReactNode;
   readonly testID?: string;
 }
+
+/**
+ * As for ProgressBar (D28, owner decision 2026-12-15): the yellow (accent) ring on the grey track
+ * is below 3:1, so an accent ring must show its value as visible text in the middle. An accent
+ * ring without children is a type error.
+ */
+export type ProgressRingProps = ProgressRingBaseProps &
+  (
+    | {
+        readonly tone: 'accent';
+        /** The value as visible text in the middle (for example "48%"). Required for accent. */
+        readonly children: ReactNode;
+      }
+    | {
+        readonly tone?: Exclude<ProgressTone, 'accent'>;
+        /** Content in the middle (for example the percentage). */
+        readonly children?: ReactNode;
+      }
+  );
 
 /** The circular score and readiness ring of the designs, drawn with react-native-svg. */
 export function ProgressRing({

@@ -149,7 +149,12 @@ function ComponentGallery() {
       <Section title={g.sections.progress}>
         <ProgressBar value={0.38} label={g.progressBar('primary')} size="sm" square />
         <ProgressBar value={0.38} label={g.progressBar('primary')} size="lg" />
-        <ProgressBar value={0.38} label={g.progressBar('accent')} tone="accent" />
+        <ProgressBar
+          value={0.38}
+          label={g.progressBar('accent')}
+          tone="accent"
+          valueLabel={g.progressValue}
+        />
         <ProgressBar value={0.38} label={g.progressBar('success')} tone="success" />
         <Row>
           <ProgressRing value={0.78} label={g.ringLabel}>
@@ -157,7 +162,11 @@ function ComponentGallery() {
               {g.ringValue}
             </Text>
           </ProgressRing>
-          <ProgressRing value={0.48} label={g.ringLabel} tone="accent" size={64} strokeWidth={6} />
+          <ProgressRing value={0.48} label={g.ringLabel} tone="accent" size={64} strokeWidth={6}>
+            <Text variant="monoSm" color="primary">
+              {g.ringSmallValue}
+            </Text>
+          </ProgressRing>
         </Row>
       </Section>
 

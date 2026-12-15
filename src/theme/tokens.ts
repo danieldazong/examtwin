@@ -19,6 +19,7 @@ export interface ColorTokens {
   readonly onSurface: string;
   readonly onSurfaceVariant: string;
   readonly outline: string;
+  /** Decorative only: 1.70:1 on white, too low for meaningful icons or borders (D28). */
   readonly outlineStrong: string;
   readonly success: string;
   readonly onSuccess: string;

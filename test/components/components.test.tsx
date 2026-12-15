@@ -196,6 +196,25 @@ describe('ProgressBar and ProgressRing', () => {
     expect(screen.getByLabelText('Not a number').props.accessibilityValue.now).toBe(0);
   });
 
+  it('shows a visible value label beside the bar and gives it to screen readers', async () => {
+    await renderWithTheme(
+      <ProgressBar value={0.38} label="Pharmacology" tone="accent" valueLabel="38%" testID="acc" />,
+    );
+    const bar = screen.getByRole('progressbar', { name: 'Pharmacology' });
+    expect(bar.props.accessibilityValue).toEqual({ min: 0, max: 100, now: 38, text: '38%' });
+    expect(screen.getByText('38%', { includeHiddenElements: true })).toBeTruthy();
+    expect(flat(screen.getByTestId('acc-fill').props.style).backgroundColor).toBe(
+      lightColors.accent,
+    );
+  });
+
+  it('uses the navy fill by default, for bars without a visible value', async () => {
+    await renderWithTheme(<ProgressBar value={0.5} label="Question 45 of 90" testID="def" />);
+    expect(flat(screen.getByTestId('def-fill').props.style).backgroundColor).toBe(
+      lightColors.primary,
+    );
+  });
+
   it('draws the ring arc for the value and shows its centre content', async () => {
     await renderWithTheme(
       <ProgressRing value={0.78} label="Score 78 percent" size={120} strokeWidth={10} testID="ring">

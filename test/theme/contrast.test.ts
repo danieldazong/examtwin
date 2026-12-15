@@ -7,8 +7,8 @@ import { lightColors, type ColorTokens } from '@/theme/tokens';
  * - text: normal text, needs 4.5:1 (1.4.3)
  * - large: large text (18.66 px bold or 24 px and up), needs 3:1
  * - icon: meaningful icons and other graphics, need 3:1 (1.4.11)
- * Pairs that fail in the approved design are listed in KNOWN_FAILURES and reported to the owner;
- * the design colours are not changed without approval.
+ * Design pairs below the minimum may only be listed in ACCEPTED_EXCEPTIONS, with the owner's
+ * approval and a reason (D28). Any other failing pair fails this test.
  */
 
 type Token = keyof ColorTokens;
@@ -45,25 +45,33 @@ const PAIRS: readonly (readonly [Token, Token, Kind, string])[] = [
   ['success', 'successContainer', 'icon', 'check icon on a correct option'],
   ['error', 'errorContainer', 'icon', 'cross icon on a wrong option'],
   ['primary', 'surfaceCard', 'icon', 'navy icons on cards'],
-  ['onSurfaceVariant', 'surfaceCard', 'icon', 'grey icons on cards'],
+  [
+    'onSurfaceVariant',
+    'surfaceCard',
+    'icon',
+    'grey icons on cards, and the unselected radio icon on paywall plan cards (D28)',
+  ],
   ['accent', 'primary', 'icon', 'timer icon on the hero card'],
   ['streak', 'streakContainer', 'icon', 'fire icon in the streak badge'],
   ['primary', 'outline', 'icon', 'navy progress fill on its track'],
   ['success', 'outline', 'icon', 'green score ring on its track'],
-  ['outlineStrong', 'surfaceCard', 'icon', 'unselected radio icon (paywall plans)'],
-  ['accent', 'outline', 'icon', 'yellow progress fill on its track'],
+  ['error', 'outline', 'icon', 'red progress fill on its track'],
+  ['accent', 'outline', 'icon', 'yellow progress fill on its track (needs a visible value label)'],
   ['outline', 'surfaceCard', 'icon', 'hairline borders of cards and options'],
 ];
 
 /**
- * Design pairs below the minimum, reported to the owner with a proposed adjustment (see the
- * PROMPT 009 report and docs/DEVELOPMENT_STATUS.md). Do not add to this list without approval.
+ * Pairs below the minimum that the owner accepted on 2026-12-15 (D28), each with its reason.
+ * Do not add to this list without the owner's approval and a new D28 entry.
  */
-const KNOWN_FAILURES: readonly string[] = [
-  'outlineStrong/surfaceCard',
-  'accent/outline',
-  'outline/surfaceCard',
-];
+const ACCEPTED_EXCEPTIONS: Readonly<Record<string, string>> = {
+  'accent/outline':
+    'The yellow fill is only allowed when the bar or ring also shows its value as visible text, so ' +
+    'the graphic is not the only way to read it. Enforced by the ProgressBar and ProgressRing types.',
+  'outline/surfaceCard':
+    'Hairline borders of cards and options are decorative: the content and shadow identify them. A ' +
+    'border that carries meaning must reach 3:1 or have a second cue such as an icon or text.',
+};
 
 function channel(value: number): number {
   const c = value / 255;
@@ -86,6 +94,13 @@ function contrastRatio(foreground: string, background: string): number {
 
 const key = (fg: Token, bg: Token) => `${fg}/${bg}`;
 
+/** The pairs below their minimum, as "fg/bg", in list order. */
+function failingPairs(pairs: readonly (readonly [Token, Token, Kind, string])[]): string[] {
+  return pairs
+    .filter(([fg, bg, kind]) => contrastRatio(lightColors[fg], lightColors[bg]) < MINIMUM[kind])
+    .map(([fg, bg]) => key(fg, bg));
+}
+
 describe('WCAG contrast of the light theme tokens (D28)', () => {
   it('computes known reference ratios', () => {
     expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
@@ -93,18 +108,26 @@ describe('WCAG contrast of the light theme tokens (D28)', () => {
     expect(contrastRatio('#777777', '#FFFFFF')).toBeCloseTo(4.48, 2);
   });
 
-  it.each(PAIRS.filter(([fg, bg]) => !KNOWN_FAILURES.includes(key(fg, bg))))(
+  it.each(PAIRS.filter(([fg, bg]) => !(key(fg, bg) in ACCEPTED_EXCEPTIONS)))(
     '%s on %s (%s: %s) meets the minimum',
     (fg, bg, kind) => {
       expect(contrastRatio(lightColors[fg], lightColors[bg])).toBeGreaterThanOrEqual(MINIMUM[kind]);
     },
   );
 
-  it('fails only on the known design pairs awaiting an owner decision', () => {
-    const failing = PAIRS.filter(
-      ([fg, bg, kind]) => contrastRatio(lightColors[fg], lightColors[bg]) < MINIMUM[kind],
-    ).map(([fg, bg]) => key(fg, bg));
-    expect(failing).toEqual([...KNOWN_FAILURES]);
+  it('fails only on the accepted exceptions, each still listed and still failing', () => {
+    expect(failingPairs(PAIRS)).toEqual(Object.keys(ACCEPTED_EXCEPTIONS));
+  });
+
+  it('gives every accepted exception a reason', () => {
+    for (const reason of Object.values(ACCEPTED_EXCEPTIONS))
+      expect(reason.length).toBeGreaterThan(40);
+  });
+
+  it('would catch a new failing pair that is not an accepted exception', () => {
+    const withNewFailure = [...PAIRS, ['outlineStrong', 'surfaceCard', 'icon', 'example'] as const];
+    expect(failingPairs(withNewFailure)).not.toEqual(Object.keys(ACCEPTED_EXCEPTIONS));
+    expect(failingPairs(withNewFailure)).toContain('outlineStrong/surfaceCard');
   });
 
   it('lists no pair twice', () => {
