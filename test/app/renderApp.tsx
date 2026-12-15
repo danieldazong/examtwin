@@ -11,9 +11,11 @@ import ProgressTab from '@/app/(tabs)/progress';
 import GalleryRoute from '@/app/dev/components';
 import DiagnosticsRoute from '@/app/dev/diagnostics';
 import ExamPickerRoute from '@/app/exam-picker';
+import ExamRoute from '@/app/exam/[attemptId]';
 import Index from '@/app/index';
 import PaywallRoute from '@/app/paywall';
 import SettingsRoute from '@/app/settings';
+import SimulationIntroRoute from '@/app/simulation/[number]';
 import { AppBootstrap } from '@/bootstrap/AppBootstrap';
 import type { BootstrapDeps } from '@/bootstrap/bootstrap';
 
@@ -44,6 +46,8 @@ export async function renderApp(options: TestDepsOptions & { readonly initialUrl
       'exam-picker': ExamPickerRoute,
       settings: SettingsRoute,
       paywall: PaywallRoute,
+      'simulation/[number]': SimulationIntroRoute,
+      'exam/[attemptId]': ExamRoute,
       '(tabs)/_layout': TabsLayout,
       '(tabs)/home': HomeTab,
       '(tabs)/exams': ExamsTab,

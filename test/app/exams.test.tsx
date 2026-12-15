@@ -6,8 +6,7 @@ import { ExamsView, formatScore, rowLabel, type ExamsViewProps } from '@/screens
 import { appStrings, componentStrings } from '@/strings';
 
 import { Themed } from '../components/renderWithTheme';
-import { ptceDevContent } from '../helpers/appServices';
-import { renderApp } from './renderApp';
+import { examsRow, openExams } from './examsFlow';
 
 const s = appStrings.exams;
 const globals = globalThis as unknown as { __DEV__: boolean };
@@ -16,34 +15,7 @@ afterEach(() => {
   globals.__DEV__ = originalDev;
 });
 
-/** Opens the Exams tab with the PTCE config, after loading its development content if asked. */
-async function openExams(
-  options: { readonly devContent?: boolean; readonly accessPolicy?: AccessPolicy } = {},
-) {
-  const app = await renderApp({
-    field: 'pharmacy',
-    seed: { examId: 'ptce' },
-    devContent: ptceDevContent,
-    ...(options.accessPolicy === undefined ? {} : { accessPolicy: options.accessPolicy }),
-  });
-  if (options.devContent === true) {
-    await fireEvent.press(await screen.findByTestId('home-settings'));
-    await fireEvent.press(
-      await screen.findByRole('button', { name: appStrings.settings.loadDevContent }),
-    );
-    await waitFor(() =>
-      expect(screen.getByTestId('settings-dev-result').props.children).toBe(
-        'Loaded 90 questions and 1 form',
-      ),
-    );
-    await fireEvent.press(screen.getByTestId('settings-back'));
-  }
-  await fireEvent.press(await screen.findByTestId('tab-button-exams'));
-  expect(await screen.findByTestId('tab-exams')).toBeTruthy();
-  return app;
-}
-
-const row = (n: number) => screen.getByTestId(`exams-row-${n}`);
+const row = examsRow;
 
 describe('Exams tab (S3) with development content', () => {
   it('shows one row per simulation in the config (40 for the PTCE), each with a state', async () => {

@@ -66,6 +66,11 @@ export interface TestDepsOptions {
   readonly field?: 'fake' | 'pharmacy';
   /** Saved before start-up, as if chosen on an earlier run. */
   readonly seed?: { readonly examId: string; readonly examDate?: string | null };
+  /**
+   * Loads devContent through the real development content service before start-up, as if
+   * Settings > Developer had loaded it on an earlier run (faster than going through the screen).
+   */
+  readonly preloadDevContent?: boolean;
 }
 
 /** Start-up dependencies over a fresh in-memory database. deleteData empties it again. */
@@ -83,14 +88,28 @@ export async function createTestBootstrapDeps(options: TestDepsOptions = {}) {
     const { examDate = null } = options.seed;
     if (examDate !== null) seeded.userExams.setExamDate(options.seed.examId, examDate, clock());
   }
+  const loaded =
+    options.field === 'pharmacy'
+      ? loadFieldConfig('pharmacy', defaultRegistries)
+      : loadFieldConfig('fakefield', testRegistries);
+  if (options.preloadDevContent === true) {
+    const byId = new Map(loaded.exams.map((exam) => [exam.id, exam]));
+    const data = createAppData(db, {
+      clock,
+      newId: sequentialUuids(),
+      getExamConfig: (examId) => byId.get(examId),
+      accessPolicy: freeFormsOnlyPolicy,
+      isDev: true,
+      devContentBundle: options.devContent,
+    });
+    if (data.devContent === null) throw new Error('test set-up: no development content service');
+    data.devContent.load();
+  }
   const deleteData = jest.fn(async (_opened: OpenedAppData) => {
     raw.run('DELETE FROM user_exams;');
   });
   const deps: BootstrapDeps = {
-    loadField: () =>
-      options.field === 'pharmacy'
-        ? loadFieldConfig('pharmacy', defaultRegistries)
-        : loadFieldConfig('fakefield', testRegistries),
+    loadField: () => loaded,
     openData: async (dataDeps) => ({
       ...createAppData(
         db,
