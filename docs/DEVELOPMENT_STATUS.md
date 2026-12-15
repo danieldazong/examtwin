@@ -1,8 +1,9 @@
 # Development status
 
 - Current milestone: M2 Local data layer. M1 Domain and exam engine is complete (PROMPT 006).
-- Last prompt completed: PROMPT 007 (local database foundation). CI passed on the branch; the owner
-  approved it; merged to `main` by fast-forward.
+- Last prompt completed: PROMPT 007 (local database foundation). CI passed on the branch and on
+  `main`; merged to `main` by fast-forward. PROMPT 007 approved with conditions (see "Carried items
+  from reviews").
 - PROMPT 006 (engine completion and development content) was approved with conditions and merged
   to `main` by fast-forward.
 - PROMPT 005 (exam engine) was approved with conditions (carried into PROMPT 006, now done) and
@@ -12,7 +13,7 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - Open M0 item: owner phone test in Expo Go. Must pass before M3.
-- Next prompt: PROMPT 008
+- Next prompt: PROMPT 008 (in progress on `prompt-008-session-service`)
 - Last updated: 2026-12-15
 
 ## State
@@ -87,8 +88,9 @@
   used by another exam is refused (nothing is written). Exam banks must use distinct id prefixes.
 - `attempts.form_id` has no foreign key, so re-importing content never deletes attempt history.
   Restoring an attempt whose form is no longer installed returns `content_missing`.
-- Drizzle is pinned to the stable releases (drizzle-orm 0.45.4, drizzle-kit 0.31.11). The Drizzle
-  Expo docs now install the 1.0 release candidate (`@rc`); move to 1.0 once it is stable.
+- Drizzle is pinned to the stable releases (drizzle-orm 0.45.4, drizzle-kit 0.31.11), per D21. The
+  Drizzle Expo docs now install the 1.0 release candidate (`@rc`). Before any 1.0 upgrade, test that
+  existing on-device databases migrate cleanly.
 - The repositories are not wired to the app yet (M3 and M4). The app wiring must pass a clock
   (`Date.now`), `uuidGenerator` and an exam config lookup.
 
@@ -113,6 +115,11 @@ From the PROMPT 006 review (approved with conditions):
 - Confirm dilution calculations are in the 2026 PTCE outline: blueprint check (D14).
 - Sample FED-D010's stem must ask which count method the DEA permits, not which is "required":
   fixed in the dev content in this review commit.
+
+From the PROMPT 007 review: PROMPT 007 approved with conditions. Carried into PROMPT 008:
+
+- Exam-prefixed question ids.
+- On-device database proof (owner phone check required to close M2).
 
 Still open:
 

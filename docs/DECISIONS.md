@@ -11,6 +11,7 @@ them; if one looks wrong, raise it and ask.
 | D15, D16     | 2026-12-14 | Approved          |
 | D17, D18     | 2026-12-15 | Approved          |
 | D19, D20     | 2026-12-15 | Approved          |
+| D21          | 2026-12-15 | Approved (owner)  |
 
 ## D1. Only free content ships in the app
 
@@ -219,3 +220,12 @@ them; if one looks wrong, raise it and ask.
   `test/data`.
 - Reason: CLAUDE.md says components never query SQLite directly. A lint rule turns that rule into a
   CI failure instead of a review comment.
+
+## D21. Drizzle stays on the stable release
+
+- Date: 2026-12-15. Status: Approved (owner).
+- Decision: Drizzle: use the stable release (0.45.x), not the 1.0 release candidate. Before any
+  Drizzle 1.0 upgrade, test that existing on-device databases migrate cleanly.
+- Reason: The app should not ship on a release candidate, and phones keep their databases between
+  app updates, so an upgrade that changes migration handling must be proven on existing databases
+  first.
