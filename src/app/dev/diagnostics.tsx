@@ -2,8 +2,8 @@ import { Redirect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { useServices } from '@/bootstrap/ServicesContext';
 import type { DiagnosticResult } from '@/data/diagnostics';
-import { runDeviceDiagnostics } from '@/data/deviceDiagnostics';
 import { devStrings } from '@/strings';
 import { useTheme } from '@/theme';
 
@@ -24,10 +24,11 @@ type State =
 function DiagnosticsScreen() {
   const [state, setState] = useState<State>({ kind: 'running' });
   const [run, setRun] = useState(0);
+  const { runDiagnostics } = useServices();
 
   useEffect(() => {
     let active = true;
-    runDeviceDiagnostics().then(
+    runDiagnostics().then(
       (results) => {
         if (active) setState({ kind: 'done', results });
       },
@@ -38,7 +39,7 @@ function DiagnosticsScreen() {
     return () => {
       active = false;
     };
-  }, [run]);
+  }, [run, runDiagnostics]);
 
   const runAgain = useCallback(() => {
     setState({ kind: 'running' });

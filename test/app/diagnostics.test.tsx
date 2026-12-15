@@ -2,15 +2,14 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { fireEvent, screen } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
 
+import { ServicesProvider } from '@/bootstrap/ServicesContext';
+import type { Services } from '@/bootstrap/services';
 import type { DiagnosticResult } from '@/data/diagnostics';
 
 import { renderWithTheme } from '../components/renderWithTheme';
+import { createTestServices } from '../helpers/appServices';
 
 const mockRunDiagnostics = jest.fn<() => Promise<readonly DiagnosticResult[]>>();
-
-jest.mock('@/data/deviceDiagnostics', () => ({
-  runDeviceDiagnostics: () => mockRunDiagnostics(),
-}));
 
 jest.mock('expo-router', () => {
   // Test doubles: render the target as text so the test can see where navigation would go.
@@ -26,7 +25,6 @@ jest.mock('expo-router', () => {
 // Imported after the mocks above are registered (jest.mock is hoisted).
 /* eslint-disable import/first */
 import DiagnosticsRoute from '@/app/dev/diagnostics';
-import Index from '@/app/index';
 /* eslint-enable import/first */
 
 const globals = globalThis as unknown as { __DEV__: boolean };
@@ -50,10 +48,23 @@ afterEach(() => {
   globals.__DEV__ = originalDev;
 });
 
+/** The diagnostics screen gets its runner from the service container (PROMPT 010). */
+async function renderDiagnostics() {
+  const services: Services = {
+    ...(await createTestServices()),
+    runDiagnostics: () => mockRunDiagnostics(),
+  };
+  return renderWithTheme(
+    <ServicesProvider services={services}>
+      <DiagnosticsRoute />
+    </ServicesProvider>,
+  );
+}
+
 describe('diagnostics route', () => {
   it('redirects home and runs nothing when __DEV__ is false', async () => {
     globals.__DEV__ = false;
-    await renderWithTheme(<DiagnosticsRoute />);
+    await renderDiagnostics();
     expect(screen.getByText('redirect:/')).toBeTruthy();
     expect(screen.queryByText('Diagnostics')).toBeNull();
     expect(mockRunDiagnostics).not.toHaveBeenCalled();
@@ -62,7 +73,7 @@ describe('diagnostics route', () => {
   it('shows every check as PASS in a development build', async () => {
     globals.__DEV__ = true;
     mockRunDiagnostics.mockResolvedValue(ALL_PASS);
-    await renderWithTheme(<DiagnosticsRoute />);
+    await renderDiagnostics();
     expect(await screen.findByText('All checks passed.')).toBeTruthy();
     expect(screen.getAllByText('PASS')).toHaveLength(7);
     expect(screen.getByText('0000_init, 0001_outbox_dedupe')).toBeTruthy();
@@ -76,7 +87,7 @@ describe('diagnostics route', () => {
       { id: 'tables', passed: false, reason: 'tables_missing', detail: 'outbox' },
       ALL_PASS[6]!,
     ]);
-    await renderWithTheme(<DiagnosticsRoute />);
+    await renderDiagnostics();
     expect(await screen.findByText('1 check failed.')).toBeTruthy();
     expect(screen.getByText('FAIL')).toBeTruthy();
     expect(screen.getByText('These tables are missing: outbox')).toBeTruthy();
@@ -89,23 +100,11 @@ describe('diagnostics route', () => {
   it('says so when the checks cannot run', async () => {
     globals.__DEV__ = true;
     mockRunDiagnostics.mockRejectedValue(new Error('boom'));
-    await renderWithTheme(<DiagnosticsRoute />);
+    await renderDiagnostics();
     expect(await screen.findByText('The checks could not run.')).toBeTruthy();
   });
 });
 
-describe('home screen diagnostics link', () => {
-  it('is shown in a development build', async () => {
-    globals.__DEV__ = true;
-    await renderWithTheme(<Index />);
-    expect(screen.getByText('link:/dev/diagnostics:Diagnostics')).toBeTruthy();
-    expect(screen.getByText('link:/dev/components:Component gallery')).toBeTruthy();
-  });
-
-  it('is hidden when __DEV__ is false', async () => {
-    globals.__DEV__ = false;
-    await renderWithTheme(<Index />);
-    expect(screen.queryByText(/Diagnostics/)).toBeNull();
-    expect(screen.queryByText(/Component gallery/)).toBeNull();
-  });
-});
+// The developer links moved from the placeholder home screen to Settings > Developer in
+// PROMPT 010; their tests (shown in development, hidden when __DEV__ is false) are in
+// test/app/tabsHomeSettings.test.tsx.

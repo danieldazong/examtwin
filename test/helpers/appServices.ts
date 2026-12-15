@@ -49,11 +49,25 @@ export function testClock(start = localTime(2026, 12, 15)) {
 export interface TestDepsOptions {
   readonly clock?: () => number;
   readonly isDev?: boolean;
+  /** Saved before start-up, as if chosen on an earlier run. */
+  readonly seed?: { readonly examId: string; readonly examDate?: string | null };
 }
 
 /** Start-up dependencies over a fresh in-memory database. deleteData empties it again. */
 export async function createTestBootstrapDeps(options: TestDepsOptions = {}) {
   const { db, raw } = await createTestDatabase();
+  const clock = options.clock ?? testClock().read;
+  if (options.seed !== undefined) {
+    const seeded = createAppData(db, {
+      clock,
+      newId: () => 'seed-id',
+      getExamConfig: () => undefined,
+      accessPolicy: freeFormsOnlyPolicy,
+    });
+    seeded.userExams.setCurrentExam(options.seed.examId, clock());
+    const { examDate = null } = options.seed;
+    if (examDate !== null) seeded.userExams.setExamDate(options.seed.examId, examDate, clock());
+  }
   const deleteData = jest.fn(async (_opened: OpenedAppData) => {
     raw.run('DELETE FROM user_exams;');
   });
@@ -65,7 +79,7 @@ export async function createTestBootstrapDeps(options: TestDepsOptions = {}) {
     }),
     deleteData,
     runDiagnostics: async () => [],
-    clock: options.clock ?? testClock().read,
+    clock,
     newId: () => 'test-id',
     accessPolicy: freeFormsOnlyPolicy,
     appInfo: { name: 'Test App', version: '9.8.7' },

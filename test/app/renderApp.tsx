@@ -1,0 +1,57 @@
+import { jest } from '@jest/globals';
+import { Stack } from 'expo-router';
+import { renderRouter } from 'expo-router/testing-library';
+
+import TabsLayout from '@/app/(tabs)/_layout';
+import ExamsTab from '@/app/(tabs)/exams';
+import FlashcardsTab from '@/app/(tabs)/flashcards';
+import HomeTab from '@/app/(tabs)/home';
+import PracticeTab from '@/app/(tabs)/practice';
+import ProgressTab from '@/app/(tabs)/progress';
+import GalleryRoute from '@/app/dev/components';
+import DiagnosticsRoute from '@/app/dev/diagnostics';
+import ExamPickerRoute from '@/app/exam-picker';
+import Index from '@/app/index';
+import SettingsRoute from '@/app/settings';
+import { AppBootstrap } from '@/bootstrap/AppBootstrap';
+import type { BootstrapDeps } from '@/bootstrap/bootstrap';
+
+import { Themed } from '../components/renderWithTheme';
+import { createTestBootstrapDeps, type TestDepsOptions } from '../helpers/appServices';
+
+/**
+ * Renders the real route files under the real start-up sequence (AppBootstrap), as the root
+ * layout does, over an in-memory database. Only the storage and the clock are test doubles.
+ */
+export async function renderApp(options: TestDepsOptions & { readonly initialUrl?: string } = {}) {
+  const { deps, deleteData } = await createTestBootstrapDeps(options);
+  const onSettled = jest.fn();
+  const root = (startup: BootstrapDeps) =>
+    function TestRootLayout() {
+      return (
+        <Themed>
+          <AppBootstrap deps={startup} onSettled={onSettled}>
+            <Stack screenOptions={{ headerShown: false }} />
+          </AppBootstrap>
+        </Themed>
+      );
+    };
+  const result = await renderRouter(
+    {
+      _layout: root(deps),
+      index: Index,
+      'exam-picker': ExamPickerRoute,
+      settings: SettingsRoute,
+      '(tabs)/_layout': TabsLayout,
+      '(tabs)/home': HomeTab,
+      '(tabs)/exams': ExamsTab,
+      '(tabs)/practice': PracticeTab,
+      '(tabs)/flashcards': FlashcardsTab,
+      '(tabs)/progress': ProgressTab,
+      'dev/diagnostics': DiagnosticsRoute,
+      'dev/components': GalleryRoute,
+    },
+    { initialUrl: options.initialUrl ?? '/' },
+  );
+  return { ...result, deps, deleteData, onSettled };
+}

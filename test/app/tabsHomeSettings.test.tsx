@@ -1,0 +1,177 @@
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { fireEvent, screen, waitFor } from '@testing-library/react-native';
+
+import { countdownText } from '@/screens/HomeScreen';
+import { appStrings, devStrings } from '@/strings';
+
+import { localTime, testClock } from '../helpers/appServices';
+import { chooseDate } from './datePickerMock';
+import { renderApp } from './renderApp';
+
+jest.mock('@react-native-community/datetimepicker', () => {
+  // The native picker cannot run in Jest: a View that keeps its props, so tests can "choose".
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { __esModule: true, default: (props: object) => createElement(View, props) };
+});
+
+const globals = globalThis as unknown as { __DEV__: boolean };
+const originalDev = globals.__DEV__;
+afterEach(() => {
+  globals.__DEV__ = originalDev;
+});
+
+const st = appStrings.settings;
+const TABS = ['home', 'exams', 'practice', 'flashcards', 'progress'] as const;
+
+describe('tabs', () => {
+  it('shows five tabs with accessible labels, each opening its screen', async () => {
+    await renderApp({ seed: { examId: 'fake' } });
+    expect(await screen.findByTestId('tab-home')).toBeTruthy();
+    for (const tab of TABS) {
+      const button = screen.getByTestId(`tab-button-${tab}`);
+      expect(button.props.accessibilityLabel).toBe(appStrings.tabs[tab]);
+      expect(screen.getByText(appStrings.tabs[tab])).toBeTruthy();
+    }
+    for (const tab of TABS.slice(1)) {
+      await fireEvent.press(screen.getByTestId(`tab-button-${tab}`));
+      expect(await screen.findByText(appStrings.placeholders[tab])).toBeTruthy();
+    }
+    expect(screen.queryByText('ExamTwin')).toBeNull();
+  });
+});
+
+describe('Home countdown pill (D32)', () => {
+  const now = localTime(2026, 12, 15, 10);
+
+  it('follows the countdown rules', () => {
+    expect(countdownText(null, now)).toBeNull();
+    expect(countdownText('2026-12-15', now)).toBe('Exam today');
+    expect(countdownText('2026-12-16', now)).toBe('1 day to your exam');
+    expect(countdownText('2027-01-07', now)).toBe('23 days to your exam');
+    expect(countdownText('2026-12-14', now)).toBeNull();
+    expect(countdownText('not-a-date', now)).toBeNull();
+  });
+
+  it('is hidden on Home without an exam date', async () => {
+    await renderApp({ seed: { examId: 'fake' } });
+    expect(await screen.findByTestId('tab-home')).toBeTruthy();
+    expect(screen.queryByTestId('home-countdown')).toBeNull();
+    expect(screen.getByRole('button', { name: appStrings.home.settings })).toBeTruthy();
+  });
+
+  it('changes across local midnight and hides once the date has passed', async () => {
+    const clock = testClock(localTime(2026, 12, 15, 23, 59, 59));
+    await renderApp({ clock: clock.read, seed: { examId: 'fake', examDate: '2026-12-16' } });
+    const label = () => screen.getByTestId('home-countdown').props.accessibilityLabel;
+    expect(await screen.findByTestId('home-countdown')).toBeTruthy();
+    expect(label()).toBe('1 day to your exam');
+
+    // Leave Home and come back after midnight: Home reads the clock again on focus.
+    clock.set(localTime(2026, 12, 16, 0, 0, 0));
+    await fireEvent.press(screen.getByTestId('tab-button-exams'));
+    await fireEvent.press(screen.getByTestId('tab-button-home'));
+    await waitFor(() => expect(label()).toBe('Exam today'));
+
+    clock.set(localTime(2026, 12, 17, 0, 0, 0));
+    await fireEvent.press(screen.getByTestId('tab-button-exams'));
+    await fireEvent.press(screen.getByTestId('tab-button-home'));
+    await waitFor(() => expect(screen.queryByTestId('home-countdown')).toBeNull());
+  });
+});
+
+describe('Settings (S14, provisional)', () => {
+  async function openSettings(options: Parameters<typeof renderApp>[0]) {
+    const app = await renderApp(options);
+    await fireEvent.press(await screen.findByTestId('home-settings'));
+    expect(await screen.findByTestId('settings')).toBeTruthy();
+    return app;
+  }
+
+  it('shows the current exam, its date, the app name and version, and the disclaimer', async () => {
+    await openSettings({ seed: { examId: 'fake', examDate: '2027-01-07' } });
+    expect(screen.getByText('Fake Exam')).toBeTruthy();
+    expect(screen.getByText('Fake Exam for Testing')).toBeTruthy();
+    expect(screen.getByText('January 7, 2027')).toBeTruthy();
+    expect(screen.getByText('Test App')).toBeTruthy();
+    expect(screen.getByText('9.8.7')).toBeTruthy();
+    expect(screen.getByText('Test fixture only. Not a real exam.')).toBeTruthy();
+    expect(screen.queryByText(/sign in|reminder|privacy|delete account/i)).toBeNull();
+  });
+
+  it('edits the date (rejecting a past one) and clears it', async () => {
+    const clock = testClock(localTime(2026, 12, 15, 10));
+    await openSettings({ clock: clock.read, seed: { examId: 'fake' } });
+    expect(screen.getByText(st.noExamDate)).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('settings-date-open'));
+    await chooseDate('settings-date', new Date(2026, 11, 1, 12));
+    expect(screen.getByTestId('settings-date-error')).toHaveTextContent(appStrings.picker.pastDate);
+    expect(screen.getByText(st.noExamDate)).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('settings-date-open'));
+    await chooseDate('settings-date', new Date(2027, 1, 20, 12));
+    expect(await screen.findByText('February 20, 2027')).toBeTruthy();
+
+    await fireEvent.press(screen.getByRole('button', { name: st.clearExamDate }));
+    expect(await screen.findByText(st.noExamDate)).toBeTruthy();
+
+    // Saved: Home shows no countdown after the date was cleared.
+    await fireEvent.press(screen.getByTestId('settings-back'));
+    expect(await screen.findByTestId('tab-home')).toBeTruthy();
+    expect(screen.queryByTestId('home-countdown')).toBeNull();
+  });
+
+  it('shows the Developer section in development builds; its links open Diagnostics', async () => {
+    const app = await openSettings({ seed: { examId: 'fake' }, isDev: true });
+    expect(screen.getByTestId('settings-developer')).toBeTruthy();
+    expect(screen.getByRole('button', { name: st.diagnostics })).toBeTruthy();
+    expect(screen.getByRole('button', { name: st.componentGallery })).toBeTruthy();
+    expect(screen.getByRole('button', { name: st.resetLocalData })).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('settings-diagnostics'));
+    expect(await screen.findByText(devStrings.diagnosticsTitle)).toBeTruthy();
+    expect(app.getPathname()).toBe('/dev/diagnostics');
+  });
+
+  it('opens the Component gallery from the Developer section', async () => {
+    const app = await openSettings({ seed: { examId: 'fake' }, isDev: true });
+    await fireEvent.press(screen.getByTestId('settings-gallery'));
+    expect(await screen.findByText(devStrings.gallery.title)).toBeTruthy();
+    expect(app.getPathname()).toBe('/dev/components');
+  });
+
+  it('hides the Developer section and Reset when __DEV__ is false', async () => {
+    globals.__DEV__ = false;
+    await openSettings({ seed: { examId: 'fake' }, isDev: false });
+    expect(screen.queryByTestId('settings-developer')).toBeNull();
+    expect(screen.queryByText(st.resetLocalData)).toBeNull();
+    expect(screen.queryByText(st.diagnostics)).toBeNull();
+  });
+
+  it('hides Reset when the build is not a development build, even if __DEV__ were true', async () => {
+    await openSettings({ seed: { examId: 'fake' }, isDev: false });
+    expect(screen.queryByText(st.resetLocalData)).toBeNull();
+  });
+
+  it('asks before Reset; Cancel keeps everything', async () => {
+    const app = await openSettings({ seed: { examId: 'fake' } });
+    await fireEvent.press(screen.getByTestId('settings-reset'));
+    expect(screen.getByTestId('reset-confirmation')).toBeTruthy();
+    expect(screen.getByText(st.resetTitle)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: st.resetCancel }));
+    expect(screen.queryByTestId('reset-confirmation')).toBeNull();
+    expect(app.deleteData).not.toHaveBeenCalled();
+  });
+
+  it('Reset deletes local data and restarts at first-run routing', async () => {
+    const app = await openSettings({ seed: { examId: 'fake', examDate: '2027-01-07' } });
+    await fireEvent.press(screen.getByTestId('settings-reset'));
+    await fireEvent.press(screen.getByRole('button', { name: st.resetConfirm }));
+    expect(await screen.findByText(appStrings.picker.title)).toBeTruthy();
+    expect(app.deleteData).toHaveBeenCalledTimes(1);
+    expect(app.getPathname()).toBe('/exam-picker');
+    expect(screen.getByTestId('exam-picker-first-run')).toBeTruthy();
+    expect(screen.queryByTestId('exam-picker-back')).toBeNull();
+  });
+});
