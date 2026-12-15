@@ -1,0 +1,360 @@
+import { and, asc, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { z } from 'zod';
+
+import { contentIdSchema, formatZodIssues, slugSchema } from '@/config/schemas/common';
+import { SESSION_STATUSES, type ExamSession } from '@/engine';
+
+import type { AppDatabase } from '../db/database';
+import { outbox } from '../db/schema';
+import {
+  chunk,
+  DATABASE_ERROR_MESSAGE,
+  failure,
+  isEpochMs,
+  parseJson,
+  type Failure,
+} from './shared';
+
+/*
+ * The outbox holds changes waiting to be sent to the server (sending arrives in M6). Every event
+ * is validated before it is written and again when it is read. Events carry ids, positions,
+ * indexes and times only: never question text and never personal data.
+ */
+
+export const OUTBOX_EVENT_VERSION = 1;
+
+/** Retries before a row is given up on (status "failed"). */
+export const OUTBOX_MAX_ATTEMPTS = 10;
+export const OUTBOX_BASE_BACKOFF_MS = 30_000;
+export const OUTBOX_MAX_BACKOFF_MS = 30 * 60_000;
+export const MAX_DUE_LIMIT = 100;
+
+const epochMs = z
+  .number()
+  .refine(isEpochMs, 'must be a whole number of milliseconds since the epoch');
+
+const snapshotAnswerSchema = z.strictObject({
+  position: z.number().int().min(1),
+  questionId: contentIdSchema,
+  selectedIndex: z.number().int().min(0).nullable(),
+  flagged: z.boolean(),
+  answeredAt: epochMs.nullable(),
+});
+
+/** Version 1 of "attempt.snapshot": the whole state of one attempt, replacing any earlier one. */
+export const attemptSnapshotEventSchema = z.strictObject({
+  eventType: z.literal('attempt.snapshot'),
+  eventVersion: z.literal(OUTBOX_EVENT_VERSION),
+  attemptId: z.uuid('must be a UUID'),
+  examId: slugSchema,
+  formId: contentIdSchema,
+  status: z.enum(SESSION_STATUSES),
+  startedAt: epochMs,
+  endsAt: epochMs,
+  submittedAt: epochMs.nullable(),
+  abandonedAt: epochMs.nullable(),
+  /** Tenths of a percent (750 = 75.0%), or null when not scored. */
+  scorePct: z.number().int().min(0).max(1000).nullable(),
+  answers: z.array(snapshotAnswerSchema).max(1000),
+});
+
+export const outboxEventSchema = z.discriminatedUnion('eventType', [attemptSnapshotEventSchema]);
+
+export type OutboxEvent = z.infer<typeof outboxEventSchema>;
+export type AttemptSnapshotEvent = z.infer<typeof attemptSnapshotEventSchema>;
+
+/** The entity and operation columns written for each event type. */
+const EVENT_TARGETS: Record<OutboxEvent['eventType'], { entity: string; operation: string }> = {
+  'attempt.snapshot': { entity: 'attempt', operation: 'snapshot' },
+};
+
+/** Builds the snapshot event for a session. Copies ids, positions, indexes and times only. */
+export function attemptSnapshotEvent(
+  attemptId: string,
+  session: ExamSession,
+  scorePct: number | null,
+): AttemptSnapshotEvent {
+  return {
+    eventType: 'attempt.snapshot',
+    eventVersion: OUTBOX_EVENT_VERSION,
+    attemptId,
+    examId: session.examId,
+    formId: session.formId,
+    status: session.status,
+    startedAt: session.startedAt,
+    endsAt: session.endsAt,
+    submittedAt: session.submittedAt,
+    abandonedAt: session.abandonedAt,
+    scorePct,
+    answers: session.items.map((item, i) => {
+      const answer = session.answers[i];
+      return {
+        position: item.position,
+        questionId: item.questionId,
+        selectedIndex: answer?.selectedIndex ?? null,
+        flagged: answer?.flagged ?? false,
+        answeredAt: answer?.answeredAt ?? null,
+      };
+    }),
+  };
+}
+
+/** The dedupe key that coalesces every pending snapshot of one attempt. */
+export function attemptDedupeKey(attemptId: string): string {
+  return `attempt:${attemptId}`;
+}
+
+/**
+ * Wait before retry number `attemptCount` (1 = after the first failure): 30 s, 1 min, 2 min, ...
+ * doubling, capped at 30 min.
+ */
+export function backoffMs(attemptCount: number): number {
+  const exponent = Math.max(0, Math.min(attemptCount - 1, 20));
+  return Math.min(OUTBOX_BASE_BACKOFF_MS * 2 ** exponent, OUTBOX_MAX_BACKOFF_MS);
+}
+
+export type OutboxErrorCode = 'invalid_input' | 'invalid_event' | 'not_found' | 'database_error';
+export type OutboxFailure = Failure<OutboxErrorCode>;
+
+export interface EnqueueOptions {
+  /** Pending events with the same key are coalesced: the newest payload replaces the older one. */
+  readonly dedupeKey?: string | null;
+  readonly now: number;
+  /** The new row id (a UUID). Unused when the event is coalesced into an existing row. */
+  readonly id: string;
+}
+
+export interface DueEvent {
+  readonly id: string;
+  readonly event: OutboxEvent;
+  readonly dedupeKey: string | null;
+  readonly createdAt: number;
+  readonly attemptCount: number;
+}
+
+export interface MarkFailedResult {
+  readonly ok: true;
+  readonly status: 'pending' | 'failed';
+  readonly attemptCount: number;
+  readonly nextAttemptAt: number | null;
+}
+
+export interface OutboxRepository {
+  /** Validates and writes an event, or replaces the payload of the pending row with its key. */
+  enqueue(
+    event: unknown,
+    options: EnqueueOptions,
+  ): { readonly ok: true; readonly id: string; readonly coalesced: boolean } | OutboxFailure;
+  /** Pending rows that are due (no retry time, or one at or before `now`), oldest first. */
+  listDue(
+    now: number,
+    limit: number,
+  ):
+    | {
+        readonly ok: true;
+        readonly events: readonly DueEvent[];
+        /** Rows whose stored payload no longer validates; never returned as events. */
+        readonly invalid: readonly { readonly id: string; readonly problems: readonly string[] }[];
+      }
+    | OutboxFailure;
+  /** Marks pending rows as sent. Rows that are not pending are left alone. */
+  markSent(ids: readonly string[], now: number): { readonly ok: true } | OutboxFailure;
+  /** Records a failed send: counts it, schedules the retry, and gives up after 10 attempts. */
+  markFailed(id: string, safeErrorCode: string, now: number): MarkFailedResult | OutboxFailure;
+  /** Deletes sent rows sent before `olderThan`. Returns how many were deleted. */
+  purgeSent(olderThan: number): { readonly ok: true; readonly deleted: number } | OutboxFailure;
+}
+
+const uuidSchema = z.uuid('must be a UUID');
+
+const enqueueOptionsSchema = z.strictObject({
+  dedupeKey: z
+    .string()
+    .regex(/^[a-z][a-z0-9_.]{0,31}:[A-Za-z0-9_-]{1,128}$/, 'must look like "attempt:<id>"')
+    .nullable()
+    .optional(),
+  now: epochMs,
+  id: uuidSchema,
+});
+
+/** Error codes are short machine codes ("network_error"), never driver or server messages. */
+const safeErrorCodeSchema = z.string().regex(/^[a-z0-9_]{1,64}$/, 'must be a short error code');
+
+function checkNow(now: number): OutboxFailure | null {
+  return isEpochMs(now)
+    ? null
+    : failure('invalid_input', 'now must be a whole number of milliseconds since the epoch');
+}
+
+function parseStoredEvent(
+  payloadJson: string,
+): { ok: true; event: OutboxEvent } | { ok: false; problems: string[] } {
+  const json = parseJson(payloadJson);
+  if (!json.ok) return { ok: false, problems: ['payload: is not valid JSON'] };
+  const parsed = outboxEventSchema.safeParse(json.value);
+  return parsed.success
+    ? { ok: true, event: parsed.data }
+    : { ok: false, problems: formatZodIssues(parsed.error) };
+}
+
+export function createOutboxRepository(deps: { readonly db: AppDatabase }): OutboxRepository {
+  const { db } = deps;
+
+  return {
+    enqueue(event, options) {
+      const parsedOptions = enqueueOptionsSchema.safeParse(options);
+      if (!parsedOptions.success) {
+        return failure(
+          'invalid_input',
+          'the enqueue options are not valid',
+          formatZodIssues(parsedOptions.error),
+        );
+      }
+      const parsed = outboxEventSchema.safeParse(event);
+      if (!parsed.success) {
+        return failure('invalid_event', 'the event is not valid', formatZodIssues(parsed.error));
+      }
+      const { dedupeKey = null, now, id } = parsedOptions.data;
+      const target = EVENT_TARGETS[parsed.data.eventType];
+      const payloadJson = JSON.stringify(parsed.data);
+      try {
+        return db.transaction((tx) => {
+          const existing =
+            dedupeKey === null
+              ? undefined
+              : tx
+                  .select({ id: outbox.id })
+                  .from(outbox)
+                  .where(and(eq(outbox.dedupeKey, dedupeKey), eq(outbox.status, 'pending')))
+                  .get();
+          if (existing !== undefined) {
+            tx.update(outbox)
+              .set({ ...target, payloadJson })
+              .where(eq(outbox.id, existing.id))
+              .run();
+            return { ok: true, id: existing.id, coalesced: true } as const;
+          }
+          tx.insert(outbox)
+            .values({ id, ...target, payloadJson, createdAt: now, dedupeKey })
+            .run();
+          return { ok: true, id, coalesced: false } as const;
+        });
+      } catch {
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
+    },
+
+    listDue(now, limit) {
+      const badNow = checkNow(now);
+      if (badNow !== null) return badNow;
+      if (!Number.isInteger(limit) || limit < 1 || limit > MAX_DUE_LIMIT) {
+        return failure('invalid_input', `limit must be a whole number from 1 to ${MAX_DUE_LIMIT}`);
+      }
+      const rows = db
+        .select()
+        .from(outbox)
+        .where(
+          and(
+            eq(outbox.status, 'pending'),
+            or(isNull(outbox.nextAttemptAt), lte(outbox.nextAttemptAt, now)),
+          ),
+        )
+        .orderBy(asc(outbox.createdAt), asc(outbox.id))
+        .limit(limit)
+        .all();
+      const events: DueEvent[] = [];
+      const invalid: { id: string; problems: string[] }[] = [];
+      for (const row of rows) {
+        const stored = parseStoredEvent(row.payloadJson);
+        if (!stored.ok) {
+          invalid.push({ id: row.id, problems: stored.problems });
+          continue;
+        }
+        events.push({
+          id: row.id,
+          event: stored.event,
+          dedupeKey: row.dedupeKey,
+          createdAt: row.createdAt,
+          attemptCount: row.attemptCount,
+        });
+      }
+      return { ok: true, events, invalid };
+    },
+
+    markSent(ids, now) {
+      const badNow = checkNow(now);
+      if (badNow !== null) return badNow;
+      if (!ids.every((id) => uuidSchema.safeParse(id).success)) {
+        return failure('invalid_input', 'every outbox id must be a UUID');
+      }
+      try {
+        db.transaction((tx) => {
+          for (const part of chunk(ids)) {
+            tx.update(outbox)
+              .set({ status: 'sent', sentAt: now, nextAttemptAt: null })
+              .where(and(inArray(outbox.id, part), eq(outbox.status, 'pending')))
+              .run();
+          }
+        });
+        return { ok: true };
+      } catch {
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
+    },
+
+    markFailed(id, safeErrorCode, now) {
+      const badNow = checkNow(now);
+      if (badNow !== null) return badNow;
+      if (!uuidSchema.safeParse(id).success) {
+        return failure('invalid_input', 'the outbox id must be a UUID');
+      }
+      if (!safeErrorCodeSchema.safeParse(safeErrorCode).success) {
+        return failure('invalid_input', 'the error code must be a short code like "network_error"');
+      }
+      try {
+        return db.transaction((tx) => {
+          const row = tx
+            .select({ attemptCount: outbox.attemptCount })
+            .from(outbox)
+            .where(and(eq(outbox.id, id), eq(outbox.status, 'pending')))
+            .get();
+          if (row === undefined) return failure('not_found', 'no pending outbox row has this id');
+          const attemptCount = row.attemptCount + 1;
+          const gaveUp = attemptCount >= OUTBOX_MAX_ATTEMPTS;
+          const status = gaveUp ? 'failed' : 'pending';
+          const nextAttemptAt = gaveUp ? null : now + backoffMs(attemptCount);
+          tx.update(outbox)
+            .set({ attemptCount, lastError: safeErrorCode, status, nextAttemptAt })
+            .where(eq(outbox.id, id))
+            .run();
+          return { ok: true, status, attemptCount, nextAttemptAt } as const;
+        });
+      } catch {
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
+    },
+
+    purgeSent(olderThan) {
+      const badTime = checkNow(olderThan);
+      if (badTime !== null) return badTime;
+      // Rows sent before migration 0001 have no sent_at; their creation time stands in for it.
+      const old = and(
+        eq(outbox.status, 'sent'),
+        lt(sql`coalesce(${outbox.sentAt}, ${outbox.createdAt})`, olderThan),
+      );
+      try {
+        return db.transaction((tx) => {
+          const found = tx
+            .select({ n: sql<number>`count(*)` })
+            .from(outbox)
+            .where(old)
+            .get();
+          tx.delete(outbox).where(old).run();
+          return { ok: true, deleted: Number(found?.n ?? 0) } as const;
+        });
+      } catch {
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
+    },
+  };
+}
