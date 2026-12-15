@@ -22,4 +22,15 @@ never start the next milestone early. Current status is in DEVELOPMENT_STATUS.md
 
 Note: M0 lists CI, but CI workflows are not part of PROMPT 001 and come in a later M0 prompt.
 
+## M4 Exam experience: prompts
+
+| Prompt | Scope                                                                          |
+| ------ | ------------------------------------------------------------------------------ |
+| 011    | Development content on the device, Exams tab (S3), provisional exam intro (S4) |
+| 012    | Question screen, timer, flags, calculator, review grid                         |
+| 013    | Results, answer review, Home cards (continue an exam in progress, readiness)   |
+| 014    | Maestro end-to-end tests, polish, the exam picker's "Step 2 of 2" decision     |
+
+"Today's plan" (F13, the daily study goal on Home) is M5.
+
 Deferred to v1.1: Random Exam generator, study reminders, "Notify me", web app, tablet layouts.

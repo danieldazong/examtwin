@@ -97,6 +97,7 @@ Version 1 has twelve features. The exam picker (F12) wraps all the others: every
 | F9 | Question of the Day | P1 | One new question on the Home screen every day, with a daily streak |
 | F10 | Flashcards | P1 | Flip cards built from each question's key fact, with "Got it" and "Again" piles |
 | F8 | Study reminders | P2 | Deferred to v1.1. Daily push notification at a time the user picks |
+| F13 | Today's plan | P1 | Ships in M5. A daily study goal on Home: a suggested number of practice questions and the next simulation, from the exam date and progress |
 
 ### F1. Full Simulation mode
 
@@ -164,6 +165,14 @@ Version 1 has twelve features. The exam picker (F12) wraps all the others: every
 - Practice setup (S9) lets the user pick a domain, then one or more subtopics inside it.
 - Subtopics come from the exam config (section 7.1), for example under Medications: Brand/Generic Names, Therapeutic Equivalence, Interactions and Contraindications, Strengths and Dosage, Side Effects.
 - The results screen and progress dashboard also show percent correct by subtopic, so users see exactly what to study.
+
+### F13. Today's plan
+
+Owner-approved (PROMPT 011). Ships in M5.
+
+- A daily study goal shown on Home: a suggested number of practice questions for today and the next simulation to take.
+- Worked out from the exam date (if one is set) and the user's progress on the current exam.
+- When F13 ships, the exam picker's hint "We'll set a daily study goal for you" returns (it was dropped in PROMPT 010 because no such feature existed yet).
 
 ### F12. Exam picker
 

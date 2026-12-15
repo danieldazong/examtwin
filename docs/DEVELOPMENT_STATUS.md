@@ -1,14 +1,15 @@
 # Development status
 
-- Current milestone: M3 Design system and app shell. M2 Local data layer is complete (owner
-  device check passed on 2026-12-15: all 7 Diagnostics checks PASS in Expo Go).
-- Last prompt completed: PROMPT 010 (app shell: start-up, navigation, exam picker and Settings),
-  on branch `prompt-010-app-shell`. Pushed, not merged; awaiting review, CI and the owner's phone
-  check (screenshots of the picker, tabs and Settings).
-- PROMPT 010.1 (fix broken tab bar icons, found in the owner's phone check on 2026-12-15) is done
-  on the same branch: the pill around each tab icon was wider than React Navigation's tab icon box,
-  so the glyphs were squeezed into slivers. Fixed, with lint and tests to stop it recurring.
-  Awaiting the owner's phone re-check.
+- Current milestone: M4 Exam experience (PROMPT 011 to 014). PROMPT 011 (development content on
+  the device, Exams tab and exam intro) is in progress on branch
+  `prompt-011-dev-content-exams-intro`.
+- M3 Design system and app shell is complete: the gallery check and the app-shell phone checks
+  passed on 2026-12-15.
+- PROMPT 010 (app shell) and PROMPT 010.1 (broken tab bar icons) were approved and merged to
+  `main` by fast-forward on 2026-12-15 (`main` at 5cb13cf, CI green on both jobs, 835 tests in 41
+  suites). The owner's re-check on the phone loaded the fixed build (Metro: "iOS Bundled 30390ms").
+- M2 Local data layer is complete (owner device check passed on 2026-12-15: all 7 Diagnostics
+  checks PASS in Expo Go).
 - PROMPT 009 and 009.1 were approved and merged to `main` by fast-forward (2026-12-15). The
   owner's gallery check passed on the phone on 2026-12-15: the M3 design system is confirmed on a
   device.
@@ -25,7 +26,10 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next prompt: PROMPT 011, after the PROMPT 010 review and the owner's phone check.
+- Next prompt: PROMPT 012 (question screen, timer, flags, calculator, review grid), after the
+  PROMPT 011 review.
+- Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
+  move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
 - Last updated: 2026-12-15
 
 ## State
@@ -205,12 +209,22 @@ From the PROMPT 008 review: PROMPT 008 approved with conditions. Carried items:
 - (c) M10: the engine rejects a `startedAt` in the future when called directly.
 - (d) A9 (light mode only for v1): DONE, approved by the owner on 2026-12-15 (docs/DECISIONS.md).
 
+From the PROMPT 010 and 010.1 reviews: both approved (2026-12-15). Carried items:
+
+- PROMPT 011: the DateTimePicker warning "`onChange` is deprecated" (seen in Metro): move the exam
+  date field to `onValueChange` and `onDismiss`.
+- PROMPT 014 polish: the tab pill uses the design's 4 pt vertical padding (`py-gutter-xs`; 2 pt
+  today).
+- PROMPT 014 polish: Settings trailing values use the body font for text; monospace only for
+  numbers and for dates written in numeric form.
+- M11 beta: check the tab icons on an Android device (only iOS was checked).
+
 From the PROMPT 006 review, the policy for a phone clock set back is done in PROMPT 008 (D24).
 
 Still open:
 
 - Production builds must fail if `EXPO_PUBLIC_FIELD_ID` is unset: M11 release checklist.
-- Call the config loader at app startup: M3.
+- Call the config loader at app startup: done in PROMPT 010 (the start-up sequence).
 
 ## Open risks
 
@@ -227,5 +241,6 @@ Still open:
   not shown until the owner chooses an option.
 - D29 to D31 (PROMPT 010): pending review.
 - PROMPT 010 additions to confirm: the exam body line on each picker card (PRD 170), the back
-  button in the picker's change mode, the dropped "We'll set a daily study goal" sentence (no such
-  feature), the exam `fullName` and field `brandIcon` config keys, and Settings' provisional layout.
+  button in the picker's change mode, the exam `fullName` and field `brandIcon` config keys, and
+  Settings' provisional layout.
+- The picker's "We'll set a daily study goal for you" sentence: resolved by the owner in PROMPT 011. It returns when F13 "Today's plan" ships (M5).
