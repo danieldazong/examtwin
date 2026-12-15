@@ -19,3 +19,9 @@ Rules, enforced by `test/content/devContent.test.ts`:
 - No question is `reviewed` or `live`, and none has a `reviewed_by` value.
 - Ids and stems are unique.
 - No app code (`src/`) imports anything from this folder.
+
+How it reaches a development build (PROMPT 011, decision D33): `exams/dev-content.ts` imports these
+two files under the alias `@dev-content`, which Metro resolves to them only when
+`EXPO_PUBLIC_DEV_CONTENT=1` is set at bundle time (otherwise to `exams/dev-content.stub.ts`, which
+exports `null`). Only `src/data/devContent.ts` may import the alias (ESLint), and it loads the
+content only in development builds, from Settings > Developer. See the root README.

@@ -36,6 +36,24 @@ Baseline from decision D7 plus the added requirements in 13.1. See also CLAUDE.m
 - Account deletion: one server function deletes all user rows and the auth user, reachable from the
   app and the website, completed within 30 days of the request.
 
+## Development content (D18, D33)
+
+- The AI-drafted development questions must never reach a release build. Two locks:
+  - Bundle time: they are bundled only when `EXPO_PUBLIC_DEV_CONTENT=1` is set when Metro bundles
+    (alias `@dev-content`; otherwise a stub that exports `null`). `.env.example` keeps the line
+    commented out with a warning. Never set it in EAS build profiles or CI.
+  - Run time: loading refuses unless the build is a development build (`__DEV__`) and the bundle
+    holds the content; the service does not exist outside development builds.
+- Only `src/data/devContent.ts` may import `@dev-content` (ESLint, tested).
+- The bundle proof (docs/TESTING.md) shows the content is absent without the variable.
+- Still to come in M11 (release hardening): run the bundle proof against the real EAS production
+  build artifact, check the EAS profiles and CI environment never set `EXPO_PUBLIC_DEV_CONTENT`,
+  and confirm Settings > Developer is absent in the release build on a device.
+- Access: the Exams list, the Intro and the paywall placeholder only ask the access policy
+  (`canAccessSimulation`, `canStartForm`); the app writes no entitlements and the default policy
+  denies everything but the config's free simulations (D25, D34). The paywall placeholder holds no
+  purchase code.
+
 ## Subscription lifecycle
 
 Grace periods, refunds and revocations arrive through the RevenueCat webhook. When access ends,

@@ -17,6 +17,7 @@ them; if one looks wrong, raise it and ask.
 | D26-D28      | 2026-12-15 | Approved (owner, PROMPT 009.1)         |
 | D29-D31      | 2026-12-15 | Specified (PROMPT 010), pending review |
 | D32          | 2026-12-15 | Approved (owner, during PROMPT 010)    |
+| D33, D34, S4 | 2026-12-15 | Specified (PROMPT 011), pending review |
 
 ## D1. Only free content ships in the app
 
@@ -367,3 +368,62 @@ them; if one looks wrong, raise it and ask.
   clock and the user's local date: no date: hidden; today: "Exam today"; 1 day: "1 day to your
   exam"; N days: "N days to your exam"; date passed: hidden.
 - Reason: PRD S2 asks for an icon to Settings that the design lacks; the owner chose a gear.
+
+## D33. Development content reaches a phone only through a bundle-time alias and a runtime guard
+
+- Date: 2026-12-15. Status: Specified in PROMPT 011, pending review.
+- Decision: The PTCE development content (D18) can be loaded onto a development build from
+  Settings > Developer. Two independent locks keep it out of every other build:
+  1. Bundle time: app code imports it only as `@dev-content`. `metro.config.js` resolves that name
+     to `exams/dev-content.ts` (which imports the JSON) only when `EXPO_PUBLIC_DEV_CONTENT=1`
+     exactly; otherwise to `exams/dev-content.stub.ts`, which exports `null`. Without the variable
+     the questions are not in the bundle at all. Jest maps the alias to the stub. A type
+     declaration (`types/dev-content.d.ts`) types it without a tsconfig path.
+  2. Run time: `src/data/devContent.ts` refuses with a typed error and writes nothing unless the
+     build is a development build (`__DEV__`) AND the bundle holds the content (not the stub). The
+     service is not even created outside development builds (`AppData.devContent` is null).
+- Boundary: ESLint lets only `src/data/devContent.ts` import `@dev-content` (tested against fixture
+  paths). Loading validates every question and form with the same zod schemas as real content,
+  writes in one transaction, accepts `draft` only (D18), is idempotent and leaves
+  `content_versions` untouched. "Remove development content" deletes every draft question, the
+  forms that use them, their attempts and those attempts' outbox events, in one transaction.
+- Why it cannot reach a release build: a release (EAS production) build is not `__DEV__`, so the
+  guard refuses even if the content were bundled; and the content is bundled only when the
+  variable is set at bundle time, which the bundle proof in docs/TESTING.md checks. `.env.example`
+  keeps the variable commented out with a warning. M11 adds release-build checks (see
+  docs/SECURITY.md).
+- No `simulationNumber` field was added: `exam_forms.number` already is the simulation number
+  (`PTCE-DEV-1` has number 1, so it is Simulation 1).
+
+## D34. Exams list row states, and the screens ask the access policy
+
+- Date: 2026-12-15. Status: Specified in PROMPT 011, pending review.
+- Decision: Every row of the Exams list (S3) is built from the exam's `simulationsCount` (never a
+  fixed number) and has exactly one state, by this precedence:
+  1. `in_progress`: a running, not expired simulation of that number (shown first, as the design's
+     hero card; opens the Intro, which offers Resume);
+  2. `completed`: its last scored attempt, with the score and the readiness label (PRD 6);
+  3. `available`: open to the user and on the device;
+  4. `not_installed`: open to the user but not on the device ("Not downloaded yet"; no network
+     call);
+  5. `locked`: the access policy refuses it (lock icon and "Premium"; opens the paywall).
+- An expired simulation is auto-submitted before the list is read (D17, D23), so it shows as
+  completed.
+- The state function (`src/screens/simulationRows.ts`) is pure and never decides access: it
+  receives the access policy's answer. `AccessPolicy.canAccessSimulation(exam, number)` was added;
+  the default policy stays deny-by-default (only the config's `freeSimulations`). Starting still
+  goes through `startSimulation`, which checks `canStartForm` again (D25).
+- "Go Premium" appears at the top of the list whenever the policy does not open every simulation.
+  It and every locked row open `/paywall`, a placeholder until purchases arrive in M8.
+- When no simulation is on the device, the list is replaced by the empty state ("No simulations on
+  this device"), with a hint to load development content in development builds only.
+
+## S4. Exam Intro is provisional
+
+- Date: 2026-12-15. Status: Specified in PROMPT 011, provisional; revisit in PROMPT 014.
+- Decision: /design has no Exam Intro. Until one is approved, `/simulation/[number]` uses existing
+  components and tokens only: the exam's full name and "Simulation N" on a hero card, the question
+  count, time limit and calculator rule from the config, and three rules (flag and review,
+  automatic submit when time runs out, unscored questions are not identified). Start and Resume
+  both call `startSimulation`; a double tap opens one attempt; a refused start shows a message and
+  opens the paywall without creating an attempt. An invalid number shows an error state.

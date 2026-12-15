@@ -355,6 +355,50 @@ missing icon looks fine in a test. These checks close the gaps:
   map. Proven with temporary violations (PROMPT 010.1 report, section 6).
 - **On the phone:** only a device check proves icons look right. Jest cannot.
 
+## Development content, Exams and Intro tests (PROMPT 011)
+
+- **Development content:** `test/data/devContentLoader.test.ts` covers the guard (stub, non-dev
+  build), a valid load (90 + 1 drafts), idempotence, invalid content (nothing written), live
+  questions refused, storage failure rolled back, and Remove (attempts and outbox events too).
+- **Alias and boundary:** `test/config/metroDevContent.test.ts` runs `metro.config.js` in a child
+  Node process: `EXPO_PUBLIC_DEV_CONTENT=1` resolves the real module; unset, empty, `0`, `true`
+  and ` 1` resolve the stub; other modules go to the default resolver.
+  `test/lint/devContentBoundary.test.ts` runs ESLint (also in a child process: its API needs
+  dynamic import, which Jest's VM refuses) on fixture paths and proves only
+  `src/data/devContent.ts` may import `@dev-content`.
+- **Screens:** `test/app/exams.test.tsx` and `test/app/examIntro.test.tsx` run the real routes
+  with the shipped PTCE config; `preloadDevContent` in `test/helpers/appServices.ts` loads the
+  development content through the real service before start-up (the Settings path has its own
+  tests). The row-state function is unit-tested in `src/screens/__tests__/simulationRows.test.ts`.
+- **Real date picker:** `test/app/examDateField.test.tsx` renders the real
+  `@react-native-community/datetimepicker` and fails on its `onChange` deprecation warning.
+
+### Bundle proof: development content is absent without the variable
+
+Run from the repository root (Windows PowerShell shown; use `npx` elsewhere), from a clean Metro
+cache, into a folder outside the repository:
+
+```
+# Without the variable (what every non-development build gets)
+Remove-Item Env:EXPO_PUBLIC_DEV_CONTENT -ErrorAction SilentlyContinue
+npx.cmd expo export --platform android --no-bytecode --clear --output-dir <temp>\export-off
+
+# With the variable
+$env:EXPO_PUBLIC_DEV_CONTENT = '1'
+npx.cmd expo export --platform android --no-bytecode --clear --output-dir <temp>\export-on
+Remove-Item Env:EXPO_PUBLIC_DEV_CONTENT
+```
+
+Then count matches of a development question id (`PTCE-MED-D001`) and a stem fragment in each
+output's JavaScript bundles. Expected: zero in `export-off`, at least one in `export-on`. Delete
+both folders afterwards; never commit an export (`dist/` is git-ignored; the proof writes outside
+the repository anyway). `--no-bytecode` keeps the bundle as searchable text.
+
+Last run (PROMPT 011, 2026-12-15, Android, one bundle each): without the variable,
+`PTCE-MED-D001` 0, "What is the generic name of Lipitor?" 0, `PTCE-DEV-1` 0; with it, 2, 1 and 1.
+The bundle without the variable still contained ordinary app text ("Practice Exams"), so the
+search was over a complete bundle.
+
 ## Current status
 
 M1: unit tests for the config schemas, `validateQuestionForExam` and the loader
@@ -364,4 +408,6 @@ M2: the local database migrations and repositories (`test/data`, `src/data/__tes
 outbox, the exam session service and the diagnostics (`test/data`, `test/app`).
 M3: the theme, contrast checks and components (`test/theme`, `test/components`, `test/app`);
 the app shell: start-up, routing, picker, tabs and Settings (`test/bootstrap`, `test/app`).
+M4: development content (`test/data`, `test/config`, `test/lint`), the Exams tab, Intro and exam
+placeholder (`test/app`, `src/screens/__tests__`).
 Maestro and SQL tests are not set up yet.

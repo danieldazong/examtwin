@@ -1,8 +1,8 @@
 # Development status
 
 - Current milestone: M4 Exam experience (PROMPT 011 to 014). PROMPT 011 (development content on
-  the device, Exams tab and exam intro) is in progress on branch
-  `prompt-011-dev-content-exams-intro`.
+  the device, Exams tab and exam intro) is implemented on branch
+  `prompt-011-dev-content-exams-intro` and awaits the owner's review and phone check.
 - M3 Design system and app shell is complete: the gallery check and the app-shell phone checks
   passed on 2026-12-15.
 - PROMPT 010 (app shell) and PROMPT 010.1 (broken tab bar icons) were approved and merged to
@@ -40,7 +40,17 @@
   with fatal-config and database-error screens; `useServices()`; first-run routing to the exam
   picker (S16); five tabs (Home header built, other content placeholders); Settings (S14,
   provisional) with a developer section (Diagnostics, component gallery, Reset local data) only in
-  development builds. Single clock source enforced by lint (D29). No backend, no exam screens yet.
+  development builds. Single clock source enforced by lint (D29). No backend.
+- PROMPT 011 (M4): development content can be loaded onto a development build from Settings >
+  Developer (D33: bundle-time alias `@dev-content` plus a `__DEV__` guard; drafts only; Remove
+  too). The Exams tab (S3) lists every simulation of the current exam with one state each (D34: in
+  progress, completed, available, not downloaded, locked), a Go Premium card and loading, empty and
+  error states. The Exam Intro (`/simulation/[number]`, S4, provisional) starts or resumes through
+  `startSimulation`; `/exam/[attemptId]` is a placeholder until PROMPT 012; `/paywall` is a
+  placeholder until M8. Carried fixes: the exam selection and its date are saved in one
+  transaction; `brandIcon` accepts only icon names; the Home countdown recomputes when the app
+  returns to the foreground; `startSimulation` resumes a running simulation and auto-submits an
+  expired one; the exam date field uses the DateTimePicker 9 API.
 - Design system (PROMPT 009): semantic colour tokens, type scale, spacing, radii, elevation and
   motion (`src/theme`, D26), one light theme with `ThemeProvider` and `useTheme()`; bundled fonts
   Red Hat Text, Instrument Sans and Spline Sans Mono loaded behind the splash screen with a
@@ -59,7 +69,7 @@
   front 200 and back 500, reviewed_by 100).
 - Development content (PROMPT 006, D18): 90 AI-drafted, unreviewed PTCE questions and one
   development form (`PTCE-DEV-1`) in `exams/ptce/dev/`, guarded by tests as draft-only and never
-  imported by app code.
+  imported directly by app code (only through the `@dev-content` alias, D33).
 - Config system (PROMPT 004): zod schemas for exam, field and question configs
   (`src/config/schemas`), the PTCE exam config, the Pharmacy field config, static registries and
   the `loadActiveField` loader (`EXPO_PUBLIC_FIELD_ID`, default `pharmacy`). Path aliases `@/*`,
@@ -151,11 +161,16 @@
 - Drizzle is pinned to the stable releases (drizzle-orm 0.45.4, drizzle-kit 0.31.11), per D21. The
   Drizzle Expo docs now install the 1.0 release candidate (`@rc`). Before any 1.0 upgrade, test that
   existing on-device databases migrate cleanly.
-- The session service is not wired to any exam screen yet (M3 and M4). The app wiring must pass a
-  clock (`Date.now`), `uuidGenerator`, an exam config lookup and the database from
-  `openAppDatabase`.
-- `startSimulation` refuses with `active_exists` while an in-progress simulation exists, even one
-  whose time is up. The M3 screens must call `resumeActive` first, which auto-submits it.
+- `startSimulation` returns the running simulation of an exam (resumed) even when Start was pressed
+  on a different simulation number. With one installed form this cannot happen today; PROMPT 012
+  must decide what the Intro shows then (see "Pending owner decisions").
+- The exam placeholder (`/exam/[attemptId]`) does not run the timer: an attempt left there expires
+  on the clock and is auto-submitted the next time Exams or the Intro is opened.
+- Exams tab against design/exams (PROMPT 011): the in-progress card has no "minutes left",
+  answered count or progress bar yet (PROMPT 012 and 013); completed rows have no "Review" button
+  or time taken (results and review, PROMPT 013); the header's "Premium" badge for premium users
+  waits for M8. The Go Premium card follows design/home_free_user's upsell card. Rows are in
+  number order (the design's mixed order is sample data).
 - Outbox sending (M6) must not lose a coalesced update: if a pending row is coalesced after
   `listDue` read it and before `markSent`, the newer payload would be marked sent unsent. The M6
   sender must check the payload it sent is still the stored one (for example by comparing it in
@@ -196,7 +211,8 @@ From the PROMPT 008 review: PROMPT 008 approved with conditions. Carried items:
 
 - (a) M6, MANDATORY: outbox rows get a revision number, and `markSent` succeeds only if the
   revision matches, so an unsent newer snapshot is never marked as sent.
-- (b) M4: `startSimulation` auto-submits an expired active session before starting.
+- (b) M4, DONE in PROMPT 011: `startSimulation` auto-submits an expired active session before
+  starting, and returns a running one instead of refusing.
 - (c) M10: the engine rejects a `startedAt` in the future when called directly.
 - (d) A9 (light mode only for v1): DONE, approved by the owner on 2026-12-15 (docs/DECISIONS.md).
 
@@ -231,6 +247,10 @@ Still open:
 - "Step 1 of 2" in the exam picker design (PROMPT 010 report, section 9): the step indicator is
   not shown until the owner chooses an option.
 - D29 to D31 (PROMPT 010): pending review.
+- D33, D34 and S4 (PROMPT 011): pending review. S4 (Exam Intro) is provisional until a design is
+  approved (PROMPT 014).
+- Start on simulation N while simulation M is in progress: today it opens M's attempt (literal
+  "return the running one" rule). Choose for PROMPT 012: keep, or ask "Resume Simulation M?" first.
 - PROMPT 010 additions to confirm: the exam body line on each picker card (PRD 170), the back
   button in the picker's change mode, the exam `fullName` and field `brandIcon` config keys, and
   Settings' provisional layout.

@@ -396,7 +396,11 @@ which works on the injected clock's time in the user's time zone.
 /exam-picker             S16 exam picker; ?mode=change pre-selects and returns (Settings, Home)
 /(tabs)                  bottom tabs
   /home                  S2: header (exam pill, countdown, Settings gear), placeholder content
-  /exams /practice /flashcards /progress   placeholders
+  /exams                 S3: every simulation of the current exam and its state (D34)
+  /practice /flashcards /progress   placeholders
+/simulation/[number]     S4 Exam Intro (provisional): config values, rules, Start or Resume
+/exam/[attemptId]        exam screen: placeholder until the question screen (PROMPT 012)
+/paywall                 S13 placeholder: purchases arrive in M8; no purchase code
 /settings                S14 (provisional): exam, date, about, Developer (dev builds only)
 /dev/diagnostics         developer only (redirects home in production)
 /dev/components          developer only (redirects home in production)
@@ -411,8 +415,37 @@ restarts at first-run routing.
 `exams/ptce/dev/` holds 90 AI-drafted PTCE-style questions (`dev-questions.json`) and one full
 development simulation, `PTCE-DEV-1` (`dev-form-1.json`). They exist to exercise the engine and,
 later, the screens with realistic text lengths. They are `draft` with no reviewer, are never
-imported by app code (a test scans `src/`), never ship and are replaced by the reviewed bank in
-M7. `test/content/devContent.test.ts` guards all of this.
+imported directly by app code (a test scans `src/`), never ship and are replaced by the reviewed
+bank in M7. `test/content/devContent.test.ts` guards all of this.
+
+### Loading it onto a development build (PROMPT 011, D33)
+
+```
+EXPO_PUBLIC_DEV_CONTENT=1 at bundle time?
+  yes -> metro resolves "@dev-content" to exams/dev-content.ts (imports the JSON)
+  no  -> metro resolves it to exams/dev-content.stub.ts (exports null; the JSON is not bundled)
+        |
+src/data/devContent.ts   (the only importer, enforced by ESLint)
+  guard: __DEV__ AND bundle is not null, else DevContentError and no writes
+  zod: the same question and form schemas as real content; drafts only (D18)
+  one transaction: contentRepository.upsertDraftContent (idempotent)
+        |
+Settings > Developer: "Load development content" / "Remove development content" (asks first)
+```
+
+The service is `AppData.devContent`, created only when `isDev` is true (null otherwise). Removing
+deletes every draft question, the forms that use them, their attempts and those attempts' outbox
+events in one transaction.
+
+### Exams, Intro and exam placeholder (PROMPT 011)
+
+`src/screens/simulationCatalog.ts` reads, through the session service and the repositories, what
+the device holds for the current exam: `resumeActive` first (an expired simulation is
+auto-submitted), then `content.listForms` (installed simulation numbers) and
+`attempts.latestScoredByForm` (last scores). `src/screens/simulationRows.ts` turns that and the
+access policy's answers into one state per simulation (D34). The Exams tab and the Intro both use
+them, and re-read on focus. Start and Resume call `sessions.startSimulation`, which checks access
+again and returns a running attempt instead of creating a second one.
 
 ## Data flows
 

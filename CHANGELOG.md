@@ -7,6 +7,17 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Development content on a development build (PROMPT 011, D33): the `@dev-content` alias resolved
+  by Metro only with `EXPO_PUBLIC_DEV_CONTENT=1` (a `null` stub otherwise), an ESLint boundary, a
+  `__DEV__` runtime guard, zod-validated draft-only loading in one transaction, and Load and Remove
+  in Settings > Developer.
+- Exams tab (S3, PROMPT 011, D34): every simulation from `simulationsCount` with one state each
+  (in progress, completed with score and readiness, available, not downloaded, locked), a Go
+  Premium card, and loading, empty and error states. `AccessPolicy.canAccessSimulation`.
+- Exam Intro (`/simulation/[number]`, S4 provisional), the exam placeholder (`/exam/[attemptId]`)
+  and the paywall placeholder (`/paywall`, no purchase code) (PROMPT 011).
+- Decisions D33, D34 and S4; PRD F13 "Today's plan" (M5) (PROMPT 011).
+
 - Icon safeguards (PROMPT 010.1): lint lets only `src/components/Icon.tsx` import an icon
   library; a test checks every icon name against the real MaterialIcons glyph map; a test checks
   each tab draws our `Icon` with its semantic name and fits its tab icon box.
@@ -137,6 +148,14 @@ All notable changes to this project are recorded here. The format follows
 - `ci:` added to the allowed commit prefixes in CLAUDE.md (PROMPT 003).
 
 ### Fixed
+
+- The exam selection and its date are saved in one transaction (PROMPT 011).
+- Field `brandIcon` accepts only names from the app's icon map (PROMPT 011).
+- The Home countdown recomputes when the app returns to the foreground (PROMPT 011).
+- `startSimulation` returns a running simulation instead of refusing, and auto-submits an expired
+  one before starting a new one (PROMPT 011).
+- The exam date field uses the DateTimePicker 9 API: no `onChange` deprecation warning
+  (PROMPT 011).
 
 - Tab bar icons drew as slivers ("1", "ı", "⁞") on a phone: the yellow pill around each icon was
   wider than React Navigation's tab icon box, so the glyph was squeezed. The pill now has a fixed

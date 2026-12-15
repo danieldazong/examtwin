@@ -31,6 +31,20 @@ npx expo start --tunnel   # if the phone cannot reach your computer (different n
 The `--tunnel` option may ask to install `@expo/ngrok` the first time. You should see a screen with
 the word "ExamTwin" in the centre.
 
+### Development content (local development only)
+
+To try the Exams tab with the 90 AI-drafted development questions (Simulation 1):
+
+```powershell
+$env:EXPO_PUBLIC_DEV_CONTENT = '1'   # bash: export EXPO_PUBLIC_DEV_CONTENT=1
+npx expo start -c                    # -c clears the Metro cache, needed after changing it
+```
+
+Then in the app: Home > gear > Settings > Developer > "Load development content". "Remove
+development content" deletes it again, with any attempts on it. Without the variable the content
+is not in the bundle at all and loading says so. Never set it for preview or production builds
+(decision D33, docs/SECURITY.md).
+
 ## Test and check
 
 ```bash
