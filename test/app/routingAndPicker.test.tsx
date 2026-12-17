@@ -173,3 +173,22 @@ describe('changing the exam', () => {
     expect(app.getPathname()).toBe('/home');
   });
 });
+
+describe('no step counter (owner decision, PROMPT 014)', () => {
+  it('shows no "Step N of M" counter or step bar, and Continue goes straight to Home', async () => {
+    const app = await renderApp();
+    expect(await screen.findByText(p.title)).toBeTruthy();
+    expect(screen.queryByText(/step\s*\d+\s*of\s*\d+/i)).toBeNull();
+    expect(screen.queryAllByRole('progressbar')).toEqual([]);
+    // No picker text mentions steps at all.
+    const texts = Object.values(p).filter((value): value is string => typeof value === 'string');
+    expect(texts.filter((text) => /\bstep\b/i.test(text))).toEqual([]);
+
+    await fireEvent.press(screen.getByTestId('exam-card-fake'));
+    await fireEvent.press(screen.getByRole('button', { name: p.continue }));
+    expect(await screen.findByTestId('tab-home')).toBeTruthy();
+    expect(app.getPathname()).toBe('/home');
+    // Home is the first screen after the picker: going back does not return to a second step.
+    expect(screen.queryByText(p.title)).toBeNull();
+  });
+});
