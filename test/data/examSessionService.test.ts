@@ -631,12 +631,123 @@ describe('one active simulation per exam (PROMPT 011 review)', () => {
   it('leaves exactly one in-progress attempt row when another simulation is started meanwhile', async () => {
     const { service, raw } = await setup('fake', fakeBank, { accessPolicy: allowAll });
     const first = service.startSimulation('fake', 1);
+    if (!first.ok) throw new Error('start failed');
     const other = service.startSimulation('fake', 2);
-    // Current behaviour (known issue until PROMPT 012): the running attempt is returned.
-    expect(other.ok && first.ok && other.attemptId === first.attemptId && other.resumed).toBe(true);
-    expect(inProgress(raw)).toEqual([first.ok ? first.attemptId : null]);
+    // D35 (owner decision, PROMPT 012): refused, naming the running simulation, so the Intro can
+    // offer Resume, End and start, or Cancel. Nothing is written.
+    expect(other.ok ? 'ok' : other.error).toEqual({
+      code: 'active_exists',
+      message: 'exam "fake" already has a simulation in progress',
+      active: { attemptId: first.attemptId, formId: 'FAKE-FORM-1' },
+    });
+    expect(inProgress(raw)).toEqual([first.attemptId]);
     expect(count(raw, 'attempts')).toBe(1);
     expect(count(raw, 'outbox')).toBe(1);
+  });
+});
+
+describe('one simulation at a time: Resume, End and start, Cancel (D35)', () => {
+  const inProgress = (raw: Raw) =>
+    rows(raw, `SELECT id FROM attempts WHERE status = 'in_progress'`).map((row) => row.id);
+  const allowAll: AccessPolicy = {
+    canStartForm: () => ({ allowed: true }),
+    canAccessSimulation: () => ({ allowed: true }),
+  };
+  async function running() {
+    const ctx = await setup('fake', fakeBank, { accessPolicy: allowAll });
+    const first = ctx.service.startSimulation('fake', 1);
+    if (!first.ok) throw new Error('start failed');
+    return { ...ctx, first };
+  }
+
+  it('Resume: starting the running simulation again returns it, writing nothing', async () => {
+    const { service, raw, first } = await running();
+    const again = service.startSimulation('fake', 1);
+    expect(again.ok && again.resumed && again.attemptId).toBe(first.attemptId);
+    expect(inProgress(raw)).toEqual([first.attemptId]);
+    expect(count(raw, 'outbox')).toBe(1);
+  });
+
+  it('End and start: abandons M and starts N in one go, M never scored', async () => {
+    const { service, raw, db, clock, first } = await running();
+    clock.now = NOW + MINUTE;
+    const started = service.endActiveAndStart('fake', 2, first.attemptId);
+    if (!started.ok) throw new Error(started.error.code);
+    expect(started.resumed).toBe(false);
+    expect(started.session.formId).toBe('FAKE-FORM-2');
+    expect(attemptRow(raw, first.attemptId)).toMatchObject({
+      status: 'abandoned',
+      abandoned_at: NOW + MINUTE,
+      score_pct: null,
+    });
+    expect(inProgress(raw)).toEqual([started.attemptId]);
+    expect(count(raw, 'attempts')).toBe(2);
+    // Both snapshots are queued (D23).
+    expect(outboxRows(raw).map((row) => [row.dedupe_key, row.payload.status])).toEqual([
+      [`attempt:${first.attemptId}`, 'abandoned'],
+      [`attempt:${started.attemptId}`, 'in_progress'],
+    ]);
+    // Excluded from scores, readiness and "completed".
+    expect(service.getResult(first.attemptId)).toMatchObject({
+      ok: false,
+      error: { code: 'not_scored' },
+    });
+    const scored = createAttemptRepository({ db }).latestScoredByForm('fake');
+    expect(scored.ok && [...scored.byForm.keys()]).toEqual([]);
+  });
+
+  it('End and start changes nothing when a write fails (one transaction)', async () => {
+    const { service, raw, first } = await running();
+    const before = attemptRow(raw, first.attemptId);
+    breakOutbox(raw);
+    const started = service.endActiveAndStart('fake', 2, first.attemptId);
+    expect(started.ok ? 'ok' : started.error.code).toBe('storage_error');
+    expect(attemptRow(raw, first.attemptId)).toEqual(before);
+    expect(inProgress(raw)).toEqual([first.attemptId]);
+    expect(count(raw, 'attempts')).toBe(1);
+  });
+
+  it('End and start refuses when the running attempt is not the one named', async () => {
+    const { service, raw, first } = await running();
+    const started = service.endActiveAndStart('fake', 2, '00000000-0000-4000-8000-0000000000ff');
+    expect(started.ok ? 'ok' : started.error.code).toBe('active_changed');
+    expect(inProgress(raw)).toEqual([first.attemptId]);
+  });
+
+  it('End and start checks access to N first and leaves M running when denied', async () => {
+    const { service, raw, start } = await setup('fake', fakeBank);
+    const first = start();
+    const started = service.endActiveAndStart('fake', 2, first.attemptId);
+    expect(started.ok ? 'ok' : started.error.code).toBe('access_denied');
+    expect(inProgress(raw)).toEqual([first.attemptId]);
+    expect(count(raw, 'attempts')).toBe(1);
+  });
+
+  it('Cancel: nothing is called, so nothing changes (the refused start wrote nothing)', async () => {
+    const { service, raw, first } = await running();
+    const before = rows(raw, 'SELECT * FROM attempts');
+    const refused = service.startSimulation('fake', 2);
+    expect(refused.ok ? 'ok' : refused.error.code).toBe('active_exists');
+    expect(rows(raw, 'SELECT * FROM attempts')).toEqual(before);
+    expect(inProgress(raw)).toEqual([first.attemptId]);
+  });
+
+  it('an expired M is submitted as expired_submitted and N starts without asking', async () => {
+    const { service, raw, clock, first } = await running();
+    clock.now = first.session.endsAt + MINUTE;
+    const started = service.startSimulation('fake', 2);
+    if (!started.ok) throw new Error(started.error.code);
+    expect(attemptRow(raw, first.attemptId)).toMatchObject({ status: 'expired_submitted' });
+    expect(inProgress(raw)).toEqual([started.attemptId]);
+  });
+
+  it('End and start on an expired M submits it instead of abandoning it', async () => {
+    const { service, raw, clock, first } = await running();
+    clock.now = first.session.endsAt + MINUTE;
+    const started = service.endActiveAndStart('fake', 2, first.attemptId);
+    if (!started.ok) throw new Error(started.error.code);
+    expect(attemptRow(raw, first.attemptId)).toMatchObject({ status: 'expired_submitted' });
+    expect(inProgress(raw)).toEqual([started.attemptId]);
   });
 });
 

@@ -11,6 +11,7 @@ import {
   startSession,
   submit,
   toggleFlag,
+  type ExamForm,
   type ExamSession,
   type ScoreReport,
   type SessionResult,
@@ -50,6 +51,7 @@ export type SessionServiceErrorCode =
   | 'invalid_content'
   | 'access_denied'
   | 'active_exists'
+  | 'active_changed'
   | 'not_found'
   | 'not_in_progress'
   | 'not_scored'
@@ -63,6 +65,8 @@ export interface SessionServiceError {
   readonly message: string;
   /** Present for 'access_denied'. */
   readonly reason?: AccessDenialReason;
+  /** Present for 'active_exists': the simulation already in progress (D35). */
+  readonly active?: { readonly attemptId: string; readonly formId: string };
 }
 
 export interface SessionServiceFailure {
@@ -125,10 +129,20 @@ export type ScoredResult =
 
 export interface ExamSessionService {
   /**
-   * Starts a simulation after checking access (D25). If one is already in progress it is returned
-   * (resumed: true); if that one's time is up it is submitted first, then a new one starts.
+   * Starts a simulation after checking access (D25). Only one simulation of an exam runs at a time
+   * (D35): if this same simulation is in progress it is returned (resumed: true); if another one is,
+   * the start is refused with 'active_exists' and the running attempt, so the caller can offer
+   * Resume, End and start, or Cancel. A running simulation whose time is up is submitted first
+   * (expired_submitted), then the new one starts without asking.
    */
   startSimulation(examId: string, formNumber: number): StartResult;
+  /**
+   * "End Simulation M and start Simulation N" (D35): abandons the running attempt
+   * `activeAttemptId` (never scored) and starts `formNumber`, both with their outbox snapshots in
+   * ONE transaction (D23). Access to N is checked first. Refused with 'active_changed' if a
+   * different attempt is running now. If M's time is already up it is submitted instead.
+   */
+  endActiveAndStart(examId: string, formNumber: number, activeAttemptId: string): StartResult;
   resumeActive(examId: string): ResumeResult;
   answer(attemptId: string, position: number, optionIndex: number): ChangeResult;
   clearAnswer(attemptId: string, position: number): ChangeResult;
@@ -178,6 +192,17 @@ function fail(
   reason?: AccessDenialReason,
 ): SessionServiceFailure {
   return { ok: false, error: reason === undefined ? { code, message } : { code, message, reason } };
+}
+
+function activeExists(examId: string, attemptId: string, formId: string): SessionServiceFailure {
+  return {
+    ok: false,
+    error: {
+      code: 'active_exists',
+      message: `exam "${examId}" already has a simulation in progress`,
+      active: { attemptId, formId },
+    },
+  };
 }
 
 /** Thrown inside a transaction to roll it back; carries the typed failure out. */
@@ -243,6 +268,32 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
   }
 
   /**
+   * Inside a transaction: saves the attempt and enqueues its snapshot (coalescing with any pending
+   * snapshot of the same attempt). Throws RollBack on failure, which rolls the transaction back.
+   */
+  function writeAttempt(
+    tx: AppDatabase,
+    attemptId: string,
+    session: ExamSession,
+    scorePct: number | null,
+    now: number,
+  ): void {
+    const saved = createAttemptRepository({ db: tx }).saveSession(session, {
+      id: attemptId,
+      now,
+      scorePct,
+    });
+    if (!saved.ok) throw new RollBack(fromAttemptFailure(saved));
+    const event = attemptSnapshotEvent(attemptId, session, scorePct);
+    const queued = createOutboxRepository({ db: tx }).enqueue(event, {
+      dedupeKey: attemptDedupeKey(attemptId),
+      now,
+      id: newId(),
+    });
+    if (!queued.ok) throw new RollBack(fail('storage_error', DATABASE_ERROR_MESSAGE));
+  }
+
+  /**
    * Saves the attempt and enqueues its snapshot in ONE transaction (D23). The snapshot coalesces
    * with any pending snapshot of the same attempt. `guard` runs first, inside the transaction.
    */
@@ -255,18 +306,9 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
   ): SessionServiceFailure | null {
     try {
       db.transaction((tx) => {
-        const txAttempts = createAttemptRepository({ db: tx });
-        const blocked = guard?.(txAttempts) ?? null;
+        const blocked = guard?.(createAttemptRepository({ db: tx })) ?? null;
         if (blocked !== null) throw new RollBack(blocked);
-        const saved = txAttempts.saveSession(session, { id: attemptId, now, scorePct });
-        if (!saved.ok) throw new RollBack(fromAttemptFailure(saved));
-        const event = attemptSnapshotEvent(attemptId, session, scorePct);
-        const queued = createOutboxRepository({ db: tx }).enqueue(event, {
-          dedupeKey: attemptDedupeKey(attemptId),
-          now,
-          id: newId(),
-        });
-        if (!queued.ok) throw new RollBack(fail('storage_error', DATABASE_ERROR_MESSAGE));
+        writeAttempt(tx, attemptId, session, scorePct, now);
       });
       return null;
     } catch (error) {
@@ -337,7 +379,7 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
    * time is up is submitted first, as expired_submitted (attempt and outbox in one transaction,
    * D23); one still running is returned so the caller resumes it. Null means start a new one.
    */
-  function settleActive(examId: string, exam: ExamConfig): StartResult | null {
+  function settleActive(examId: string, exam: ExamConfig, formId: string): StartResult | null {
     const clockNow = readClock();
     if (typeof clockNow !== 'number') return clockNow;
     const read = attempts.getActiveSimulation(examId, { examConfig: exam, now: clockNow });
@@ -345,7 +387,10 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
     if (!read.ok) return fromAttemptFailure(read);
     const now = effectiveNow(clockNow, read.session, read.attempt.updatedAt);
     if (!read.mustAutoSubmit && !shouldAutoSubmit(read.session, now)) {
-      return { ok: true, attemptId: read.attempt.id, session: read.session, resumed: true };
+      // One simulation at a time (D35): the same one resumes; another one is refused.
+      return read.session.formId === formId
+        ? { ok: true, attemptId: read.attempt.id, session: read.session, resumed: true }
+        : activeExists(examId, read.attempt.id, read.session.formId);
     }
     const done = submitAndSave({
       attemptId: read.attempt.id,
@@ -355,6 +400,40 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
       now,
     });
     return 'ok' in done ? done : null;
+  }
+
+  /** A new session of this form, from its installed questions. */
+  function startForm(
+    form: ExamForm,
+    exam: ExamConfig,
+    now: number,
+  ): { session: ExamSession } | SessionServiceFailure {
+    const questions = loadQuestions(form.items.map((item) => item.questionId));
+    if (!(questions instanceof Map)) return questions;
+    const started = startSession({ form, examConfig: exam, questionsById: questions, now });
+    return started.ok
+      ? { session: started.session }
+      : fail('invalid_content', started.error.message);
+  }
+
+  /** The exam and the installed form, after the access check (D25). */
+  function prepareStart(
+    examId: string,
+    formNumber: number,
+  ): { exam: ExamConfig; form: ExamForm } | SessionServiceFailure {
+    const exam = loadExam(examId);
+    if ('ok' in exam) return exam;
+    if (!Number.isSafeInteger(formNumber) || formNumber < 1) {
+      return fail('invalid_input', 'the form number must be a whole number of 1 or more');
+    }
+    const found = content.getForm(examId, formNumber);
+    if (!found.ok) return fail('invalid_content', found.error.message);
+    if (found.form === null) return fail('form_not_found', `form ${formNumber} is not installed`);
+    const access = accessPolicy.canStartForm(examId, found.form);
+    if (!access.allowed) {
+      return fail('access_denied', `form ${formNumber} cannot be started`, access.reason);
+    }
+    return { exam, form: found.form };
   }
 
   function change(
@@ -373,29 +452,17 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
     return problem ?? { ok: true, session: changed.session };
   }
 
-  return {
+  const service: ExamSessionService = {
     startSimulation(examId, formNumber) {
-      const exam = loadExam(examId);
-      if ('ok' in exam) return exam;
-      if (!Number.isSafeInteger(formNumber) || formNumber < 1) {
-        return fail('invalid_input', 'the form number must be a whole number of 1 or more');
-      }
-      const found = content.getForm(examId, formNumber);
-      if (!found.ok) return fail('invalid_content', found.error.message);
-      if (found.form === null) return fail('form_not_found', `form ${formNumber} is not installed`);
-      const form = found.form;
-      const access = accessPolicy.canStartForm(examId, form);
-      if (!access.allowed) {
-        return fail('access_denied', `form ${formNumber} cannot be started`, access.reason);
-      }
-      const settled = settleActive(examId, exam);
+      const ready = prepareStart(examId, formNumber);
+      if ('ok' in ready) return ready;
+      const { exam, form } = ready;
+      const settled = settleActive(examId, exam, form.id);
       if (settled !== null) return settled;
-      const questions = loadQuestions(form.items.map((item) => item.questionId));
-      if (!(questions instanceof Map)) return questions;
       const now = readClock();
       if (typeof now !== 'number') return now;
-      const started = startSession({ form, examConfig: exam, questionsById: questions, now });
-      if (!started.ok) return fail('invalid_content', started.error.message);
+      const started = startForm(form, exam, now);
+      if (!('session' in started)) return started;
 
       const attemptId = newId();
       const problem = persist(attemptId, started.session, null, now, (repo) => {
@@ -406,6 +473,50 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
           : fail('active_exists', `exam "${examId}" already has a simulation in progress`);
       });
       return problem ?? { ok: true, attemptId, session: started.session, resumed: false };
+    },
+
+    endActiveAndStart(examId, formNumber, activeAttemptId) {
+      const ready = prepareStart(examId, formNumber);
+      if ('ok' in ready) return ready;
+      const { exam, form } = ready;
+      const clockNow = readClock();
+      if (typeof clockNow !== 'number') return clockNow;
+      const read = attempts.getActiveSimulation(examId, { examConfig: exam, now: clockNow });
+      if (read !== null && !read.ok) return fromAttemptFailure(read);
+      if (read === null || read.attempt.id !== activeAttemptId) {
+        return fail('active_changed', 'the simulation in progress is not the one to end');
+      }
+      const now = effectiveNow(clockNow, read.session, read.attempt.updatedAt);
+      if (read.mustAutoSubmit || shouldAutoSubmit(read.session, now)) {
+        // Its time is up: submit it (never abandon a finished attempt), then start normally.
+        return service.startSimulation(examId, formNumber);
+      }
+      if (read.session.formId === form.id) {
+        return { ok: true, attemptId: read.attempt.id, session: read.session, resumed: true };
+      }
+      const ended = abandon(read.session, now);
+      if (!ended.ok) return fail('not_in_progress', ended.error.message);
+      const started = startForm(form, exam, now);
+      if (!('session' in started)) return started;
+      const attemptId = newId();
+      try {
+        db.transaction((tx) => {
+          const active = createAttemptRepository({ db: tx }).getActiveSummary(examId);
+          if (!active.ok) throw new RollBack(fromAttemptFailure(active));
+          if (active.attempt?.id !== activeAttemptId) {
+            throw new RollBack(
+              fail('active_changed', 'the simulation in progress is not the one to end'),
+            );
+          }
+          writeAttempt(tx, activeAttemptId, ended.session, null, now);
+          writeAttempt(tx, attemptId, started.session, null, now);
+        });
+      } catch (error) {
+        return error instanceof RollBack
+          ? error.failure
+          : fail('storage_error', DATABASE_ERROR_MESSAGE);
+      }
+      return { ok: true, attemptId, session: started.session, resumed: false };
     },
 
     resumeActive(examId) {
@@ -489,4 +600,5 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
       return { ok: true, session, score: scored.report, scorePct };
     },
   };
+  return service;
 }

@@ -129,6 +129,16 @@ export const appStrings = {
     notDownloaded: 'Not downloaded yet. This simulation is not on this device.',
     accessDenied: 'This simulation is part of Premium. Nothing was started.',
     startFailed: 'The simulation could not be started. Nothing was saved. Please try again.',
+    otherInProgress: (m: number) =>
+      `Simulation ${m} is in progress. Only one simulation can run at a time.`,
+    resumeOther: (m: number) => `Resume Simulation ${m}`,
+    endAndStart: (m: number, n: number) => `End Simulation ${m} and start Simulation ${n}`,
+    cancel: 'Cancel',
+    endTitle: (m: number) => `End Simulation ${m}?`,
+    endMessage: (m: number, n: number) =>
+      `Simulation ${m} will not be scored and cannot be resumed. Simulation ${n} starts with the full time.`,
+    endKeep: (m: number) => `Keep Simulation ${m}`,
+    endConfirm: (m: number, n: number) => `End ${m} and start ${n}`,
   },
 
   examPlaceholder: {
