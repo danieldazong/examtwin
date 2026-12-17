@@ -2,7 +2,11 @@
 
 - Current milestone: M4 Exam experience (PROMPT 011 to 014). PROMPT 011 (development content on
   the device, Exams tab and exam intro) is implemented on branch
-  `prompt-011-dev-content-exams-intro` and awaits the owner's review and phone check.
+  `prompt-011-dev-content-exams-intro` (CI green on 5ea0811) and awaits the owner's review. The
+  owner's phone check passed on 2026-12-17: with development content loaded, Simulation 1
+  available, 2 not downloaded, 3 to 40 locked; Intro, Start and the placeholder; back on Exams,
+  Simulation 1 in progress and Resume opening the same attempt; no DateTimePicker warning in
+  Metro.
 - M3 Design system and app shell is complete: the gallery check and the app-shell phone checks
   passed on 2026-12-15.
 - PROMPT 010 (app shell) and PROMPT 010.1 (broken tab bar icons) were approved and merged to
@@ -30,7 +34,7 @@
   PROMPT 011 review.
 - Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
   move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
-- Last updated: 2026-12-15
+- Last updated: 2026-12-17
 
 ## State
 
@@ -219,7 +223,8 @@ From the PROMPT 008 review: PROMPT 008 approved with conditions. Carried items:
 From the PROMPT 010 and 010.1 reviews: both approved (2026-12-15). Carried items:
 
 - PROMPT 011, DONE: the DateTimePicker warning "`onChange` is deprecated" (seen in Metro): the exam
-  date field now uses `onValueChange` and `onDismiss` (checked with the real library in Jest).
+  date field now uses `onValueChange` and `onDismiss` (checked with the real library in Jest, and absent from
+  the Metro log in the owner's phone check on 2026-12-17).
 - PROMPT 014 polish: the tab pill uses the design's 4 pt vertical padding (`py-gutter-xs`; 2 pt
   today).
 - PROMPT 014 polish: Settings trailing values use the body font for text; monospace only for
