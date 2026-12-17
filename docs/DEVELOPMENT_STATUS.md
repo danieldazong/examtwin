@@ -5,9 +5,23 @@
   and PROMPT 012.2 (exam footer fit, migration data safety) were approved by the owner on
   2026-12-17 and merged to `main` by fast-forward at 1d3e969 (CI green, confirmed by the owner in
   the Actions tab). The owner's iPhone checks passed on 2026-12-17, including the footer fit.
-  PROMPT 013 (results, answer review, retake, Home cards) is implemented on
-  `prompt-013-results-review-home` and awaits the owner's review (not merged). Pending approval:
-  D41 (Home readiness, provisional), D42 (stored result) and the PROMPT 013 design differences.
+  PROMPT 013 (results, answer review, retake, Home cards) was approved by the owner on 2026-12-17
+  and merged to `main` by fast-forward at 376b216 (1188 tests in 66 suites). Process deviation:
+  it was merged before CI and the phone check were confirmed. Both were done afterwards on main:
+  the owner's iPhone check passed on 2026-12-17 (an older attempt's result worked out; 10 answers
+  and 2 flags kept after closing and reopening Expo Go; results 2.5% = 2 of 80 with matching
+  domain counts; answer review labels and explanation; Home readiness based on 2 simulations), and
+  CI is green on 376b216 (both jobs, confirmed by the owner in the Actions tab). New merge
+  safeguard (also in CLAUDE.md): if a merge instruction's owner confirmation is missing the CI
+  result or the phone-check result, or has a blank, stop and ask instead of merging.
+- PROMPT 013 approval (owner, 2026-12-17): D41 approved, still provisional; D42 approved; all
+  "PROMPT 013 design differences" approved, including "Getting close", Back to Exams, the review
+  list, Review plus Retake on completed rows and "Take Simulation 1" opening Simulation 1. The
+  items left out are scheduled in ROADMAP. New decision D43 (content integrity, M7).
+- PROMPT 014 (full-journey test, keep-awake, polish; closes M4) is in progress on
+  `prompt-014-journey-keepawake-polish`. Owner decisions on 2026-12-17: keep-awake approved
+  (D44); Maestro moves from M4 to M10, and M4 closes with a full-journey Jest test; the "Step 1 of
+  2" counter is removed and the picker goes straight to Home.
 - Owner's iPhone check of PROMPT 012.1 (2026-12-17, about 393 pt wide). Passed: the header fits on
   one row (X, "Question N of 90", timer, Flag); the Leave dialog; the calculator (0.1 + 0.2 = 0.3,
   timer keeps running); the review grid (dashed unanswered, current ring, legend, filters,
@@ -55,7 +69,7 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next prompt: PROMPT 014 (M4 polish), after the PROMPT 013 review.
+- Next prompt: M5, after the PROMPT 014 review.
 - Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
   move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
 - Last updated: 2026-12-17
@@ -220,8 +234,7 @@
   the whole time.
 - The 5-minute banner is shown once per attempt while the app runs (PROMPT 012.1); after the app
   restarts it can show once more for the same attempt (the session format is unchanged).
-- Keep-awake is not used: the screen can lock during the exam. The timer keeps counting from the
-  clock, so no time is lost, but the owner may want the screen kept on (needs a dependency).
+- Keep-awake (D44) is approved and built in PROMPT 014.
 - Exams tab against design/exams (PROMPT 011): the in-progress card has no "minutes left",
   answered count or progress bar yet (PROMPT 012 and 013); completed rows have no "Review" button
   or time taken (results and review, PROMPT 013); the header's "Premium" badge for premium users
@@ -313,8 +326,8 @@ Still open:
 
 ## Pending owner decisions
 
-- "Step 1 of 2" in the exam picker design (PROMPT 010 report, section 9): the step indicator is
-  not shown until the owner chooses an option.
+- "Step 1 of 2" in the exam picker design (PROMPT 010 report, section 9): decided on 2026-12-17:
+  removed; the picker goes straight to Home (PROMPT 014).
 - D29 to D31 (PROMPT 010): approved on 2026-12-16 (recorded in the PROMPT 011 review).
 - D33 and D34 (PROMPT 011): approved on 2026-12-17. S4 (Exam Intro) approved as provisional;
   revisit in PROMPT 014.
@@ -325,8 +338,7 @@ Still open:
 - D40's hiding of the Previous and Next chevrons below 360 pt, the `destructive` Button variant
   and the escape gesture returning from the grid or calculator to the question: approved on
   2026-12-17 (PROMPT 012 approval).
-- Keep-awake during a simulation (needs `expo-keep-awake`): pending owner approval, candidate for
-  PROMPT 014.
+- Keep-awake during a simulation: approved on 2026-12-17 (D44), built in PROMPT 014.
 - PROMPT 010 additions to confirm: the exam body line on each picker card (PRD 170), the back
   button in the picker's change mode, the exam `fullName` and field `brandIcon` config keys, and
   Settings' provisional layout.

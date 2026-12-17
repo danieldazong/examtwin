@@ -52,3 +52,4 @@ Expo (latest stable SDK), React Native, TypeScript strict, Expo Router (src/app)
 - Never commit directly to main. Merge to main only after CI passes on the branch and the owner approves the report.
 - Merge with a fast-forward or a merge commit; never rebase or rewrite pushed history.
 - Merge a prompt branch into main only when the owner confirms both that the reviewer approved the implementation report and that CI is green on the branch head. Use git merge --ff-only, run npm run check on main before pushing, then delete the branch locally and on origin. Record the review in docs/DEVELOPMENT_STATUS.md before or as part of the next prompt.
+- Merge safeguard: if a merge instruction's owner confirmation is missing the CI result or the phone-check result, or has a blank, stop and ask instead of merging.

@@ -29,8 +29,20 @@ Note: M0 lists CI, but CI workflows are not part of PROMPT 001 and come in a lat
 | 011    | Development content on the device, Exams tab (S3), provisional exam intro (S4) |
 | 012    | Question screen, timer, flags, calculator, review grid                         |
 | 013    | Results, answer review, Home cards (continue an exam in progress, readiness)   |
-| 014    | Maestro end-to-end tests, polish, the exam picker's "Step 2 of 2" decision     |
+| 014    | Full-journey Jest test, keep-awake (D44), polish, no picker step counter       |
 
-"Today's plan" (F13, the daily study goal on Home) is M5.
+"Today's plan" (F13, the daily study goal on Home) is M5. Maestro end-to-end tests moved from M4 to
+M10 (owner decision, 2026-12-17); M4 closes with a full-journey Jest test.
+
+## Items scheduled from the PROMPT 013 review (owner, 2026-12-17)
+
+- M5: Practise this domain, Practise weakest subtopic, Retake wrong answers, Add to flashcards,
+  per-domain mini bars on the Home readiness card.
+- M6: Report a problem.
+- M7: source link in answer review; the D43 release-to-release content check and the answer
+  review notice when a question changed after the attempt.
+- M8: Home upsell card for free users, with the real paywall.
+- M10: Maestro end-to-end tests (moved from M4).
+- v1.1: average time per question (per-question timing is not recorded).
 
 Deferred to v1.1: Random Exam generator, study reminders, "Notify me", web app, tablet layouts.

@@ -537,10 +537,10 @@ them; if one looks wrong, raise it and ask.
 
 ## Keep-awake during a simulation
 
-- Date: 2026-12-17. Status: Pending owner approval; candidate for PROMPT 014. Not built.
-- `expo-keep-awake` would keep the screen on during a simulation. It is not added: no new
-  dependency without approval. Without it the screen can lock; the timer still counts from the
-  clock (D36), so no time is lost.
+- Date: 2026-12-17. Status: Superseded by D44 (approved by the owner on 2026-12-17, built in
+  PROMPT 014).
+- Until PROMPT 014 the screen could lock during a simulation; the timer still counts from the
+  clock (D36), so no time was lost.
 
 ## D40. The exam footer fits from 320 pt by dropping text, never controls
 
@@ -564,8 +564,8 @@ them; if one looks wrong, raise it and ask.
 
 ## D41. Home readiness averages the last three submitted simulations (provisional)
 
-- Date: 2026-12-17. Status: Provisional, pending owner approval (PROMPT 013); revisit when Progress
-  (M5) brings a fuller readiness model.
+- Date: 2026-12-17. Status: Approved by the owner on 2026-12-17 (PROMPT 013 approval), still
+  provisional; revisit when Progress (M5) brings a fuller readiness model.
 - Decision: Home's readiness card shows the average of the stored scores (tenths of a percent) of
   the latest three submitted simulations of the current exam, newest `submittedAt` first, or of
   fewer when fewer exist. Submitted includes time ran out (`expired_submitted`); abandoned attempts
@@ -579,7 +579,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D42. Each submitted simulation keeps an immutable stored result
 
-- Date: 2026-12-17. Status: Pending owner approval (PROMPT 013).
+- Date: 2026-12-17. Status: Approved by the owner on 2026-12-17 (PROMPT 013 approval).
 - Decision: When a simulation is submitted or auto-submitted, the service builds a result summary
   and saves it in the new column `attempts.result_json` (migration 0003) in the SAME transaction as
   the attempt and its outbox snapshot (D23). The summary holds: correct and total scored, the score
@@ -599,9 +599,13 @@ them; if one looks wrong, raise it and ask.
 - Reason: results, answer review, Exams and Home read one checked summary instead of re-scoring,
   and later content edits cannot change a past result.
 
-## PROMPT 013 design differences (pending approval)
+## PROMPT 013 design differences (approved)
 
-- Date: 2026-12-17. Status: Pending owner approval (PROMPT 013 review).
+- Date: 2026-12-17. Status: All approved by the owner on 2026-12-17 (PROMPT 013 approval),
+  including "Getting close", the Back to Exams button, the review list, Review plus Retake on
+  completed rows, and "Take Simulation 1" opening Simulation 1. The items left out are scheduled
+  in ROADMAP (M5 to M8 and v1.1). The Home upsell card for free users moves to M8, with the real
+  paywall.
 - Exam-specific text stays out of `src`: the results note's "80", "10" and "PTCB" come from the
   stored result and a new optional exam config key `examBodyShort` (PTCE: `PTCB`). The note drops
   its unscored sentence when an exam has no unscored questions. No scaled score is ever shown.
@@ -622,3 +626,35 @@ them; if one looks wrong, raise it and ask.
 - Home: the readiness card has no per-domain mini bars; Question of the Day and Today's plan are
   out of scope (M5). Home had no upsell card before this prompt, so none was added (open
   question for the owner).
+
+## D43. A changed answer needs a new question ID (content integrity)
+
+- Date: 2026-12-17. Status: Approved by the owner on 2026-12-17 (PROMPT 013 approval). To be
+  enforced in M7.
+- Decision: Any edit that changes a question's options or its correct answer must use a new
+  question ID. Only wording fixes to the stem or the explanation keep the same ID.
+- Reason: stored results (D42) and answer review refer to questions by ID and option index. If
+  a question kept its ID while its options or answer changed, a past review would show a different
+  question from the one answered.
+- M7 enforces this with a release-to-release check of the content bank, and adds a notice in
+  answer review when a question changed after the attempt.
+
+## D44. Keep the screen awake during a simulation
+
+- Date: 2026-12-17. Status: Approved by the owner on 2026-12-17; built in PROMPT 014.
+- Decision: `expo-keep-awake` keeps the screen on only while the exam screen shows an attempt in
+  progress. It is released when the user leaves, submits, when time runs out (auto-submit), and on
+  the results screen; no other screen keeps the screen awake. The timer still counts from the
+  clock (D36), so if the screen does lock no time is lost.
+
+## The exam picker has no step counter
+
+- Date: 2026-12-17. Status: Owner decision, 2026-12-17 (PROMPT 014).
+- Decision: The design's "Step 1 of 2" counter and step bar are not shown. After choosing an exam
+  on first launch the app goes straight to Home.
+
+## Maestro end-to-end tests move to M10
+
+- Date: 2026-12-17. Status: Owner decision, 2026-12-17 (PROMPT 014).
+- Decision: M4 closes with a full-journey Jest test instead of Maestro flows. Maestro end-to-end
+  tests (D9) move to M10 (Hardening).
