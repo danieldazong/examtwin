@@ -420,6 +420,20 @@ missing icon looks fine in a test. These checks close the gaps:
   as headroom for the parallel run; no assertion was loosened. If a test here ever takes more than 5 s
   alone, find the cause instead of raising the limit.
 
+- **Footer fit (PROMPT 012.2):** `test/app/examFooter.test.tsx` is a CALCULATION, not a measured
+  layout: it renders the footer at 320, 375 and 393 pt, reads each control's padding, border, gap
+  and minimum size from the rendered styles, measures the text with `test/helpers/textWidth.ts`
+  (advance widths read from the bundled TTF files; kerning ignored, so text counts 3% wider), and
+  checks the row fits with equal left and right padding and 44 pt targets. Results: 292.0 of 320,
+  344.0 of 375, 389.7 of 393. With the narrow-width rules turned off it fails at 320 and 375 pt.
+- **Migration data safety (PROMPT 012.2):** `test/data/migrationDataSafety.test.ts` builds a
+  database on migration 0001 with real data (development content through the real loader, a
+  submitted and an in-progress attempt with answers and flags from the real session service,
+  their outbox entries, the current exam), upgrades it to the latest migration, and checks every
+  row (with its rowid) and value in every old column, that each table keeps its storage page
+  (`rootpage`) and schema text (attempts: only `current_position` added), that
+  `current_position` is null, and that the old attempt reopens with its answers and flags. A
+  self-check proves a table rebuilt with its data copied back is detected.
 - **Not covered by Jest:** the iOS back swipe being off (`gestureEnabled: false`) and real
   screen-reader speech; check them on a phone.
 

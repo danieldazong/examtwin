@@ -538,3 +538,21 @@ them; if one looks wrong, raise it and ask.
 - `expo-keep-awake` would keep the screen on during a simulation. It is not added: no new
   dependency without approval. Without it the screen can lock; the timer still counts from the
   clock (D36), so no time is lost.
+
+## D40. The exam footer fits from 320 pt by dropping text, never controls
+
+- Date: 2026-12-17. Status: Built in PROMPT 012.2 (owner's iPhone check); the chevron rule awaits
+  owner approval.
+- Decision: The question screen footer is sized as design/exam_question sizes it: Previous and
+  Next use the label-md style with 8 pt side padding (not the larger standard Button) and share
+  the free width equally; Calculator and Review are bordered tabs, icon over label-sm; 16 pt page
+  padding on both sides; the row sits inside the bottom safe area. All four keep a 44 pt target.
+- Widths were calculated from the bundled font files (Jest has no layout engine):
+  - from 390 pt: everything shows (at 393 pt the row needs 389.7 pt);
+  - below 390 pt: Calculator and Review show their icons only; their accessibility labels stay
+    ("Open calculator", "Open question review grid");
+  - below 360 pt: Previous and Next also hide their decorative chevrons; the words stay. The
+    prompt allowed only the tab labels to go; this extra step is needed for 320 pt (with chevrons
+    the row needs 344 pt there) and awaits approval.
+- The Previous and Next words shrink (to 80% at most) rather than spill if the user's text size is
+  very large.

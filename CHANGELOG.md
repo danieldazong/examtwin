@@ -7,6 +7,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Migration data-safety test (0001 to latest with real data) and a font-metric text width helper
+  for layout budget tests (PROMPT 012.2).
 - Close (X) button on the question screen and the VoiceOver escape gesture open the Leave dialog
   (D38, PROMPT 012.1).
 - Leaving with an unsaved change offers Retry, Leave anyway and Stay (D39, PROMPT 012.1).
@@ -28,6 +30,9 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- The exam footer is sized as the design sizes it and fits from 320 pt: tab labels hide below
+  390 pt, the Previous and Next chevrons below 360 pt (D40, PROMPT 012.2). It no longer runs past
+  the right edge.
 - The 5-minute banner shows once per attempt while the app runs, not once per opening of the
   question screen (PROMPT 012.1).
 - The question screen header has tighter gaps so the X, title, timer and flag fit small phones.

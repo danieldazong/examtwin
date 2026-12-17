@@ -2,8 +2,20 @@
 
 - Current milestone: M4 Exam experience (PROMPT 011 to 014). PROMPT 012 (question screen, timer,
   flags, calculator, review grid) was reviewed on 2026-12-17: changes required. PROMPT 012.1 (exit
-  button, unsaved-exit warning, test timing) is implemented on the same branch,
-  `prompt-012-question-screen-timer-review`, and waits for review and the owner's phone check.
+  button, unsaved-exit warning, test timing) and PROMPT 012.2 (exam footer fit, migration data
+  safety) are implemented on the same branch, `prompt-012-question-screen-timer-review`, and wait
+  for review and the owner's phone check.
+- Owner's iPhone check of PROMPT 012.1 (2026-12-17, about 393 pt wide). Passed: the header fits on
+  one row (X, "Question N of 90", timer, Flag); the Leave dialog; the calculator (0.1 + 0.2 = 0.3,
+  timer keeps running); the review grid (dashed unanswered, current ring, legend, filters,
+  counts); Submit leads to "Submitted" and Exams shows "Completed, 0%, Not ready yet"; the timer
+  kept real time while away. Defect: the footer was wider than the screen, so the yellow Next
+  button ran past the right edge.
+- PROMPT 012.2 fix: the footer is sized as design/exam_question sizes it (the standard Button was
+  wider), with equal 16 pt padding on both sides inside the bottom safe area. Previous and Next
+  share the free width. Calculated from the bundled fonts: below 390 pt the Calculator and Review
+  tabs show icons only; below 360 pt Previous and Next also hide their chevrons. The words
+  Previous and Next always stay. See D40.
 - PROMPT 012 review (owner, 2026-12-17): D35, D36, D37, S5 (provisional), the `scrim` token and the
   design-led choices approved; D38 (close button, escape gesture) and D39 (unsaved-exit warning)
   decided; keep-awake not approved yet (candidate for PROMPT 014).
@@ -256,6 +268,12 @@ From the PROMPT 010 and 010.1 reviews: both approved (2026-12-15). Carried items
   the Metro log in the owner's phone check on 2026-12-17).
 - PROMPT 014 polish: the tab pill uses the design's 4 pt vertical padding (`py-gutter-xs`; 2 pt
   today).
+- PROMPT 014 polish (owner's iPhone check, 2026-12-17): the Go Premium card says "Go Premium"
+  twice (its button should say something like "See plans"); Simulation 2 shows "Not downloaded"
+  twice (badge and subtitle); Settings > Developer has a double divider between "Component
+  gallery" and "Load development content".
+- PROMPT 013 note (owner, 2026-12-17): completed simulation rows on Exams have no action yet;
+  PROMPT 013 adds both Review and Retake.
 - PROMPT 014 polish: Settings trailing values use the body font for text; monospace only for
   numbers and for dates written in numeric form.
 - M11 beta: check the tab icons on an Android device (only iOS was checked).
@@ -287,6 +305,7 @@ Still open:
   a time, with Resume, End and start, or Cancel. Implemented in PROMPT 012 and recorded as D35.
 - PROMPT 012: D35, D36, D37, S5 (provisional), the `scrim` token and the design-led choices were
   approved on 2026-12-17. D38 and D39 decided the same day (built in PROMPT 012.1).
+- PROMPT 012.2 to confirm: D40's hiding of the Previous and Next chevrons below 360 pt.
 - PROMPT 012.1 to confirm: the new `destructive` Button variant (red label and border on white),
   and the escape gesture returning from the grid or calculator to the question (like Android back).
 - Keep-awake during a simulation (needs `expo-keep-awake`): pending owner approval, candidate for
