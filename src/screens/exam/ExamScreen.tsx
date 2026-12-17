@@ -27,6 +27,7 @@ import { ExamTimer, TimerWatch } from './ExamTimer';
 import { claimFiveMinuteBanner } from './fiveMinuteBanner';
 import { compactActions } from './pendingActions';
 import { ReviewGrid } from './ReviewGrid';
+import { useExamKeepAwake } from './useExamKeepAwake';
 
 const s = appStrings.exam;
 const g = appStrings.grid;
@@ -254,16 +255,26 @@ export function ExamScreen({ attemptId }: { readonly attemptId: string }) {
   const pending = useRef<ExamAction[]>([]);
   /** Set once the attempt is finished here (submitted or timed out): nothing else may happen. */
   const finished = useRef(false);
+  /** True once the user leaves or the attempt ends here: the screen may lock again (D44). */
+  const [ended, setEnded] = useState(false);
+
+  // D44: keep the screen on only while this screen shows an attempt in progress.
+  useExamKeepAwake(load.kind === 'ready' && live !== null && !ended);
 
   const commit = useCallback((next: Live) => {
     liveRef.current = next;
     setLive(next);
   }, []);
 
-  const toResults = useCallback(() => {
+  const goToResults = useCallback(() => {
     finished.current = true;
     router.replace(`/results/${attemptId}`);
   }, [router, attemptId]);
+  /** Ends the attempt on this screen (submitted or timed out): the screen may lock again (D44). */
+  const toResults = useCallback(() => {
+    setEnded(true);
+    goToResults();
+  }, [goToResults]);
 
   const now = useCallback(() => {
     const current = liveRef.current;
@@ -272,8 +283,9 @@ export function ExamScreen({ attemptId }: { readonly attemptId: string }) {
   }, [services]);
 
   useEffect(() => {
-    if (load.kind === 'finished') toResults();
-  }, [load.kind, toResults]);
+    // Already finished when opened: keep-awake was never on, so only navigate.
+    if (load.kind === 'finished') goToResults();
+  }, [load.kind, goToResults]);
 
   /** Tries to save the actions waiting after a failed save. True when nothing is left waiting. */
   const flush = useCallback((): boolean => {
@@ -378,6 +390,7 @@ export function ExamScreen({ attemptId }: { readonly attemptId: string }) {
   };
   const exitToExams = () => {
     setDialog(null);
+    setEnded(true);
     router.dismissTo('/exams');
   };
   const leave = () => {

@@ -54,6 +54,17 @@ const DEV_CONTENT_PATTERN = {
     'Development content is only loaded by src/data/devContent.ts (D33). Use services.devContent.',
 };
 
+/**
+ * D44: the screen is kept awake only during a simulation, so only src/screens/exam/useExamKeepAwake.ts
+ * may import expo-keep-awake (test/lint/keepAwakeBoundary.test.ts).
+ */
+const KEEP_AWAKE_FILE = 'src/screens/exam/useExamKeepAwake.ts';
+const KEEP_AWAKE_PATTERN = {
+  group: ['expo-keep-awake', 'expo-keep-awake/*'],
+  message:
+    'Only src/screens/exam/useExamKeepAwake.ts keeps the screen awake (D44). Use useExamKeepAwake.',
+};
+
 module.exports = defineConfig([
   expoConfig,
   prettierRecommended,
@@ -88,7 +99,17 @@ module.exports = defineConfig([
     // In src (outside src/data): no storage modules, icons only through Icon.tsx (PROMPT 010.1) and
     // no "@dev-content" (D33).
     files: ['src/**/*.{js,jsx,ts,tsx}'],
-    ignores: ['src/data/**', 'src/components/Icon.tsx'],
+    ignores: ['src/data/**', 'src/components/Icon.tsx', KEEP_AWAKE_FILE],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [STORAGE_PATTERN, ICON_PATTERN, DEV_CONTENT_PATTERN, KEEP_AWAKE_PATTERN] },
+      ],
+    },
+  },
+  {
+    // D44: the one file that imports expo-keep-awake; the other src rules still apply.
+    files: [KEEP_AWAKE_FILE],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -101,7 +122,10 @@ module.exports = defineConfig([
     files: ['src/data/**/*.{js,jsx,ts,tsx}'],
     ignores: ['src/data/devContent.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [ICON_PATTERN, DEV_CONTENT_PATTERN] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [ICON_PATTERN, DEV_CONTENT_PATTERN, KEEP_AWAKE_PATTERN] },
+      ],
     },
   },
   {
@@ -109,7 +133,7 @@ module.exports = defineConfig([
     // file path), so the import plugin is told not to look for it.
     files: ['src/data/devContent.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [ICON_PATTERN] }],
+      'no-restricted-imports': ['error', { patterns: [ICON_PATTERN, KEEP_AWAKE_PATTERN] }],
       'import/no-unresolved': ['error', { ignore: ['^@dev-content$'] }],
     },
   },
@@ -117,7 +141,10 @@ module.exports = defineConfig([
     // Icon.tsx is the one file that imports the icon library; storage is still off limits.
     files: ['src/components/Icon.tsx'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [STORAGE_PATTERN, DEV_CONTENT_PATTERN] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [STORAGE_PATTERN, DEV_CONTENT_PATTERN, KEEP_AWAKE_PATTERN] },
+      ],
     },
   },
   {
