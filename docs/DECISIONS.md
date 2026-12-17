@@ -561,3 +561,64 @@ them; if one looks wrong, raise it and ask.
   row (`onLayout`), because at 390 pt the calculated margin is only 0.3 pt.
 - The Previous and Next words shrink (to 80% at most) rather than spill if the user's text size is
   very large.
+
+## D41. Home readiness averages the last three submitted simulations (provisional)
+
+- Date: 2026-12-17. Status: Provisional, pending owner approval (PROMPT 013); revisit when Progress
+  (M5) brings a fuller readiness model.
+- Decision: Home's readiness card shows the average of the stored scores (tenths of a percent) of
+  the latest three submitted simulations of the current exam, newest `submittedAt` first, or of
+  fewer when fewer exist. Submitted includes time ran out (`expired_submitted`); abandoned attempts
+  are never counted (D35). The average uses integer maths only, rounded half up:
+  `floor((2 × sum + n) / (2n))` (D16). The readiness label and icon come from the exam config's
+  readiness bands, as on the results screen, and the card says "Based on N simulation(s)".
+- With no submitted simulation the card says "Take Simulation 1 to see your readiness" with a
+  button to that simulation's Intro.
+- Home also shows a Continue card, only while a simulation is in progress (minutes left from the
+  clock, D29; answered of total; a progress bar with its value). Continue opens the exam directly.
+
+## D42. Each submitted simulation keeps an immutable stored result
+
+- Date: 2026-12-17. Status: Pending owner approval (PROMPT 013).
+- Decision: When a simulation is submitted or auto-submitted, the service builds a result summary
+  and saves it in the new column `attempts.result_json` (migration 0003) in the SAME transaction as
+  the attempt and its outbox snapshot (D23). The summary holds: correct and total scored, the score
+  in tenths, the readiness band, per-domain and per-subtopic correct/total (scored questions only),
+  answered, unanswered and flagged counts, time used (capped at the limit), the time limit, whether
+  time ran out, and one item per question in exam order (question id, domain, subtopic, the chosen
+  and correct option index, correct or not, flagged). It never stores which questions are unscored
+  or any question text.
+- It is validated with zod (`attemptResultSchema`, version 1) on write and on read; its score must
+  equal the attempt's `score_pct`, or the read fails with `summary_mismatch`.
+- Immutable: a result is never overwritten. Saving an attempt again keeps its stored result, and a
+  different result is refused (`attempt_locked`).
+- Attempts submitted before migration 0003 have none. `getAttemptResult` computes it once, lazily,
+  from the stored session and the current questions, checks it against the stored score
+  (`score_mismatch` if the content changed) and saves it only if still empty. Abandoned and
+  in-progress attempts never have a result.
+- Reason: results, answer review, Exams and Home read one checked summary instead of re-scoring,
+  and later content edits cannot change a past result.
+
+## PROMPT 013 design differences (pending approval)
+
+- Date: 2026-12-17. Status: Pending owner approval (PROMPT 013 review).
+- Exam-specific text stays out of `src`: the results note's "80", "10" and "PTCB" come from the
+  stored result and a new optional exam config key `examBodyShort` (PTCE: `PTCB`). The note drops
+  its unscored sentence when an exam has no unscored questions. No scaled score is ever shown.
+- Results (design/results): the header is "Simulation N results" with a close button; "Time ran
+  out" shows with an icon; the readiness label is "Getting close" (as elsewhere in the app), not
+  "Close"; the weakest domain keeps its highlight; "PTCE Blueprint" becomes "Provisional topics"
+  while `blueprintVerified` is false. Omitted: "Practise this domain", the separate "See
+  subtopic breakdown" link (tapping a domain opens it), the average time per question and
+  "Retake wrong answers". Added: "Back to Exams".
+- Subtopics: one screen lists every domain's subtopics, the tapped domain first; "Practise weakest
+  subtopic" is omitted.
+- Answer review: the list with filters (All, Incorrect, Unanswered, Flagged) is not in /design and
+  uses existing components. Omitted from the detail: Add to flashcards, Report a problem and the
+  source link. Previous and Next move within the current filter.
+- Exams: a completed row shows Review and Retake buttons under its details (the design shows only
+  Review, at the right). The in-progress card's progress bar uses an outline track on navy, with
+  a new `ProgressBar` prop `valueColor`. New icon name `trending-up` (readiness "Getting close").
+- Home: the readiness card has no per-domain mini bars; Question of the Day and Today's plan are
+  out of scope (M5). Home had no upsell card before this prompt, so none was added (open
+  question for the owner).

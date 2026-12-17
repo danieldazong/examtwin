@@ -5,8 +5,9 @@
   and PROMPT 012.2 (exam footer fit, migration data safety) were approved by the owner on
   2026-12-17 and merged to `main` by fast-forward at 1d3e969 (CI green, confirmed by the owner in
   the Actions tab). The owner's iPhone checks passed on 2026-12-17, including the footer fit.
-  PROMPT 013 (results, answer review, retake, Home cards) is in progress on
-  `prompt-013-results-review-home`.
+  PROMPT 013 (results, answer review, retake, Home cards) is implemented on
+  `prompt-013-results-review-home` and awaits the owner's review (not merged). Pending approval:
+  D41 (Home readiness, provisional), D42 (stored result) and the PROMPT 013 design differences.
 - Owner's iPhone check of PROMPT 012.1 (2026-12-17, about 393 pt wide). Passed: the header fits on
   one row (X, "Question N of 90", timer, Flag); the Leave dialog; the calculator (0.1 + 0.2 = 0.3,
   timer keeps running); the review grid (dashed unanswered, current ring, legend, filters,
@@ -86,8 +87,13 @@
   and is sent again with the next action. Timer from the clock (D36): warnings with an icon at 10
   and 5 minutes, a banner at 5, screen-reader announcements at 10/5/1, auto-submit exactly once at
   zero. Android back asks "Leave the simulation?"; the iOS back swipe is off. Review grid
-  (design/review_grid) with counts, filters and Submit; `/results/[attemptId]` placeholder;
-  provisional four-function calculator (S5).
+  (design/review_grid) with counts, filters and Submit; provisional four-function calculator (S5).
+- PROMPT 013 (M4): an immutable result summary saved at submit (D42, migration 0003
+  `attempts.result_json`, computed once for older attempts). Results screen (score to one decimal,
+  readiness, the scored/unscored note, domains, subtopic breakdown, summary, Review, Retake, Back
+  to Exams). Read-only answer review `/review/[attemptId]` with filters. Exams completed rows with
+  Review and Retake, and in-progress minutes left and progress. Home Continue and readiness cards
+  (D41, provisional). One project-wide Jest timeout (20 s).
 - Design system (PROMPT 009): semantic colour tokens, type scale, spacing, radii, elevation and
   motion (`src/theme`, D26), one light theme with `ThemeProvider` and `useTheme()`; bundled fonts
   Red Hat Text, Instrument Sans and Spline Sans Mono loaded behind the splash screen with a

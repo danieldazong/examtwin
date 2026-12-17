@@ -7,6 +7,20 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Results screen (PROMPT 013): score from the scored questions, readiness, a note that it is not
+  the official score, domain results with a subtopic breakdown, answered/unanswered/flagged/time,
+  Review answers, Retake simulation and Back to Exams.
+- Read-only answer review (`/review/[attemptId]`, PROMPT 013): every question in exam order with
+  All, Incorrect, Unanswered and Flagged filters, your answer, the correct answer and the
+  explanation.
+- An immutable result summary saved with each submitted simulation (D42, migration 0003
+  `attempts.result_json`), computed once for attempts submitted earlier.
+- Exams: completed simulations show their latest score, readiness, time used and attempt count
+  with Review and Retake; the in-progress card shows minutes left and answered progress.
+- Home: a Continue card while a simulation is in progress and a readiness card from the last
+  three submitted simulations (D41, provisional).
+- Exam config key `examBodyShort`, icon `trending-up`, `ProgressBar` prop `valueColor`.
+
 - Migration data-safety test (0001 to latest with real data) and a font-metric text width helper
   for layout budget tests (PROMPT 012.2).
 - Close (X) button on the question screen and the VoiceOver escape gesture open the Leave dialog
@@ -30,6 +44,8 @@ All notable changes to this project are recorded here. The format follows
 
 ### Changed
 
+- One project-wide Jest test timeout (`testTimeout: 20000`) replaces per-file overrides.
+
 - The exam footer is sized as the design sizes it and fits from 320 pt: tab labels hide below
   390 pt, the Previous and Next chevrons below 360 pt (D40, PROMPT 012.2). It no longer runs past
   the right edge.
@@ -38,6 +54,8 @@ All notable changes to this project are recorded here. The format follows
 - The question screen header has tighter gaps so the X, title, timer and flag fit small phones.
 
 ### Removed
+
+- The results placeholder screen (replaced by the results screen, PROMPT 013).
 
 - The exam placeholder screen (replaced by the question screen, PROMPT 012).
 

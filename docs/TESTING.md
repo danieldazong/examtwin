@@ -439,6 +439,32 @@ missing icon looks fine in a test. These checks close the gaps:
 - **Not covered by Jest:** the iOS back swipe being off (`gestureEnabled: false`) and real
   screen-reader speech; check them on a phone.
 
+## Results, answer review, Exams and Home tests (PROMPT 013)
+
+- **Stored result:** `test/data/attemptResult.test.ts` (18) covers building the summary (scored
+  questions only, domains and subtopics, time used capped, time ran out, no unscored marks), the
+  schema's checks, the result stored at submit and when time ran out, that it never changes after a
+  content edit or a later save, refused and unreadable results (`summary_mismatch`), lazy
+  computation for older attempts (once, then stored; `content_missing`, `score_mismatch`), no
+  result for abandoned or in-progress attempts, and `recentScored`.
+- **Migration 0003:** `test/data/migrationDataSafety.test.ts` now also upgrades a phone on 0002 with
+  real data to the latest migration; old columns, rows and storage pages are unchanged, only
+  `result_json` is added (null), and the old attempt's result is computed lazily.
+- **Screens:** `test/app/results.test.tsx` (17: score and note, readiness for each band, time ran
+  out, provisional topics, domains and subtopics, summary, buttons, close and Android back,
+  loading, error and Retry, the stored result still shown after the content is removed, in
+  progress, abandoned, unknown id), `test/app/answerReview.test.tsx` (12: list
+  order and labels, each filter, detail with answers and explanation fallback, Previous and Next
+  within a filter, Android back, unscored never identified, read-only),
+  `test/app/examsCompleted.test.tsx` (5: completed details, Review, Retake through the Intro with
+  D35, in-progress detail) and `test/app/home.test.tsx` (9: none, Continue, expired, averages of
+  1, 2 and the last 3 with an abandoned attempt ignored, rounding, loading and error).
+- **Seeding:** `test/app/resultsFlow.ts` seeds a submitted or in-progress PTCE simulation through
+  the real session service (`seedSimulation(service, clock, { correct, unanswered, flags, minutes })`),
+  batching the answers in one `applyActions` call so a seed stays well under a second.
+- **Timing:** run alone, each app test takes about 2.5 to 3.8 s (first test of a file included),
+  under the 20 s project limit.
+
 ### Bundle proof: development content is absent without the variable
 
 Run from the repository root (Windows PowerShell shown; use `npx` elsewhere), from a clean Metro
@@ -475,6 +501,7 @@ outbox, the exam session service and the diagnostics (`test/data`, `test/app`).
 M3: the theme, contrast checks and components (`test/theme`, `test/components`, `test/app`);
 the app shell: start-up, routing, picker, tabs and Settings (`test/bootstrap`, `test/app`).
 M4: development content (`test/data`, `test/config`, `test/lint`), the Exams tab and Intro
-(`test/app`, `src/screens/__tests__`), the question screen, timer, review grid, results placeholder
-and calculator (`test/app`, `test/exam`, `test/engine`, `test/data`).
+(`test/app`, `src/screens/__tests__`), the question screen, timer, review grid and calculator
+(`test/app`, `test/exam`, `test/engine`, `test/data`), the stored result, results, answer review,
+Exams completed rows and Home cards (`test/data`, `test/app`).
 Maestro and SQL tests are not set up yet.

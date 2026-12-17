@@ -175,7 +175,7 @@ migrations. Only `src/data` touches it, and lint enforces that (D20).
 | `src/data/diagnostics.ts`   | Developer-only database checks; `deviceDiagnostics.ts` runs them on the phone        |
 | `src/data/ids.ts`           | `uuidGenerator` (expo-crypto `randomUUID`); tests inject deterministic ids           |
 
-### Tables (migrations 0000_init, 0001_outbox_dedupe and 0002_current_position)
+### Tables (migrations 0000_init, 0001_outbox_dedupe, 0002_current_position and 0003_attempt_result)
 
 Column names are snake_case, times are epoch-millisecond integers, structured fields are TEXT JSON
 and booleans are 0/1 integers with CHECK constraints.
@@ -193,6 +193,9 @@ and booleans are 0/1 integers with CHECK constraints.
 Migration 0001 added `dedupe_key`, `next_attempt_at` and `sent_at` to `outbox`, with a partial unique
 index on `dedupe_key` where `status = 'pending'`. Migration 0002 added `attempts.current_position`
 (nullable integer): the question the exam screen shows, so the app reopens on it (D37).
+Migration 0003 added `attempts.result_json` (nullable TEXT): the immutable result summary of a
+submitted simulation (D42), validated by `attemptResultSchema` in
+`src/data/services/attemptResult.ts`.
 
 `questions` also stores `reviewed_by`, so a stored question can be re-validated with the
 question schema (reviewed and live questions need a reviewer).
@@ -250,17 +253,18 @@ answeredAt }]`. Ids, positions, indexes and times only: no question text, no per
 `src/data/services/examSessionService.ts` is the only place that combines the engine with the
 repositories. Screens will call it (M3); they never call the engine and the database separately.
 
-| Operation                                | What it does                                                                                                                                                                                                                                           |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `openSimulation(attemptId)`              | For the question screen: the session, the saved question (or 1) and the question stems only (no correct answers, explanations or unscored marks). Submits an attempt whose time ran out first (`time_expired_submitted`)                               |
-| `applyActions(attemptId, actions)`       | Applies select, clear, flag (with the wanted state) and goto in order and saves in ONE transaction: the session and its coalesced snapshot when it changed, and `current_position`. Nothing is written if any action is invalid or a write fails (D37) |
-| `endActiveAndStart(examId, n, activeId)` | Abandons the running simulation and starts N in one transaction, both with snapshots (D35). Refused with `active_changed` if a different attempt runs by then                                                                                          |
-| `startSimulation(examId, formNumber)`    | Loads and validates the form and its questions, asks the access policy, refuses `active_exists` if a simulation is in progress, starts the engine session, then saves it and enqueues its snapshot in one transaction                                  |
-| `resumeActive(examId)`                   | Returns the in-progress simulation, or null. If time is up it submits it (`expired_submitted`), scores it, saves it with the score and the final snapshot, and returns it marked `autoSubmitted`                                                       |
-| `answer`, `clearAnswer`, `toggleFlag`    | Apply the engine change and save at once (write-through), coalescing the pending snapshot. If time is up they submit the attempt instead and return `time_expired_submitted` with the score                                                            |
-| `submit(attemptId)`                      | Submit, score, save with the score and enqueue the final snapshot, atomically. Submitting twice is refused                                                                                                                                             |
-| `abandon(attemptId)`                     | Abandons an attempt in progress; after time is up it auto-submits instead                                                                                                                                                                              |
-| `getResult(attemptId)`                   | Re-scores the restored session and checks it against the stored score (`score_mismatch` if they differ). A stored score is never trusted alone                                                                                                         |
+| Operation                                | What it does                                                                                                                                                                                                                                            |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `openSimulation(attemptId)`              | For the question screen: the session, the saved question (or 1) and the question stems only (no correct answers, explanations or unscored marks). Submits an attempt whose time ran out first (`time_expired_submitted`)                                |
+| `applyActions(attemptId, actions)`       | Applies select, clear, flag (with the wanted state) and goto in order and saves in ONE transaction: the session and its coalesced snapshot when it changed, and `current_position`. Nothing is written if any action is invalid or a write fails (D37)  |
+| `endActiveAndStart(examId, n, activeId)` | Abandons the running simulation and starts N in one transaction, both with snapshots (D35). Refused with `active_changed` if a different attempt runs by then                                                                                           |
+| `startSimulation(examId, formNumber)`    | Loads and validates the form and its questions, asks the access policy, refuses `active_exists` if a simulation is in progress, starts the engine session, then saves it and enqueues its snapshot in one transaction                                   |
+| `resumeActive(examId)`                   | Returns the in-progress simulation, or null. If time is up it submits it (`expired_submitted`), scores it, saves it with the score and the final snapshot, and returns it marked `autoSubmitted`                                                        |
+| `answer`, `clearAnswer`, `toggleFlag`    | Apply the engine change and save at once (write-through), coalescing the pending snapshot. If time is up they submit the attempt instead and return `time_expired_submitted` with the score                                                             |
+| `submit(attemptId)`                      | Submit, score, save with the score, the result summary (D42) and the final snapshot, atomically. Submitting twice is refused                                                                                                                            |
+| `abandon(attemptId)`                     | Abandons an attempt in progress; after time is up it auto-submits instead                                                                                                                                                                               |
+| `getResult(attemptId)`                   | Re-scores the restored session and checks it against the stored score (`score_mismatch` if they differ). A stored score is never trusted alone                                                                                                          |
+| `getAttemptResult(attemptId)`            | The stored result summary (D42). For an attempt submitted before migration 0003 it computes the summary once from the session and current questions, checks it against the stored score and saves it. `not_in_progress`/`not_scored` for other attempts |
 
 **Atomic writes (D23).** The attempt and its snapshot are written in one SQLite transaction. The
 repositories run inside it (their own transactions become savepoints); any failure rolls back
@@ -399,13 +403,16 @@ which works on the injected clock's time in the user's time zone.
 / (index)                first-run routing: no current exam -> /exam-picker, else -> /home
 /exam-picker             S16 exam picker; ?mode=change pre-selects and returns (Settings, Home)
 /(tabs)                  bottom tabs
-  /home                  S2: header (exam pill, countdown, Settings gear), placeholder content
+  /home                  S2: header (exam pill, countdown, Settings gear), Continue and readiness
+                         cards (D41)
   /exams                 S3: every simulation of the current exam and its state (D34)
   /practice /flashcards /progress   placeholders
 /simulation/[number]     S4 Exam Intro (provisional): config values, rules, Start or Resume
 /exam/[attemptId]        question screen and review grid (PROMPT 012); no iOS back swipe, Android
                          back asks "Leave the simulation?"
-/results/[attemptId]     results placeholder: Submitted or Time ran out (real results: PROMPT 013)
+/results/[attemptId]     results (PROMPT 013): score, readiness, domains, summary, Review, Retake
+/subtopics/[attemptId]   subtopic breakdown; ?domain=ID puts the tapped domain first
+/review/[attemptId]      read-only answer review: list with filters, then question detail
 /paywall                 S13 placeholder: purchases arrive in M8; no purchase code
 /settings                S14 (provisional): exam, date, about, Developer (dev builds only)
 /dev/diagnostics         developer only (redirects home in production)
@@ -481,8 +488,31 @@ leave:  Android back -> "Leave the simulation?" Stay | Leave (saves waiting chan
 
 Only the timer components re-render each second; the question view is memoised. The calculator
 (S5, provisional) is a bottom sheet over the screen; its value is kept in memory per attempt.
-`src/screens/ResultsPlaceholderScreen.tsx` shows Submitted or Time ran out, the attempt id and a
-button back to Exams (Android back goes there too).
+Since PROMPT 013 `/results/id` is the results screen (below); the placeholder is gone.
+
+### Results, answer review and Home cards (PROMPT 013)
+
+```
+submit / auto-submit -> service builds the result summary (attemptResult.ts)
+                        and saves attempt + result_json + snapshot in one transaction (D23, D42)
+/results/id   loadResults (src/screens/results/resultsData.ts)
+                sessions.getAttemptResult(id): stored summary, or computed once for older attempts
+                in progress -> replace with /exam/id;  abandoned -> /exams
+                questions gone from the device -> "no longer on this device"; failure -> Retry
+              score in tenths, readiness, domains (tap -> /subtopics/id?domain=D), summary,
+              Review answers -> /review/id, Retake -> /simulation/N (Intro, so D35 applies)
+/review/id    the stored items in exam order plus the current question text (explanations too);
+              filters All / Incorrect / Unanswered / Flagged; Previous and Next stay in the filter;
+              unscored questions are never identified; nothing can be changed
+/exams        completed rows: latest score and readiness, time used, attempt count, Review and
+              Retake; in-progress card: minutes left (clock, D29), answered, progress bar.
+              Row states stay in the pure simulationRows.ts (D34)
+/home         homeData.ts: Continue while a simulation is in progress (opens /exam/id);
+              readiness = average of attempts.recentScored(exam, 3) (D41)
+```
+
+The in-progress card and the row labels live in `src/screens/simulationCards.tsx`, shared by Exams
+and Home.
 
 ## Data flows
 
