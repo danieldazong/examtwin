@@ -428,3 +428,68 @@ them; if one looks wrong, raise it and ask.
   automatic submit when time runs out, unscored questions are not identified). Start and Resume
   both call `startSimulation`; a double tap opens one attempt; a refused start shows a message and
   opens the paywall without creating an attempt. An invalid number shows an error state.
+
+## D35. One simulation at a time: Resume, End and start, or Cancel
+
+- Date: 2026-12-17. Status: Proposed in PROMPT 012 (owner's one-simulation decision, PROMPT 011
+  review); awaiting approval of the wording.
+- Decision: Only one simulation of an exam is in progress at a time. On the Intro for Simulation N
+  while Simulation M is in progress, the app offers:
+  1. "Resume Simulation M" (primary): opens M;
+  2. "End Simulation M and start Simulation N": a second confirmation says M will not be scored and
+     cannot be resumed; then `endActiveAndStart` abandons M and starts N in ONE transaction, with an
+     outbox snapshot for each (D23);
+  3. "Cancel": nothing changes.
+- If M's time has already run out, it is submitted (expired_submitted) and N starts without asking.
+- Abandoned attempts are never scored: they are excluded from scores, readiness and "completed".
+- The service refuses a second start with `active_exists` (naming the running attempt) and an end
+  request with `active_changed` if a different attempt is running by then. Tests assert exactly one
+  `in_progress` row after every choice.
+
+## D36. The exam timer is computed from the clock, and time-up submits once
+
+- Date: 2026-12-17. Status: Proposed in PROMPT 012; awaiting owner approval.
+- Decision: Time left = `endsAt − effectiveNow` (`endsAt` = start + limit), read from the single
+  clock (D29) on every 1-second tick and whenever the app returns to the foreground. Intervals are
+  never summed, so time keeps passing while the app is in the background or the phone is locked.
+- Display: h:mm:ss from one hour left, otherwise mm:ss, rounded up to the second, tabular mono
+  digits. From 10 minutes left the pill turns yellow and from 5 minutes red, and in both the timer
+  icon is replaced by a warning icon (never colour alone). A banner appears once at 5 minutes (per
+  opening of the screen). Screen readers hear "10 / 5 / 1 minute(s) remaining" when those marks
+  are passed, and at no other time.
+- At zero the attempt is submitted as `expired_submitted` (attempt and outbox together, D23) and
+  the results placeholder says "Time ran out". A guard makes this happen exactly once, however
+  many ticks or foreground returns reach zero. An attempt whose time ran out while the app was
+  closed is submitted when it is opened (`openSimulation`).
+- Only the timer components re-render every second; the question does not.
+- The 10/5/1 marks are general exam UX rules kept in `src/screens/exam/timerText.ts`, not exam
+  config values.
+
+## D37. Every exam action is saved at once, with the current question
+
+- Date: 2026-12-17. Status: Proposed in PROMPT 012; awaiting owner approval.
+- Decision: Select, clear, flag and navigate each call `applyActions` on the session service. The
+  actions are applied through the engine and saved in ONE transaction: the session and its
+  coalesced outbox snapshot (D23) when the session changed, and the question being shown in the new
+  column `attempts.current_position` (migration 0002). A navigation alone writes only the position
+  and adds no outbox event. Nothing is written on timer ticks.
+- A flag action carries the wanted state (flagged true or false), not a toggle, so a batch can be
+  sent again safely.
+- If a save fails, the change is kept in memory and shown, a small non-blocking banner says it is
+  not saved yet, and the next action sends the waiting changes again together with the new one
+  (compacted to the last answer and flag per question and the last navigation). Leaving or
+  submitting first saves the waiting changes; if that still fails, the screen stays open with a
+  message, so an answer is never lost silently.
+- `openSimulation` returns the session, the saved question (or 1) and the question stems only:
+  never correct answers, explanations or which questions are unscored.
+
+## S5. Exam calculator is provisional
+
+- Date: 2026-12-17. Status: Proposed as provisional in PROMPT 012; revisit in PROMPT 014.
+- Decision: /design has no calculator. Until one is approved, the exam footer's Calculator tab
+  (shown only when the exam config sets `calculatorAllowed`) opens a bottom sheet with a
+  four-function calculator: digits, decimal point, + − × ÷, =, C, backspace and ±. The logic is a
+  pure engine module (`src/engine/calculator.ts`) with no `eval` or `new Function`; results are
+  rounded to 12 significant digits (0.1 + 0.2 = 0.3); division by zero shows "Error" until C. Its
+  value is kept in memory for the attempt while the app runs, never saved. The timer keeps
+  running while it is open.

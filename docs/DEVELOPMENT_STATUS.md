@@ -1,8 +1,8 @@
 # Development status
 
 - Current milestone: M4 Exam experience (PROMPT 011 to 014). PROMPT 012 (question screen, timer,
-  flags, calculator, review grid) is in progress on branch
-  `prompt-012-question-screen-timer-review`.
+  flags, calculator, review grid) is implemented on branch
+  `prompt-012-question-screen-timer-review` and waits for review and the owner's phone check.
 - PROMPT 011 (development content on the device, Exams tab and exam intro) was approved on
   2026-12-17 and merged to `main` by fast-forward at a9a538c (964 tests in 49 suites; CI green,
   confirmed by the owner in the Actions tab). The owner's phone check passed on 2026-12-17: with development content loaded, Simulation 1
@@ -52,11 +52,21 @@
   too). The Exams tab (S3) lists every simulation of the current exam with one state each (D34: in
   progress, completed, available, not downloaded, locked), a Go Premium card and loading, empty and
   error states. The Exam Intro (`/simulation/[number]`, S4, provisional) starts or resumes through
-  `startSimulation`; `/exam/[attemptId]` is a placeholder until PROMPT 012; `/paywall` is a
+  `startSimulation`; `/paywall` is a
   placeholder until M8. Carried fixes: the exam selection and its date are saved in one
   transaction; `brandIcon` accepts only icon names; the Home countdown recomputes when the app
   returns to the foreground; `startSimulation` resumes a running simulation and auto-submits an
   expired one; the exam date field uses the DateTimePicker 9 API.
+- PROMPT 012 (M4): one simulation at a time with Resume, End and start, or Cancel (D35). The
+  question screen `/exam/[attemptId]` (design/exam_question): header with the question number, the
+  timer and a Flag toggle; stem, options and Clear answer; Previous, Calculator (only when the
+  config allows it), Review and Next. Every action is saved at once with the current question
+  (D37, migration 0002 `attempts.current_position`); a failed save stays in memory with a banner
+  and is sent again with the next action. Timer from the clock (D36): warnings with an icon at 10
+  and 5 minutes, a banner at 5, screen-reader announcements at 10/5/1, auto-submit exactly once at
+  zero. Android back asks "Leave the simulation?"; the iOS back swipe is off. Review grid
+  (design/review_grid) with counts, filters and Submit; `/results/[attemptId]` placeholder;
+  provisional four-function calculator (S5).
 - Design system (PROMPT 009): semantic colour tokens, type scale, spacing, radii, elevation and
   motion (`src/theme`, D26), one light theme with `ThemeProvider` and `useTheme()`; bundled fonts
   Red Hat Text, Instrument Sans and Spline Sans Mono loaded behind the splash screen with a
@@ -172,17 +182,20 @@
 - Drizzle is pinned to the stable releases (drizzle-orm 0.45.4, drizzle-kit 0.31.11), per D21. The
   Drizzle Expo docs now install the 1.0 release candidate (`@rc`). Before any 1.0 upgrade, test that
   existing on-device databases migrate cleanly.
-- `startSimulation` returns the running simulation of an exam (resumed) even when Start was pressed
-  on a different simulation number. With one installed form this cannot happen today. PROMPT 012
-  replaces it with the owner's choice dialog (see "Pending owner decisions"). The test "leaves
-  exactly one in-progress attempt row when another simulation is started meanwhile" pins this
-  known issue; PROMPT 012 updates it to the Resume / End / Cancel behaviour (a spec change, not a
-  weakened test).
 - Process (PROMPT 011 review): commit `d937b1d` was made after only a Prettier check, against the
   rule that every commit passes `npm run check`. Later full checks covered the same files. No
   history rewrite. Do not repeat: run the full `npm run check` before every commit.
-- The exam placeholder (`/exam/[attemptId]`) does not run the timer: an attempt left there expires
-  on the clock and is auto-submitted the next time Exams or the Intro is opened.
+- iOS (PROMPT 012): the question screen has no visible way out except Submit. The design has no
+  close or back button and the prompt turns off the iOS back swipe, so "Leave the simulation?" is
+  reachable only with Android's back button. Needs an owner decision (see "Pending owner
+  decisions").
+- If saving keeps failing until the time runs out, the changes still waiting in memory cannot be
+  applied after the end time: the attempt is submitted with what was saved. The banner was shown
+  the whole time.
+- The 5-minute banner is shown once per opening of the question screen (not once per attempt
+  across restarts).
+- Keep-awake is not used: the screen can lock during the exam. The timer keeps counting from the
+  clock, so no time is lost, but the owner may want the screen kept on (needs a dependency).
 - Exams tab against design/exams (PROMPT 011): the in-progress card has no "minutes left",
   answered count or progress bar yet (PROMPT 012 and 013); completed rows have no "Review" button
   or time taken (results and review, PROMPT 013); the header's "Premium" badge for premium users
@@ -268,10 +281,15 @@ Still open:
 - D33 and D34 (PROMPT 011): approved on 2026-12-17. S4 (Exam Intro) approved as provisional;
   revisit in PROMPT 014.
 - Decided by the owner for PROMPT 012 (PROMPT 011 review, 2026-12-17): only one simulation runs at
-  a time. Start on simulation N while simulation M is in progress shows a choice: "Resume
-  Simulation M" (primary), "End Simulation M and start Simulation N" (asks to confirm, then M is
-  marked abandoned and excluded from scores), and Cancel. Until then the current behaviour is a
-  known issue (see "Known issues").
+  a time, with Resume, End and start, or Cancel. Implemented in PROMPT 012 and recorded as D35.
+- PROMPT 012 to confirm: D35 wording, D36 (timer), D37 (saving), S5 (calculator, provisional), the
+  new `scrim` colour token, and the layout choices that differ from the prompt text (see the
+  PROMPT 012 report): calculator button in the footer and counts at the bottom of the grid (as the
+  designs show), filters under the legend, "Clear answer" as a small text button, flagged cells
+  keep their answered or unanswered look with a flag badge.
+- iOS way out of the question screen (see "Known issues"): add a close button to the header, or
+  allow the back swipe with the Leave dialog, or keep Submit as the only exit.
+- Keep-awake during a simulation (needs `expo-keep-awake`).
 - PROMPT 010 additions to confirm: the exam body line on each picker card (PRD 170), the back
   button in the picker's change mode, the exam `fullName` and field `brandIcon` config keys, and
   Settings' provisional layout.

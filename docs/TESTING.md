@@ -373,6 +373,31 @@ missing icon looks fine in a test. These checks close the gaps:
 - **Real date picker:** `test/app/examDateField.test.tsx` renders the real
   `@react-native-community/datetimepicker` and fails on its `onChange` deprecation warning.
 
+## Question screen, timer, review grid and calculator tests (PROMPT 012)
+
+- **Service:** `test/data/examActions.test.ts` covers `openSimulation` (stems only, saved
+  question, expired attempts submitted, unknown ids) and `applyActions` (one transaction, coalesced
+  snapshot, navigation writes no event, idempotent flags, invalid batches write nothing, a failed
+  save then a retry, time up). One-simulation choices: `test/data/examSessionService.test.ts` and
+  `test/app/oneSimulation.test.tsx`. Migration 0002: `test/data/migrationUpgrade.test.ts`.
+- **Timer:** `test/exam/timerText.test.ts` (formats, levels, announcement marks) and
+  `test/exam/examTimer.test.tsx` (clock-driven countdown, warning style and icon, foreground
+  return, announcements only at 10/5/1, banner once, expiry exactly once over repeated ticks and
+  after the background). `test/exam/pendingActions.test.ts` covers the retry batch.
+- **Screens:** `test/app/examScreen.test.tsx` (layout, answering, flag, navigation, Leave dialog,
+  only the timer re-rendering each second, warnings and announcements on the screen, auto-submit
+  once, restore, save failure and retry, unknown ids), `test/app/reviewGrid.test.tsx` (90 cells,
+  states and labels, 44 pt cells, the dashed second cue for unanswered with a contrast check,
+  counts, filters, opening a question, submit confirmation, double tap, outbox, results and Exams
+  completed with the score, submit failure), `test/app/calculatorModal.test.tsx`.
+- **How:** these files use Jest's fake timers (`jest.useFakeTimers()`), so the 1-second timer only
+  moves when a test calls `tick()` (`test/app/examHelpers.ts`) after moving the test clock. Jest
+  runs as iOS, where `BackHandler` does nothing, so `captureHardwareBack()` captures the screen's
+  listeners and `pressBack()` simulates Android's back button. The exam UI files allow 30 s per
+  test, because each renders the whole app with a 90-question exam.
+- **Not covered by Jest:** the iOS back swipe being off (`gestureEnabled: false`) and real
+  screen-reader speech; check them on a phone.
+
 ### Bundle proof: development content is absent without the variable
 
 Run from the repository root (Windows PowerShell shown; use `npx` elsewhere), from a clean Metro
@@ -408,6 +433,7 @@ M2: the local database migrations and repositories (`test/data`, `src/data/__tes
 outbox, the exam session service and the diagnostics (`test/data`, `test/app`).
 M3: the theme, contrast checks and components (`test/theme`, `test/components`, `test/app`);
 the app shell: start-up, routing, picker, tabs and Settings (`test/bootstrap`, `test/app`).
-M4: development content (`test/data`, `test/config`, `test/lint`), the Exams tab, Intro and exam
-placeholder (`test/app`, `src/screens/__tests__`).
+M4: development content (`test/data`, `test/config`, `test/lint`), the Exams tab and Intro
+(`test/app`, `src/screens/__tests__`), the question screen, timer, review grid, results placeholder
+and calculator (`test/app`, `test/exam`, `test/engine`, `test/data`).
 Maestro and SQL tests are not set up yet.

@@ -7,6 +7,24 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Question screen (`/exam/[attemptId]`, PROMPT 012): question number, timer, Flag toggle, stem,
+  options, Clear answer, Previous, Calculator, Review and Next; Android back asks "Leave the
+  simulation?"; no iOS back swipe. Every action saved at once with the current question (D37); a
+  failed save stays in memory with a banner and is retried with the next action.
+- Exam timer (D36): computed from the clock, h:mm:ss or mm:ss, warnings with an icon at 10 and 5
+  minutes, a 5-minute banner, announcements at 10/5/1, auto-submit exactly once at zero.
+- Review grid (PROMPT 012): answered, unanswered (dashed), flagged and current states, counts,
+  filters, and Submit with a counted confirmation. Results placeholder (`/results/[attemptId]`).
+- One simulation at a time (D35): Resume, End and start, or Cancel on the Intro.
+- Four-function calculator (S5, provisional): pure engine module and a bottom sheet.
+- Migration 0002: `attempts.current_position`. Session service `openSimulation`,
+  `applyActions` and `endActiveAndStart`. Colour token `scrim`; icons `unanswered` and
+  `backspace`. Decisions D35 to D37 and S5.
+
+### Removed
+
+- The exam placeholder screen (replaced by the question screen, PROMPT 012).
+
 - Development content on a development build (PROMPT 011, D33): the `@dev-content` alias resolved
   by Metro only with `EXPO_PUBLIC_DEV_CONTENT=1` (a `null` stub otherwise), an ESLint boundary, a
   `__DEV__` runtime guard, zod-validated draft-only loading in one transaction, and Load and Remove
