@@ -69,8 +69,12 @@ const PAIRS: readonly (readonly [Token, Token, Kind, string])[] = [
   ],
   ['onErrorContainer', 'errorContainer', 'icon', 'warning icon in the last 5 minutes'],
   ['onAccent', 'accent', 'icon', 'flag badge on a review grid cell and in its legend'],
-  ['onPrimary', 'primary', 'icon', 'check in the Answered legend'],
+  ['onPrimary', 'primary', 'icon', 'check in the Answered legend; minutes-left pill border'],
   ['error', 'surfaceCard', 'icon', 'border of the destructive button (Leave anyway, D39)'],
+  // Results, Exams and Home cards (PROMPT 013)
+  ['primaryContainer', 'primary', 'text', 'answered count on the in-progress hero card'],
+  ['primary', 'primaryContainer', 'icon', 'clock and info icons in soft pills and notes'],
+  ['primary', 'accentContainer', 'icon', 'chevron on the weakest domain row'],
 ];
 
 /**

@@ -1,13 +1,28 @@
-import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useServices } from '@/bootstrap/ServicesContext';
-import { EmptyState, Icon, IconButton, Text } from '@/components';
+import type { ExamConfig } from '@/config/schemas/examConfig';
+import {
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Icon,
+  IconButton,
+  LoadingState,
+  ProgressBar,
+  Text,
+} from '@/components';
 import { examCountdown } from '@/lib/dates';
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { InProgressCard } from './simulationCards';
+import { loadHome, type HomeReadiness, type HomeState } from './home/homeData';
+import { readinessLook } from './results/readinessView';
 import { useCurrentExam } from './useCurrentExam';
 import { useNow } from './useNow';
 
@@ -116,15 +131,185 @@ function HomeHeader({
   );
 }
 
-/** Home tab (S2). Only the header is built in PROMPT 010; the content is a placeholder. */
+/** design/home's readiness card (D41, provisional): the average of the last three scores. */
+function ReadinessCard({
+  exam,
+  readiness,
+}: {
+  readonly exam: ExamConfig;
+  readonly readiness: HomeReadiness;
+}) {
+  const theme = useTheme();
+  const look = readinessLook(readiness.readiness);
+  const percent = appStrings.results.percent(readiness.tenths);
+  return (
+    <Card testID="home-readiness">
+      <View
+        accessible
+        accessibilityLabel={h.readinessLabel(look.label, percent, readiness.count)}
+        testID="home-readiness-summary"
+        style={{ gap: theme.spacing.md }}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'flex-start',
+            justifyContent: 'space-between',
+            gap: theme.spacing.md,
+          }}
+        >
+          <View style={{ flexShrink: 1, gap: theme.spacing.xs }}>
+            <Text variant="labelMd" color="onSurfaceVariant">
+              {h.readinessTitle}
+            </Text>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: theme.spacing.sm,
+              }}
+            >
+              <Icon name={look.icon} size={22} color="primary" />
+              <Text variant="headlineMd" color="primary" testID="home-readiness-label">
+                {look.label}
+              </Text>
+              <View
+                style={{
+                  paddingHorizontal: theme.spacing.sm,
+                  paddingVertical: theme.spacing.xs,
+                  borderRadius: theme.radii.full,
+                  backgroundColor: theme.colors.accentContainer,
+                }}
+              >
+                <Text variant="labelSm" color="onAccentContainer">
+                  {h.target(exam.readinessBands.ready)}
+                </Text>
+              </View>
+            </View>
+          </View>
+          <Text variant="displayLgMobile" color="primary" testID="home-readiness-percent">
+            {percent}
+          </Text>
+        </View>
+        <ProgressBar value={readiness.tenths / 1000} label={h.readinessTitle} size="lg" />
+        <Text variant="bodySm" color="onSurfaceVariant" testID="home-readiness-based-on">
+          {h.basedOn(readiness.count)}
+        </Text>
+      </View>
+    </Card>
+  );
+}
+
+/** Before any simulation is submitted: an invitation to take the first one (5b). */
+function NoReadinessCard({ onStart }: { readonly onStart: () => void }) {
+  const theme = useTheme();
+  return (
+    <Card testID="home-no-readiness">
+      <View style={{ gap: theme.spacing.xs }}>
+        <Text variant="labelMd" color="onSurfaceVariant">
+          {h.readinessTitle}
+        </Text>
+        <Text variant="titleMd" color="primary" accessibilityRole="header">
+          {h.noReadinessTitle(1)}
+        </Text>
+        <Text variant="bodySm" color="onSurfaceVariant">
+          {h.noReadinessMessage}
+        </Text>
+      </View>
+      <Button
+        label={h.startSimulation(1)}
+        icon="play"
+        fullWidth
+        onPress={onStart}
+        testID="home-start-first"
+      />
+    </Card>
+  );
+}
+
+/** Home's cards for a given state. Pure. */
+export function HomeCards({
+  state,
+  now,
+  onRetry,
+  onContinue,
+  onStartFirst,
+}: {
+  readonly state: HomeState;
+  readonly now: number;
+  readonly onRetry: () => void;
+  readonly onContinue: (attemptId: string) => void;
+  readonly onStartFirst: () => void;
+}) {
+  const theme = useTheme();
+  switch (state.kind) {
+    case 'loading':
+      return <LoadingState testID="home-loading" />;
+    case 'no_exam':
+      return (
+        <EmptyState
+          title={appStrings.intro.noExamTitle}
+          message={appStrings.intro.noExamMessage}
+          icon="home"
+          testID="home-no-exam"
+        />
+      );
+    case 'error':
+      return (
+        <ErrorState
+          title={h.loadErrorTitle}
+          message={h.loadErrorMessage}
+          onRetry={onRetry}
+          testID="home-error"
+        />
+      );
+    case 'ready': {
+      const { active } = state;
+      return (
+        <ScrollView
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing.pageMargin,
+            paddingTop: theme.spacing.lg,
+            paddingBottom: theme.spacing.xl,
+            gap: theme.spacing.lg,
+          }}
+          testID="home-content"
+        >
+          {active === null ? null : (
+            <InProgressCard
+              row={active}
+              now={now}
+              heading={h.activeExam}
+              onPress={() => onContinue(active.attemptId)}
+              testID="home-continue"
+            />
+          )}
+          {state.readiness === null ? (
+            <NoReadinessCard onStart={onStartFirst} />
+          ) : (
+            <ReadinessCard exam={state.exam} readiness={state.readiness} />
+          )}
+        </ScrollView>
+      );
+    }
+  }
+}
+
+/** Home tab (S2): header (D32), the Continue card and the readiness card (PROMPT 013). */
 export function HomeScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { clock } = useServices();
+  const services = useServices();
+  const { clock } = services;
   const { current } = useCurrentExam();
   // Re-read on focus and when the app comes back to the foreground, so the countdown is right
   // after midnight passes in the background (PROMPT 011).
   const now = useNow(clock);
+  const exam = current?.config ?? null;
+  const [state, setState] = useState<HomeState>({ kind: 'loading' });
+  const reload = useCallback(() => setState(loadHome(services, exam)), [services, exam]);
+  useFocusEffect(reload);
   return (
     <SafeAreaView
       edges={['top', 'right', 'left']}
@@ -137,10 +322,12 @@ export function HomeScreen() {
         onChangeExam={() => router.push('/exam-picker?mode=change')}
         onOpenSettings={() => router.push('/settings')}
       />
-      <EmptyState
-        title={appStrings.placeholders.home}
-        message={appStrings.placeholders.message}
-        icon="home"
+      <HomeCards
+        state={state}
+        now={now}
+        onRetry={reload}
+        onContinue={(attemptId) => router.push(`/exam/${attemptId}`)}
+        onStartFirst={() => router.push('/simulation/1')}
       />
     </SafeAreaView>
   );

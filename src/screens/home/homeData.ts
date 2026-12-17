@@ -1,0 +1,88 @@
+import type { Services } from '@/bootstrap/services';
+import type { ExamConfig } from '@/config/schemas/examConfig';
+import { readinessFor, type Readiness } from '@/engine';
+
+import { loadSimulationCatalog } from '../simulationCatalog';
+import { simulationRowState, type SimulationRow } from '../simulationRows';
+
+/*
+ * Home's content cards (PROMPT 013, step 5): Continue, only while a simulation is in progress,
+ * and the readiness estimate (D41, provisional). Pure apart from the services passed in.
+ */
+
+/** How many of the latest scored simulations the readiness estimate averages (D41). */
+export const READINESS_WINDOW = 3;
+
+export interface HomeReadiness {
+  /** The average of the stored scores, in tenths of a percent (integer maths, D16). */
+  readonly tenths: number;
+  readonly readiness: Readiness;
+  /** How many simulations it is based on (1 to READINESS_WINDOW). */
+  readonly count: number;
+}
+
+/**
+ * The average of stored scores in tenths, rounded half up with integer maths only:
+ * floor((2 * sum + n) / (2n)). Null for no scores.
+ */
+export function averageTenths(scores: readonly number[]): number | null {
+  if (scores.length === 0) return null;
+  const sum = scores.reduce((total, score) => total + score, 0);
+  return Math.floor((2 * sum + scores.length) / (2 * scores.length));
+}
+
+/** D41: the average of the last (up to) three stored scores, with its readiness band. */
+export function homeReadiness(
+  latestFirst: readonly number[],
+  exam: Pick<ExamConfig, 'readinessBands'>,
+): HomeReadiness | null {
+  const window = latestFirst.slice(0, READINESS_WINDOW);
+  const tenths = averageTenths(window);
+  if (tenths === null) return null;
+  return {
+    tenths,
+    readiness: readinessFor(tenths / 10, exam.readinessBands),
+    count: window.length,
+  };
+}
+
+export type HomeState =
+  | { readonly kind: 'loading' }
+  | { readonly kind: 'no_exam' }
+  | { readonly kind: 'error' }
+  | {
+      readonly kind: 'ready';
+      readonly exam: ExamConfig;
+      /** The simulation in progress, or null (then there is no Continue card). */
+      readonly active: (SimulationRow & { readonly kind: 'in_progress' }) | null;
+      /** Null when no simulation has been submitted yet. */
+      readonly readiness: HomeReadiness | null;
+    };
+
+type HomeServices = Pick<Services, 'sessions' | 'content' | 'attempts' | 'accessPolicy'>;
+
+/**
+ * Reads Home's cards. An expired simulation is submitted first (through the catalog), so it counts
+ * in the readiness and has no Continue card. Abandoned attempts never count.
+ */
+export function loadHome(services: HomeServices, exam: ExamConfig | null): HomeState {
+  if (exam === null) return { kind: 'no_exam' };
+  try {
+    const catalog = loadSimulationCatalog(services, exam);
+    if (!catalog.ok) return { kind: 'error' };
+    const recent = services.attempts.recentScored(exam.id, { limit: READINESS_WINDOW });
+    if (!recent.ok) return { kind: 'error' };
+    const { inputs } = catalog.catalog;
+    const row = inputs.active === null ? null : simulationRowState(inputs.active.number, inputs);
+    const scores = recent.attempts.flatMap((a) => (a.scorePct === null ? [] : [a.scorePct]));
+    return {
+      kind: 'ready',
+      exam,
+      active: row !== null && row.kind === 'in_progress' ? row : null,
+      readiness: homeReadiness(scores, exam),
+    };
+  } catch {
+    // A thrown storage error is shown as the error state, never as a crash.
+    return { kind: 'error' };
+  }
+}
