@@ -185,11 +185,12 @@ describe('submitting (6)', () => {
     );
     expect(queued).toEqual(['submitted']);
 
-    expect(screen.getByTestId('results-title').props.children).toBe(
-      appStrings.results.submittedTitle,
+    // PROMPT 013: the results of this attempt replace the placeholder.
+    expect((await screen.findByTestId('results-title')).props.children).toBe(
+      appStrings.results.title(1),
     );
-    expect(screen.getByTestId('results-attempt-id').props.children).toBe(id);
-    expect(screen.getByText(appStrings.results.comingSoon)).toBeTruthy();
+    expect(screen.getByTestId('results-score').props.children).toBe('0.0%');
+    expect(screen.queryByTestId('results-time-ran-out')).toBeNull();
     await fireEvent.press(screen.getByTestId('results-back-to-exams'));
     await waitFor(() => expect(app.getPathname()).toBe('/exams'));
     await waitFor(() =>
@@ -256,11 +257,13 @@ describe('submitting (6)', () => {
   });
 });
 
-describe('results placeholder (6c)', () => {
-  it('shows not found for an attempt that is unknown or still running', async () => {
+describe('results route (6c; PROMPT 013 2f)', () => {
+  it('sends a running attempt back to its exam, and shows not found for an unknown one', async () => {
     const { app, id } = await startPtce();
     await act(() => router.push(`/results/${id}`));
-    expect(await screen.findByTestId('results-not-found')).toBeTruthy();
+    // PROMPT 013 (2f): an attempt in progress redirects to the exam screen.
+    await waitFor(() => expect(app.getPathname()).toBe(`/exam/${id}`));
+    expect(await screen.findByTestId('exam-question')).toBeTruthy();
     await act(() => router.push('/results/not-an-id'));
     expect(await screen.findByTestId('results-not-found')).toBeTruthy();
     await fireEvent.press(

@@ -1,9 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { ResultsPlaceholderScreen } from '@/screens/ResultsPlaceholderScreen';
+import { ResultsScreen } from '@/screens/results/ResultsScreen';
 
-/** /results/ID: a placeholder until the results screen (PROMPT 013). */
+/** /results/ID: the results of a submitted simulation (PROMPT 013). */
 export default function ResultsRoute() {
   const { attemptId } = useLocalSearchParams<{ attemptId?: string }>();
-  return <ResultsPlaceholderScreen rawAttemptId={attemptId} />;
+  return <ResultsScreen key={attemptId ?? ''} rawAttemptId={attemptId} />;
 }

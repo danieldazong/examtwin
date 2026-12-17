@@ -15,8 +15,10 @@ import ExamRoute from '@/app/exam/[attemptId]';
 import Index from '@/app/index';
 import PaywallRoute from '@/app/paywall';
 import ResultsRoute from '@/app/results/[attemptId]';
+import ReviewRoute from '@/app/review/[attemptId]';
 import SettingsRoute from '@/app/settings';
 import SimulationIntroRoute from '@/app/simulation/[number]';
+import SubtopicsRoute from '@/app/subtopics/[attemptId]';
 import { AppBootstrap } from '@/bootstrap/AppBootstrap';
 import type { BootstrapDeps } from '@/bootstrap/bootstrap';
 
@@ -28,7 +30,7 @@ import { createTestBootstrapDeps, type TestDepsOptions } from '../helpers/appSer
  * layout does, over an in-memory database. Only the storage and the clock are test doubles.
  */
 export async function renderApp(options: TestDepsOptions & { readonly initialUrl?: string } = {}) {
-  const { deps, deleteData, raw } = await createTestBootstrapDeps(options);
+  const { deps, deleteData, raw, db } = await createTestBootstrapDeps(options);
   const onSettled = jest.fn();
   const root = (startup: BootstrapDeps) =>
     function TestRootLayout() {
@@ -50,6 +52,8 @@ export async function renderApp(options: TestDepsOptions & { readonly initialUrl
       'simulation/[number]': SimulationIntroRoute,
       'exam/[attemptId]': ExamRoute,
       'results/[attemptId]': ResultsRoute,
+      'subtopics/[attemptId]': SubtopicsRoute,
+      'review/[attemptId]': ReviewRoute,
       '(tabs)/_layout': TabsLayout,
       '(tabs)/home': HomeTab,
       '(tabs)/exams': ExamsTab,
@@ -61,5 +65,5 @@ export async function renderApp(options: TestDepsOptions & { readonly initialUrl
     },
     { initialUrl: options.initialUrl ?? '/' },
   );
-  return { ...result, deps, deleteData, onSettled, raw };
+  return { ...result, deps, deleteData, onSettled, raw, db };
 }

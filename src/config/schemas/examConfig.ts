@@ -35,6 +35,8 @@ const examConfigObjectSchema = z.strictObject({
   /** The exam's full title, shown in the exam picker (S16). */
   fullName: nonEmptyText(),
   examBody: nonEmptyText(),
+  /** The exam body's short name (for example its acronym), used in short notes. Defaults to examBody. */
+  examBodyShort: nonEmptyText().optional(),
   format: z.enum(EXAM_FORMATS, `format must be one of: ${EXAM_FORMATS.join(', ')}`),
   totalQuestions: positiveInt,
   unscoredQuestions: nonNegativeInt,

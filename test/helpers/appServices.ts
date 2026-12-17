@@ -128,7 +128,7 @@ export async function createTestBootstrapDeps(options: TestDepsOptions = {}) {
     isDev: options.isDev ?? true,
     logDev: jest.fn<(message: string) => void>(),
   };
-  return { deps, deleteData, raw };
+  return { deps, deleteData, raw, db };
 }
 
 /** Ready services (the outcome of a successful start-up), with an optional current exam. */

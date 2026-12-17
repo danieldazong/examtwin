@@ -130,9 +130,10 @@ describe('Exam Intro (S4)', () => {
     clock.set(clock.read() + (ptceExamConfig.minutes + 1) * 60_000);
     await tick();
     await waitFor(() => expect(app.getPathname()).toMatch(/^\/results\//));
-    expect(screen.getByTestId('results-title').props.children).toBe(
-      appStrings.results.expiredTitle,
+    expect((await screen.findByTestId('results-time-ran-out')).props.accessibilityLabel).toBe(
+      appStrings.results.timeRanOut,
     );
+    expect(screen.getByTestId('results-title').props.children).toBe(appStrings.results.title(1));
     await fireEvent.press(screen.getByTestId('results-back-to-exams'));
     await waitFor(() =>
       expect(examsRow(1).props.accessibilityLabel).toBe(

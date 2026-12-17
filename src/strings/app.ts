@@ -44,6 +44,18 @@ export const appStrings = {
     countdownToday: 'Exam today',
     countdownDays: (days: number) =>
       plural(days, '1 day to your exam', `${days} days to your exam`),
+    activeExam: 'Active timed exam',
+    readinessTitle: 'Estimated readiness',
+    target: (percent: number) => `Target ${percent}%`,
+    basedOn: (count: number) =>
+      plural(count, 'Based on 1 simulation', `Based on your last ${count} simulations`),
+    readinessLabel: (label: string, percent: string, count: number) =>
+      `Estimated readiness: ${label}, ${percent}. ${plural(count, 'Based on 1 simulation', `Based on your last ${count} simulations`)}`,
+    noReadinessTitle: (n: number) => `Take Simulation ${n} to see your readiness`,
+    noReadinessMessage: 'Your readiness is estimated from your simulation scores.',
+    startSimulation: (n: number) => `Start Simulation ${n}`,
+    loadErrorTitle: 'Your progress could not be loaded',
+    loadErrorMessage: 'Nothing has been changed. Please try again.',
   },
 
   picker: {
@@ -85,11 +97,32 @@ export const appStrings = {
     premium: 'Premium',
     score: (scorePct: number) => `${scorePct}%`,
     completedLine: (readiness: string) => `Completed · ${readiness}`,
+    completedDetails: (readiness: string, used: number, limit: number, attempts: number) =>
+      `${readiness} · ${used} of ${limit} min · ${plural(attempts, '1 attempt', `${attempts} attempts`)}`,
+    review: 'Review',
+    retake: 'Retake',
+    reviewLabel: (n: number) => `Review Simulation ${n} results`,
+    retakeLabel: (n: number) => `Retake Simulation ${n}`,
+    minutesLeft: (minutes: number) => `${minutes} min left`,
+    answeredOf: (answered: number, total: number) => `${answered} of ${total} answered`,
+    progressLabel: (n: number, answered: number, total: number) =>
+      `Simulation ${n} progress: ${answered} of ${total} answered`,
     readiness: { ready: 'Ready', close: 'Getting close', not_ready: 'Not ready yet' },
     rowLabel: {
       in_progress: (n: number) => `Simulation ${n}, in progress`,
       completed: (n: number, score: string, readiness: string) =>
         `Simulation ${n}, completed, ${score}, ${readiness}`,
+      completedDetails: (
+        n: number,
+        score: string,
+        readiness: string,
+        used: number,
+        limit: number,
+        attempts: number,
+      ) =>
+        `Simulation ${n}, completed, ${score}, ${readiness}, ${used} of ${limit} minutes used, ${plural(attempts, '1 attempt', `${attempts} attempts`)}`,
+      inProgressDetails: (n: number, minutesLeft: number, answered: number, total: number) =>
+        `Simulation ${n}, in progress, ${minutesLeft} minutes left, ${answered} of ${total} answered`,
       available: (n: number) => `Simulation ${n}, available`,
       not_installed: (n: number) => `Simulation ${n}, not downloaded yet`,
       locked: (n: number) => `Simulation ${n}, locked, premium`,
@@ -229,15 +262,101 @@ export const appStrings = {
   },
 
   results: {
-    submittedTitle: 'Submitted',
-    expiredTitle: 'Time ran out',
-    expiredMessage: 'Your simulation was submitted automatically when the time ran out.',
-    submittedMessage: 'Your simulation was submitted.',
-    attempt: 'Attempt',
-    comingSoon: 'Your results arrive in PROMPT 013.',
+    examLine: (shortName: string, n: number) => `${shortName} · Simulation ${n}`,
+    title: (n: number) => `Simulation ${n} results`,
+    titleUnknown: 'Simulation results',
+    close: 'Close results',
+    loading: 'Loading results',
+    /** Tenths of a percent to one decimal: 788 to "78.8%" (D16, never rounded again). */
+    percent: (tenths: number) => `${Math.floor(tenths / 10)}.${tenths % 10}%`,
+    scoreLabel: (percent: string) => `Score ${percent}`,
+    correctOf: (correct: number, total: number) =>
+      `${correct} of ${total} scored ${plural(total, 'question', 'questions')} correct`,
+    readiness: (label: string) => `Estimated readiness: ${label}`,
+    timeRanOut: 'Time ran out',
+    timeUsed: (used: number, limit: number) =>
+      `${used} of ${plural(limit, '1 minute', `${limit} minutes`)}`,
+    timeUsedLabel: (used: number, limit: number) =>
+      `Time used: ${used} of ${plural(limit, '1 minute', `${limit} minutes`)}`,
+    /** The estimate note (PROMPT 013): counts and the exam body come from the exam config. */
+    note: (scored: number, unscored: number, examBody: string) =>
+      [
+        `Estimated score from ${scored} scored ${plural(scored, 'question', 'questions')}.`,
+        unscored > 0
+          ? `${plural(unscored, '1 unscored question', `${unscored} unscored questions`)}, as on the real exam, ${plural(unscored, 'is', 'are')} not counted.`
+          : null,
+        `This is not your official ${examBody} score.`,
+      ]
+        .filter((part): part is string => part !== null)
+        .join(' '),
+    domainsTitle: 'Domain breakdown',
+    provisional: 'Provisional topics',
+    weakest: 'Weakest',
+    domainValue: (correct: number, total: number) => `${correct} of ${total}`,
+    domainLabel: (
+      name: string,
+      correct: number,
+      total: number,
+      percent: string,
+      weakest: boolean,
+    ) =>
+      `${name}, ${correct} of ${total} correct, ${percent}${weakest ? ', weakest domain' : ''}. Show topics`,
+    noScored: '–',
+    summaryTitle: 'Summary',
+    answered: 'Answered',
+    unanswered: 'Unanswered',
+    flagged: 'Flagged',
+    timeUsedTitle: 'Time used',
+    minutesValue: (used: number, limit: number) => `${used} of ${limit} min`,
+    reviewAnswers: 'Review answers',
+    retake: 'Retake simulation',
     backToExams: 'Back to Exams',
+    errorTitle: 'Your results could not be loaded',
+    errorMessage: 'Nothing has been changed. Please try again.',
+    contentMissingTitle: "This attempt's questions are no longer on this device",
+    contentMissingMessage: 'Its results cannot be shown. Your other results are not affected.',
     notFoundTitle: 'No results for this attempt',
     notFoundMessage: 'It may have been removed, or it was not submitted. Go back to Exams.',
+  },
+  subtopics: {
+    title: 'Subtopic breakdown',
+    back: 'Back to results',
+    examLine: (shortName: string, n: number | null, percent: string) =>
+      n === null ? `${shortName} · ${percent}` : `${shortName} · Simulation ${n} (${percent})`,
+    provisionalNote:
+      'These topics are provisional: they have not been checked against the official exam outline yet.',
+    subtopicLabel: (name: string, correct: number, total: number, percent: string) =>
+      `${name}, ${correct} of ${total} correct, ${percent}`,
+    domainLabel: (name: string, correct: number, total: number, percent: string) =>
+      `${name}, ${correct} of ${total} correct, ${percent}`,
+    noScored: 'No scored questions in this domain.',
+  },
+  review: {
+    title: 'Answer review',
+    back: 'Back to results',
+    backToList: 'Back to the list',
+    loading: 'Loading your answers',
+    filterLabel: 'Show questions',
+    filters: { all: 'All', incorrect: 'Incorrect', unanswered: 'Unanswered', flagged: 'Flagged' },
+    status: { correct: 'Correct', incorrect: 'Incorrect', unanswered: 'Unanswered' },
+    flagged: 'Flagged',
+    questionOf: (n: number, total: number) => `Question ${n} of ${total}`,
+    itemLabel: (n: number, status: string, flagged: boolean) =>
+      `Question ${n}, ${status.toLowerCase()}${flagged ? ', flagged' : ''}`,
+    emptyFilter: 'No questions match this filter.',
+    yourAnswer: 'Your answer',
+    correctAnswer: 'Correct answer',
+    yourAnswerCorrect: 'Your answer, correct',
+    notAnswered: 'You did not answer this question.',
+    explanationTitle: 'Explanation',
+    noExplanation: 'No explanation available yet.',
+    topic: (domain: string, subtopic: string) => `${domain} · ${subtopic}`,
+    previous: 'Previous',
+    next: 'Next',
+    position: (index: number, count: number) => `${index} of ${count}`,
+    positionLabel: (index: number, count: number) => `${index} of ${count} in this list`,
+    errorTitle: 'Your answers could not be loaded',
+    errorMessage: 'Nothing has been changed. Please try again.',
   },
 
   calculator: {

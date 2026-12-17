@@ -48,6 +48,7 @@ export const ICONS = {
   play: 'play-arrow',
   unanswered: 'radio-button-unchecked',
   backspace: 'backspace',
+  'trending-up': 'trending-up',
 } as const;
 
 export type IconName = keyof typeof ICONS;

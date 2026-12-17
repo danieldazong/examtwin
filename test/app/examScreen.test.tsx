@@ -250,9 +250,10 @@ describe('timer on the screen (2g, 3)', () => {
     await tick();
     await tick();
     await waitFor(() => expect(app.getPathname()).toBe(`/results/${id}`));
-    expect(screen.getByTestId('results-title').props.children).toBe(
-      appStrings.results.expiredTitle,
+    expect((await screen.findByTestId('results-time-ran-out')).props.accessibilityLabel).toBe(
+      appStrings.results.timeRanOut,
     );
+    expect(screen.getByTestId('results-title').props.children).toBe(appStrings.results.title(1));
     expect(stored(app, id).status).toBe('expired_submitted');
     expect(stored(app, id).session.answers[0]!.selectedIndex).toBe(1);
     const queued = rows(app.raw, 'SELECT payload_json FROM outbox').map(
@@ -300,9 +301,10 @@ describe('restore (4c)', () => {
     clock.set(stored(app, id).session.endsAt + MINUTE);
     await act(() => router.push(`/exam/${id}`));
     await waitFor(() => expect(app.getPathname()).toBe(`/results/${id}`));
-    expect(screen.getByTestId('results-title').props.children).toBe(
-      appStrings.results.expiredTitle,
+    expect((await screen.findByTestId('results-time-ran-out')).props.accessibilityLabel).toBe(
+      appStrings.results.timeRanOut,
     );
+    expect(screen.getByTestId('results-title').props.children).toBe(appStrings.results.title(1));
     expect(stored(app, id).status).toBe('expired_submitted');
   });
 
