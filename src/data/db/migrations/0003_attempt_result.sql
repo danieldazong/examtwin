@@ -1,0 +1,1 @@
+ALTER TABLE `attempts` ADD `result_json` text;

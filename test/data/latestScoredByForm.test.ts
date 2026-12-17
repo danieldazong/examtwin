@@ -26,10 +26,18 @@ describe('attemptRepository.latestScoredByForm (Exams list, PROMPT 011)', () => 
     const { sessions, attempts, clock } = await setup();
     const first = sessions.startSimulation('fake', 1);
     if (!first.ok) throw new Error('start');
-    expect(attempts.latestScoredByForm('fake')).toEqual({ ok: true, byForm: new Map() });
+    expect(attempts.latestScoredByForm('fake')).toEqual({
+      ok: true,
+      byForm: new Map(),
+      countByForm: new Map(),
+    });
     clock.now += MINUTE;
     sessions.abandon(first.attemptId);
-    expect(attempts.latestScoredByForm('fake')).toEqual({ ok: true, byForm: new Map() });
+    expect(attempts.latestScoredByForm('fake')).toEqual({
+      ok: true,
+      byForm: new Map(),
+      countByForm: new Map(),
+    });
   });
 
   it('returns the most recently submitted attempt of each form', async () => {
@@ -71,6 +79,10 @@ describe('attemptRepository.latestScoredByForm (Exams list, PROMPT 011)', () => 
     const first = sessions.startSimulation('fake', 1);
     if (!first.ok) throw new Error('start');
     sessions.submit(first.attemptId);
-    expect(attempts.latestScoredByForm('ptce')).toEqual({ ok: true, byForm: new Map() });
+    expect(attempts.latestScoredByForm('ptce')).toEqual({
+      ok: true,
+      byForm: new Map(),
+      countByForm: new Map(),
+    });
   });
 });

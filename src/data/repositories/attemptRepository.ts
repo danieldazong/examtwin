@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { contentIdSchema, formatZodIssues, slugSchema } from '@/config/schemas/common';
@@ -13,6 +13,11 @@ import {
 
 import type { AppDatabase } from '../db/database';
 import { ATTEMPT_MODES, attempts } from '../db/schema';
+import {
+  attemptResultSchema,
+  parseStoredResult,
+  type AttemptResult,
+} from '../services/attemptResult';
 import { createContentRepository } from './contentRepository';
 import { chunk, DATABASE_ERROR_MESSAGE, failure, isEpochMs, type Failure } from './shared';
 
@@ -75,7 +80,22 @@ export interface SaveSessionOptions {
   readonly now: number;
   /** Score in tenths of a percent, only for a submitted session. */
   readonly scorePct?: number | null;
+  /**
+   * The stored result (PROMPT 013), only for a submitted session. Once an attempt has a result it
+   * never changes: a later save cannot replace or remove it.
+   */
+  readonly result?: AttemptResult | null;
 }
+
+export type StoredResultRead =
+  | {
+      readonly ok: true;
+      /** Null when no attempt has this id. */
+      readonly attempt: AttemptSummary | null;
+      /** Null when the attempt has no stored result (yet). */
+      readonly result: AttemptResult | null;
+    }
+  | AttemptFailure;
 
 export interface ReadOptions {
   /** The exam's config (untrusted; restoreSession validates it). */
@@ -109,10 +129,29 @@ export interface AttemptRepository {
    * The latest scored simulation (submitted or expired_submitted, with a score) of each form of an
    * exam, keyed by form id. Used for the Exams list's last score (S3).
    */
-  latestScoredByForm(
+  latestScoredByForm(examId: string):
+    | {
+        readonly ok: true;
+        readonly byForm: ReadonlyMap<string, AttemptSummary>;
+        /** How many scored simulations each form has (PROMPT 013: the Exams attempt count). */
+        readonly countByForm: ReadonlyMap<string, number>;
+      }
+    | AttemptFailure;
+  /**
+   * The latest scored simulations of an exam (any form), newest submission first, at most
+   * `limit` (PROMPT 013: Home's readiness average). Abandoned attempts never count.
+   */
+  recentScored(
     examId: string,
-  ): { readonly ok: true; readonly byForm: ReadonlyMap<string, AttemptSummary> } | AttemptFailure;
-  /** Attempt summaries for an exam, newest first. */
+    options: { readonly limit: number },
+  ): { readonly ok: true; readonly attempts: readonly AttemptSummary[] } | AttemptFailure;
+  /** An attempt's summary and its stored result, validated. No session restore, no content read. */
+  getStoredResult(id: string): StoredResultRead;
+  /**
+   * Stores the result of an attempt submitted before PROMPT 013 (computed on its first read). Only
+   * writes when the attempt is scored and has no result yet; 'not_found' otherwise.
+   */
+  saveResult(id: string, result: AttemptResult): { readonly ok: true } | AttemptFailure;
   /**
    * Records the question the user is on, for an attempt in progress (D37). Only this column
    * changes: no session change and no outbox event. 'not_found' if no in-progress attempt has the id.
@@ -179,6 +218,7 @@ function rowValues(
     sessionJson: JSON.stringify(session),
     schemaVersion: session.schemaVersion,
     updatedAt: options.now,
+    resultJson: options.result == null ? null : JSON.stringify(options.result),
   };
 }
 
@@ -208,6 +248,20 @@ function checkSave(session: ExamSession, options: SaveSessionOptions): AttemptFa
       `a score can only be saved for a submitted session, not "${session.status}"`,
     );
   }
+  const result = options.result ?? null;
+  if (result !== null) {
+    if (!SCORED_STATUSES.has(session.status) || scorePct !== result.scoreTenths) {
+      return failure('invalid_input', 'a result needs a submitted session and the same score');
+    }
+    const parsedResult = attemptResultSchema.safeParse(result);
+    if (!parsedResult.success) {
+      return failure(
+        'invalid_input',
+        'the result is not valid',
+        formatZodIssues(parsedResult.error),
+      );
+    }
+  }
   return null;
 }
 
@@ -225,6 +279,13 @@ function checkExisting(
   }
   if (existing.status !== 'in_progress' && existing.sessionJson !== next.sessionJson) {
     return failure('attempt_locked', `the attempt is ${existing.status}; it can no longer change`);
+  }
+  if (
+    existing.resultJson !== null &&
+    next.resultJson != null &&
+    existing.resultJson !== next.resultJson
+  ) {
+    return failure('attempt_locked', 'the attempt already has a different stored result');
   }
   return null;
 }
@@ -347,10 +408,10 @@ export function createAttemptRepository(deps: { readonly db: AppDatabase }): Att
           const existing = tx.select().from(attempts).where(eq(attempts.id, options.id)).get();
           const blocked = existing === undefined ? null : checkExisting(existing, values);
           if (blocked !== null) return blocked;
-          tx.insert(attempts)
-            .values(values)
-            .onConflictDoUpdate({ target: attempts.id, set: values })
-            .run();
+          // A stored result is never replaced or removed by a later save (PROMPT 013).
+          const kept = existing?.resultJson ?? null;
+          const set = kept === null ? values : { ...values, resultJson: kept };
+          tx.insert(attempts).values(values).onConflictDoUpdate({ target: attempts.id, set }).run();
           return { ok: true } as const;
         });
       } catch {
@@ -436,14 +497,89 @@ export function createAttemptRepository(deps: { readonly db: AppDatabase }): Att
         .orderBy(desc(attempts.submittedAt), desc(attempts.startedAt))
         .all();
       const byForm = new Map<string, AttemptSummary>();
+      const countByForm = new Map<string, number>();
       for (const row of found) {
         const parsed = parseSummary(row);
         if (!parsed.ok) return parsed;
         const summary = parsed.attempt;
-        if (summary === null || summary.formId === null || byForm.has(summary.formId)) continue;
-        byForm.set(summary.formId, summary);
+        if (summary === null || summary.formId === null) continue;
+        countByForm.set(summary.formId, (countByForm.get(summary.formId) ?? 0) + 1);
+        if (!byForm.has(summary.formId)) byForm.set(summary.formId, summary);
       }
-      return { ok: true, byForm };
+      return { ok: true, byForm, countByForm };
+    },
+
+    recentScored(examId, options) {
+      if (!Number.isInteger(options.limit) || options.limit < 1 || options.limit > MAX_LIST_LIMIT) {
+        return failure('invalid_input', `limit must be a whole number from 1 to ${MAX_LIST_LIMIT}`);
+      }
+      const rows = db
+        .select()
+        .from(attempts)
+        .where(
+          and(
+            eq(attempts.examId, examId),
+            eq(attempts.mode, 'simulation'),
+            inArray(attempts.status, ['submitted', 'expired_submitted']),
+            isNotNull(attempts.scorePct),
+          ),
+        )
+        .orderBy(desc(attempts.submittedAt), desc(attempts.startedAt))
+        .limit(options.limit)
+        .all();
+      const summaries: AttemptSummary[] = [];
+      for (const row of rows) {
+        const parsed = parseSummary(row);
+        if (!parsed.ok) return parsed;
+        if (parsed.attempt !== null) summaries.push(parsed.attempt);
+      }
+      return { ok: true, attempts: summaries };
+    },
+
+    getStoredResult(id) {
+      if (!uuidSchema.safeParse(id).success)
+        return failure('invalid_input', 'the attempt id must be a UUID');
+      const row = db.select().from(attempts).where(eq(attempts.id, id)).get();
+      const summary = parseSummary(row);
+      if (!summary.ok) return summary;
+      if (row === undefined || summary.attempt === null) {
+        return { ok: true, attempt: null, result: null };
+      }
+      const stored = parseStoredResult(row.resultJson ?? null);
+      if (!stored.ok) return failure('invalid_stored_data', 'the stored result is not valid');
+      if (stored.result !== null && stored.result.scoreTenths !== summary.attempt.scorePct) {
+        return failure('summary_mismatch', 'the stored result does not match the stored score');
+      }
+      return { ok: true, attempt: summary.attempt, result: stored.result };
+    },
+
+    saveResult(id, result) {
+      if (!uuidSchema.safeParse(id).success)
+        return failure('invalid_input', 'the attempt id must be a UUID');
+      const parsed = attemptResultSchema.safeParse(result);
+      if (!parsed.success) {
+        return failure('invalid_input', 'the result is not valid', formatZodIssues(parsed.error));
+      }
+      try {
+        const updated = db
+          .update(attempts)
+          .set({ resultJson: JSON.stringify(parsed.data) })
+          .where(
+            and(
+              eq(attempts.id, id),
+              inArray(attempts.status, ['submitted', 'expired_submitted']),
+              eq(attempts.scorePct, parsed.data.scoreTenths),
+              isNull(attempts.resultJson),
+            ),
+          )
+          .returning({ id: attempts.id })
+          .all();
+        return updated.length === 1
+          ? ({ ok: true } as const)
+          : failure('not_found', 'no scored attempt without a result has this id and score');
+      } catch {
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
     },
 
     listAttempts(examId, options) {

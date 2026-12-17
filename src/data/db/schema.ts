@@ -120,6 +120,12 @@ export const attempts = sqliteTable(
      * D37). Null for attempts saved before migration 0002, which reopen on question 1.
      */
     currentPosition: integer('current_position'),
+    /**
+     * The stored result of a submitted simulation (PROMPT 013): JSON validated by
+     * attemptResultSchema, written once and never changed. Null while in progress, for abandoned
+     * attempts, and for attempts submitted before migration 0003 until their first read.
+     */
+    resultJson: text('result_json'),
   },
   (t) => [
     index('attempts_exam_status_idx').on(t.examId, t.status),

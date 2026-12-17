@@ -33,6 +33,7 @@ import {
 } from '../repositories/outboxRepository';
 import { DATABASE_ERROR_MESSAGE, isEpochMs, type Clock } from '../repositories/shared';
 import { freeFormsOnlyPolicy, type AccessDenialReason, type AccessPolicy } from './accessPolicy';
+import { buildAttemptResult, type AttemptResult } from './attemptResult';
 
 /*
  * The exam session service is the only place that combines the pure engine with the repositories.
@@ -117,6 +118,11 @@ export type ChangeResult =
   | TimeExpiredSubmitted
   | SessionServiceFailure;
 
+/** A finished attempt's summary and its stored result (PROMPT 013). */
+export type AttemptResultRead =
+  | { readonly ok: true; readonly attempt: AttemptSummary; readonly result: AttemptResult }
+  | SessionServiceFailure;
+
 export type ScoredResult =
   | {
       readonly ok: true;
@@ -195,6 +201,14 @@ export interface ExamSessionService {
   submit(attemptId: string): ScoredResult;
   abandon(attemptId: string): ChangeResult;
   getResult(attemptId: string): ScoredResult;
+  /**
+   * The stored result of a submitted attempt (PROMPT 013), as saved at submit time: later content
+   * or config changes never change it. An attempt submitted before PROMPT 013 has its result
+   * computed once, here, and stored. 'not_in_progress' for an attempt still in progress,
+   * 'not_scored' for an abandoned one, 'content_missing' when an older attempt's questions are no
+   * longer installed.
+   */
+  getAttemptResult(attemptId: string): AttemptResultRead;
 }
 
 export interface ExamSessionServiceDeps {
@@ -358,11 +372,13 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
     session: ExamSession,
     scorePct: number | null,
     now: number,
+    result: AttemptResult | null,
   ): void {
     const saved = createAttemptRepository({ db: tx }).saveSession(session, {
       id: attemptId,
       now,
       scorePct,
+      result,
     });
     if (!saved.ok) throw new RollBack(fromAttemptFailure(saved));
     const event = attemptSnapshotEvent(attemptId, session, scorePct);
@@ -384,12 +400,13 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
     scorePct: number | null,
     now: number,
     guard?: (repo: AttemptRepository) => SessionServiceFailure | null,
+    result: AttemptResult | null = null,
   ): SessionServiceFailure | null {
     try {
       db.transaction((tx) => {
         const blocked = guard?.(createAttemptRepository({ db: tx })) ?? null;
         if (blocked !== null) throw new RollBack(blocked);
-        writeAttempt(tx, attemptId, session, scorePct, now);
+        writeAttempt(tx, attemptId, session, scorePct, now, result);
       });
       return null;
     } catch (error) {
@@ -402,13 +419,23 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
   function score(
     session: ExamSession,
     exam: ExamConfig,
-  ): { report: ScoreReport } | SessionServiceFailure {
+  ): { report: ScoreReport; questions: Map<string, Question> } | SessionServiceFailure {
     const questions = loadQuestions(session.items.map((item) => item.questionId));
     if (!(questions instanceof Map)) return questions;
     const scored = scoreSession(session, exam, questions);
     return scored.ok
-      ? { report: scored.report }
+      ? { report: scored.report, questions }
       : fail('invalid_stored_data', `the attempt could not be scored: ${scored.error.code}`);
+  }
+
+  /** The stored result of a scored session (PROMPT 013), built from the same questions. */
+  function resultOf(
+    session: ExamSession,
+    exam: ExamConfig,
+    scored: { report: ScoreReport; questions: Map<string, Question> },
+  ): AttemptResult | SessionServiceFailure {
+    const built = buildAttemptResult(session, scored.report, exam, scored.questions);
+    return built.ok ? built.result : fail('invalid_stored_data', built.message);
   }
 
   /** Submits, scores and saves with the score and final snapshot, atomically. */
@@ -420,7 +447,17 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
     const scored = score(submitted.session, loaded.exam);
     if ('ok' in scored) return scored;
     const scorePct = storedScorePct(scored.report);
-    const problem = persist(loaded.attemptId, submitted.session, scorePct, loaded.now);
+    const result = resultOf(submitted.session, loaded.exam, scored);
+    if ('ok' in result) return result;
+    // The session, its score and its stored result are written together, once (PROMPT 013).
+    const problem = persist(
+      loaded.attemptId,
+      submitted.session,
+      scorePct,
+      loaded.now,
+      undefined,
+      result,
+    );
     if (problem !== null) return problem;
     return { session: submitted.session, report: scored.report, scorePct };
   }
@@ -575,7 +612,7 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
       const changed = session !== loaded.session;
       try {
         db.transaction((tx) => {
-          if (changed) writeAttempt(tx, attemptId, session, null, loaded.now);
+          if (changed) writeAttempt(tx, attemptId, session, null, loaded.now, null);
           const recorded = createAttemptRepository({ db: tx }).setCurrentPosition(
             attemptId,
             position,
@@ -645,8 +682,8 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
               fail('active_changed', 'the simulation in progress is not the one to end'),
             );
           }
-          writeAttempt(tx, activeAttemptId, ended.session, null, now);
-          writeAttempt(tx, attemptId, started.session, null, now);
+          writeAttempt(tx, activeAttemptId, ended.session, null, now, null);
+          writeAttempt(tx, attemptId, started.session, null, now, null);
         });
       } catch (error) {
         return error instanceof RollBack
@@ -736,6 +773,47 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
       }
       return { ok: true, session, score: scored.report, scorePct };
     },
+
+    getAttemptResult(attemptId) {
+      const stored = attempts.getStoredResult(attemptId);
+      if (!stored.ok) return fromAttemptFailure(stored);
+      const { attempt } = stored;
+      if (attempt === null) return fail('not_found', 'no attempt has this id');
+      if (attempt.status === 'in_progress') {
+        return fail('not_in_progress', 'the attempt has not been submitted');
+      }
+      if (attempt.status === 'abandoned') {
+        return fail('not_scored', 'an abandoned attempt is never scored');
+      }
+      if (stored.result !== null) return { ok: true, attempt, result: stored.result };
+      return computeOnce(attempt);
+    },
   };
+
+  /**
+   * For an attempt submitted before PROMPT 013: score it from the restored session, check that
+   * the score matches the one stored at submit time, then store the result once.
+   */
+  function computeOnce(attempt: AttemptSummary): AttemptResultRead {
+    const loaded = load(attempt.id);
+    if ('ok' in loaded) return loaded;
+    const scored = score(loaded.session, loaded.exam);
+    if ('ok' in scored) return scored;
+    if (attempt.scorePct !== null && attempt.scorePct !== storedScorePct(scored.report)) {
+      return fail('score_mismatch', 'the stored score does not match the re-scored attempt');
+    }
+    const result = resultOf(loaded.session, loaded.exam, scored);
+    if ('ok' in result) return result;
+    const saved = attempts.saveResult(attempt.id, result);
+    if (!saved.ok) {
+      // Stored meanwhile by another read: use that one, so every read sees the same result.
+      const again = attempts.getStoredResult(attempt.id);
+      if (again.ok && again.attempt !== null && again.result !== null) {
+        return { ok: true, attempt: again.attempt, result: again.result };
+      }
+      return fromAttemptFailure(saved);
+    }
+    return { ok: true, attempt, result };
+  }
   return service;
 }

@@ -15,13 +15,16 @@ import { applyMigrations, createTestDatabase, createTestDatabaseAt, rows } from 
  * Migration data safety (PROMPT 012.2): a database as a phone on migration 0001 holds it, with real
  * data, is upgraded to the latest migration. Every row and value must still be there, and no table
  * may be dropped or recreated: each table must keep its storage page (rootpage), its schema text
- * (except the one added column) and its row ids. A self-check below proves these checks notice
+ * (except the added columns) and its row ids. A self-check below proves these checks notice
  * a recreated table even when its data was copied back.
+ *
+ * PROMPT 013 adds migration 0003 (attempts.result_json) and the same checks from migration 0002.
  */
 
 type Raw = Parameters<typeof rows>[0];
 const MINUTE = 60_000;
 const VERSION_0001 = 2; // migrations 0000 and 0001
+const VERSION_0002 = 3; // migrations 0000 to 0002
 const REAL_BUNDLE = { ptce: { questions: devQuestions, forms: [devForm] } };
 const allowAll: AccessPolicy = {
   canStartForm: () => ({ allowed: true }),
@@ -62,10 +65,29 @@ function structure(raw: Raw) {
   );
 }
 
+/** Columns added to attempts by migrations after 0001, as SQLite writes them into its schema. */
+const ADDED_ATTEMPT_COLUMNS = [
+  /, [`"]?current_position[`"]? integer(?=,)/,
+  /, [`"]?result_json[`"]? text(?=,)/,
+];
+
+/** The attempts schema text without the columns added after 0001. */
+function withoutAddedColumns(sql: string): string {
+  return ADDED_ATTEMPT_COLUMNS.reduce((text, pattern) => text.replace(pattern, ''), sql);
+}
+
 /** A database on migration 0001 holding real data made by the real services. */
-async function phoneOnVersion0001() {
-  const old = await createTestDatabaseAt(VERSION_0001);
-  expect(columnsOf(old.raw, 'attempts')).not.toContain('current_position');
+function phoneOnVersion0001() {
+  return phoneOnVersion(VERSION_0001);
+}
+
+/** A database on the given migration count holding real data made by the real services. */
+async function phoneOnVersion(version: number) {
+  const old = await createTestDatabaseAt(version);
+  expect(columnsOf(old.raw, 'attempts')).not.toContain('result_json');
+  if (version === VERSION_0001) {
+    expect(columnsOf(old.raw, 'attempts')).not.toContain('current_position');
+  }
 
   // Development content, loaded into the old database by the real loader (content tables are the
   // same in 0001 and today).
@@ -160,18 +182,19 @@ describe('migration data safety: 0001 to latest with real data (PROMPT 012.2)', 
       const sql = String(after[name]?.sql);
       const old = String(was.sql);
       if (name === 'attempts') {
-        // SQLite writes ", `current_position` integer" right after the last column definition.
+        // SQLite writes ", `current_position` integer" (0002) and ", `result_json` text" (0003)
+        // right after the last column definition.
         expect(sql).not.toBe(old);
-        expect(sql.replace(/, [`"]?current_position[`"]? integer(?=,)/, '')).toBe(old);
+        expect(withoutAddedColumns(sql)).toBe(old);
       } else {
         expect({ name, sql }).toEqual({ name, sql: old });
       }
     }
 
     // The new column is null for the old attempts (the screen opens them on question 1).
-    expect(rows(raw, 'SELECT current_position FROM attempts')).toEqual([
-      { current_position: null },
-      { current_position: null },
+    expect(rows(raw, 'SELECT current_position, result_json FROM attempts')).toEqual([
+      { current_position: null, result_json: null },
+      { current_position: null, result_json: null },
     ]);
     expect(rows(raw, 'SELECT COUNT(*) AS n FROM __drizzle_migrations')).toEqual([
       { n: bundledMigrations.journal.entries.length },
@@ -198,6 +221,22 @@ describe('migration data safety: 0001 to latest with real data (PROMPT 012.2)', 
     expect(opened.session.answers[6]).toMatchObject({ selectedIndex: 1, flagged: false });
     const result = sessions.getResult(submittedId);
     expect(result.ok).toBe(true);
+    // PROMPT 013: the old submitted attempt gets its stored result on its first read.
+    const stored = sessions.getAttemptResult(submittedId);
+    if (!stored.ok) throw new Error(stored.error.code);
+    expect(stored.result).toMatchObject({ answered: 2, unanswered: 88, timeRanOut: false });
+  });
+
+  it('self-check: the added-column filter removes only the added columns', () => {
+    const base =
+      'CREATE TABLE `attempts` (\n\t`a` integer,\n\t`b` text NOT NULL, `current_position` integer, `result_json` text,\n\tCONSTRAINT x)';
+    expect(withoutAddedColumns(base)).toBe(
+      'CREATE TABLE `attempts` (\n\t`a` integer,\n\t`b` text NOT NULL,\n\tCONSTRAINT x)',
+    );
+    // A dropped old column is still noticed: the text then differs from the old schema.
+    expect(withoutAddedColumns(base.replace('\t`a` integer,\n', ''))).not.toBe(
+      withoutAddedColumns(base),
+    );
   });
 
   it('self-check: these checks notice a recreated table, even with its data copied back', async () => {
@@ -225,5 +264,69 @@ describe('migration data safety: 0001 to latest with real data (PROMPT 012.2)', 
     );
     // ...but the storage page shows the table was recreated.
     expect(structure(raw).user_exams!.rootpage).not.toBe(beforeStructure.user_exams!.rootpage);
+  });
+});
+
+describe('migration data safety: 0002 to latest with real data (PROMPT 013)', () => {
+  it('keeps every row and value, drops or recreates no table, and adds result_json as null', async () => {
+    const { db, raw } = await phoneOnVersion(VERSION_0002);
+    expect(columnsOf(raw, 'attempts')).toContain('current_position');
+    raw.run('UPDATE attempts SET current_position = 7 WHERE status = ?', ['in_progress']);
+    const oldColumns = Object.fromEntries(tables(raw).map((t) => [t, columnsOf(raw, t)]));
+    const before = contents(raw, oldColumns);
+    const beforeStructure = structure(raw);
+
+    await applyMigrations(db, bundledMigrations);
+
+    expect(tables(raw)).toEqual(Object.keys(oldColumns));
+    expect(contents(raw, oldColumns)).toEqual(before);
+    const after = structure(raw);
+    for (const [name, was] of Object.entries(beforeStructure)) {
+      expect({ name, rootpage: after[name]?.rootpage }).toEqual({ name, rootpage: was.rootpage });
+      const sql = String(after[name]?.sql);
+      if (name === 'attempts') {
+        expect(sql).not.toBe(String(was.sql));
+        expect(sql.replace(ADDED_ATTEMPT_COLUMNS[1]!, '')).toBe(String(was.sql));
+      } else {
+        expect({ name, sql }).toEqual({ name, sql: String(was.sql) });
+      }
+    }
+    expect(rows(raw, 'SELECT status, current_position, result_json FROM attempts')).toEqual([
+      { status: 'submitted', current_position: null, result_json: null },
+      { status: 'in_progress', current_position: 7, result_json: null },
+    ]);
+    expect(rows(raw, 'PRAGMA foreign_key_check')).toEqual([]);
+    expect(rows(raw, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+  });
+
+  it("computes the old attempt's result once, stores it, and changes nothing else", async () => {
+    const { db, raw, inProgressId, submittedId } = await phoneOnVersion(VERSION_0002);
+    await applyMigrations(db, bundledMigrations);
+    const sessions = createExamSessionService({
+      db,
+      clock: () => NOW + 4 * MINUTE,
+      newId: sequentialUuids(),
+      getExamConfig,
+      accessPolicy: allowAll,
+    });
+    const columns = columnsOf(raw, 'attempts').filter((c) => c !== 'result_json');
+    const list = columns.map((c) => `"${c}"`).join(', ');
+    const before = rows(raw, `SELECT ${list} FROM attempts ORDER BY rowid`);
+    const outboxBefore = rows(raw, 'SELECT * FROM outbox ORDER BY rowid');
+
+    const first = sessions.getAttemptResult(submittedId);
+    if (!first.ok) throw new Error(first.error.code);
+    const stored = rows(raw, 'SELECT result_json FROM attempts WHERE id = ?', [submittedId]);
+    expect(JSON.parse(String(stored[0]!.result_json))).toEqual(first.result);
+    expect(first.result.scoreTenths).toBe(first.attempt.scorePct);
+
+    // Every other column and the outbox are unchanged; the in-progress attempt has no result.
+    expect(rows(raw, `SELECT ${list} FROM attempts ORDER BY rowid`)).toEqual(before);
+    expect(rows(raw, 'SELECT * FROM outbox ORDER BY rowid')).toEqual(outboxBefore);
+    expect(rows(raw, 'SELECT result_json FROM attempts WHERE id = ?', [inProgressId])).toEqual([
+      { result_json: null },
+    ]);
+    // A second read returns the stored result as it is.
+    expect(sessions.getAttemptResult(submittedId)).toEqual(first);
   });
 });

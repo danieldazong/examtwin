@@ -99,6 +99,7 @@ describe.each([
           schema_version: session.schemaVersion,
           updated_at: NOW + 6_000,
           current_position: null,
+          result_json: null,
         },
       ]);
     });

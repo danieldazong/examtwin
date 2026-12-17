@@ -74,7 +74,7 @@ describe('runDiagnostics (sql.js, real migrations)', () => {
     expect(found.migrations).toMatchObject({
       passed: false,
       reason: 'migrations_missing',
-      detail: '0001_outbox_dedupe, 0002_current_position',
+      detail: '0001_outbox_dedupe, 0002_current_position, 0003_attempt_result',
     });
   });
 
