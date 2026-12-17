@@ -10,7 +10,7 @@ import { createAppData, type OpenedAppData } from '@/data/appData';
 import { freeFormsOnlyPolicy, type AccessPolicy } from '@/data/services/accessPolicy';
 
 import { fakeBank, sequentialUuids } from '../data/fixtures';
-import { createTestDatabase } from '../data/testDb';
+import { createTestDatabase, type TestDatabase } from '../data/testDb';
 import { fakeExamConfig, fakeFieldConfig } from '../fixtures/fakeExam.config';
 
 /*
@@ -71,11 +71,16 @@ export interface TestDepsOptions {
    * Settings > Developer had loaded it on an earlier run (faster than going through the screen).
    */
   readonly preloadDevContent?: boolean;
+  /**
+   * Reuses a database from an earlier render instead of a fresh one, to simulate the app being
+   * closed and opened again on the same phone (PROMPT 014 full-journey test).
+   */
+  readonly database?: TestDatabase;
 }
 
 /** Start-up dependencies over a fresh in-memory database. deleteData empties it again. */
 export async function createTestBootstrapDeps(options: TestDepsOptions = {}) {
-  const { db, raw } = await createTestDatabase();
+  const { db, raw } = options.database ?? (await createTestDatabase());
   const clock = options.clock ?? testClock().read;
   if (options.seed !== undefined) {
     const seeded = createAppData(db, {
