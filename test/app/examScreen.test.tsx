@@ -93,6 +93,9 @@ describe('question screen layout (2b)', () => {
     expect(screen.getByTestId('exam-calculator')).toBeTruthy();
     expect(screen.getByTestId('exam-review')).toBeTruthy();
     expect(screen.getByTestId('exam-next')).toBeTruthy();
+    // The footer sits inside the safe area, above the home indicator (PROMPT 012.2).
+    expect(screen.getByTestId('exam-screen').props.edges).toMatchObject({ bottom: 'additive' });
+    expect(screen.getByTestId('exam-footer')).toBeTruthy();
     expect(screen.getByTestId('exam-progress').props.accessibilityLabel).toBe(e.questionOf(1, 90));
   });
 });

@@ -1,6 +1,6 @@
 import { useFocusEffect, useRouter } from 'expo-router';
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { useServices } from '@/bootstrap/ServicesContext';
 import {
@@ -14,7 +14,6 @@ import {
   ProgressBar,
   Screen,
   Text,
-  type IconName,
 } from '@/components';
 import { applyExamAction, effectiveNow, type ExamAction } from '@/data/services/examSessionService';
 import { getProgress, type ExamSession, type SessionAnswer, type SessionItem } from '@/engine';
@@ -23,6 +22,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { CalculatorModal } from './CalculatorModal';
 import { ExamDialog } from './ExamDialog';
+import { ExamFooter } from './ExamFooter';
 import { ExamTimer, TimerWatch } from './ExamTimer';
 import { claimFiveMinuteBanner } from './fiveMinuteBanner';
 import { compactActions } from './pendingActions';
@@ -171,42 +171,6 @@ function FlagToggle({
   );
 }
 
-function ToolTab({
-  icon,
-  label,
-  accessibilityLabel,
-  onPress,
-  testID,
-}: {
-  readonly icon: IconName;
-  readonly label: string;
-  readonly accessibilityLabel: string;
-  readonly onPress: () => void;
-  readonly testID: string;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={accessibilityLabel}
-      onPress={onPress}
-      testID={testID}
-      style={{
-        minWidth: theme.layout.minTouchTarget,
-        minHeight: theme.layout.minTouchTarget,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: theme.spacing.xs,
-      }}
-    >
-      <Icon name={icon} size={22} color="primary" />
-      <Text variant="labelSm" color="primary">
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 function Banner({
   tone,
   message,
@@ -272,6 +236,7 @@ export function ExamScreen({ attemptId }: { readonly attemptId: string }) {
   const router = useRouter();
   const services = useServices();
   const theme = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
 
   const [load] = useState<LoadState>(() => openAttempt(services, attemptId));
   const [live, setLive] = useState<Live | null>(load.kind === 'ready' ? load.live : null);
@@ -685,55 +650,17 @@ export function ExamScreen({ attemptId }: { readonly attemptId: string }) {
             onClear={onClear}
           />
         </View>
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: theme.spacing.sm,
-            padding: theme.spacing.md,
-            backgroundColor: theme.colors.surfaceCard,
-            borderTopWidth: 1,
-            borderTopColor: theme.colors.outline,
-          }}
-        >
-          <Button
-            label={s.previous}
-            variant="outline"
-            icon="chevron-left"
-            disabled={position <= 1}
-            onPress={() => dispatch({ type: 'goto', position: position - 1 })}
-            testID="exam-previous"
-          />
-          <View style={{ flexDirection: 'row', gap: theme.spacing.xs }}>
-            {load.calculatorAllowed ? (
-              <ToolTab
-                icon="calculator"
-                label={s.calculator}
-                accessibilityLabel={s.calculatorLabel}
-                onPress={() => setCalculatorOpen(true)}
-                testID="exam-calculator"
-              />
-            ) : null}
-            <ToolTab
-              icon="review-grid"
-              label={s.review}
-              accessibilityLabel={s.reviewLabel}
-              onPress={() => setMode('grid')}
-              testID="exam-review"
-            />
-          </View>
-          <Button
-            label={s.next}
-            trailingIcon="chevron-right"
-            onPress={() =>
-              position >= total
-                ? setMode('grid')
-                : dispatch({ type: 'goto', position: position + 1 })
-            }
-            testID="exam-next"
-          />
-        </View>
+        <ExamFooter
+          width={windowWidth}
+          calculatorAllowed={load.calculatorAllowed}
+          previousDisabled={position <= 1}
+          onPrevious={() => dispatch({ type: 'goto', position: position - 1 })}
+          onCalculator={() => setCalculatorOpen(true)}
+          onReview={() => setMode('grid')}
+          onNext={() =>
+            position >= total ? setMode('grid') : dispatch({ type: 'goto', position: position + 1 })
+          }
+        />
         {dialogs}
       </View>
     </Screen>
