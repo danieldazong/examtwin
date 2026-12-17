@@ -557,8 +557,9 @@ them; if one looks wrong, raise it and ask.
   - below 360 pt: Previous and Next also hide their decorative chevrons; the words stay. The
     prompt allowed only the tab labels to go; this extra step is needed for 320 pt (with chevrons
     the row needs 344 pt there); approved by the owner.
-- Follow-up (PROMPT 014 polish): replace the fixed width thresholds with a measurement of the real
-  row (`onLayout`), because at 390 pt the calculated margin is only 0.3 pt.
+- PROMPT 014 (done): the fixed thresholds are replaced by a measurement of the real row on the
+  device (see "The exam footer is measured on the device" below); 390 and 360 pt remain only as
+  the first render's estimate.
 - The Previous and Next words shrink (to 80% at most) rather than spill if the user's text size is
   very large.
 
@@ -658,3 +659,38 @@ them; if one looks wrong, raise it and ask.
 - Date: 2026-12-17. Status: Owner decision, 2026-12-17 (PROMPT 014).
 - Decision: M4 closes with a full-journey Jest test instead of Maestro flows. Maestro end-to-end
   tests (D9) move to M10 (Hardening).
+
+## The exam footer is measured on the device (PROMPT 014)
+
+- Date: 2026-12-17. Status: Built in PROMPT 014 (owner's polish list); pending review.
+- Decision: The footer measures its row and the real width of the words Previous, Next,
+  Calculator and Review (hidden copies drawn with the same text styles, `onLayout`) and shows the
+  fullest version that fits: everything; then Calculator and Review as icons only (their
+  accessibility labels stay); then also no chevrons on Previous and Next (the words always stay).
+  The rule is a pure function (`src/screens/exam/footerFit.ts`).
+- Before the measurement arrives, the first render uses the PROMPT 012.2 calculated widths
+  (labels from 390 pt, chevrons from 360 pt). At the default text size they agree with the
+  measurement, so the footer does not visibly change; with a larger text size the measurement
+  drops text at any width.
+
+## "Weakest" marks one domain or none (PROMPT 014)
+
+- Date: 2026-12-17. Status: Built in PROMPT 014 (owner's polish list); pending review.
+- Decision: The results screen and the subtopic breakdown mark a domain "Weakest" only when exactly
+  one domain has the strictly lowest percentage (compared as exact fractions). Two or more tied for
+  lowest, or every domain equal, mark none. Domains with no scored questions are left out. Subtopic
+  rows have no badge.
+
+## Numbers in text use the body font with tabular figures (PROMPT 014)
+
+- Date: 2026-12-17. Status: Built in PROMPT 014 (owner's polish list); pending review and the
+  phone check.
+- Decision: Text that mixes words and numbers uses the body font (Instrument Sans) with tabular
+  figures (`fontVariant: ['tabular-nums']`, the `Text` prop `tabular`), never the monospace font:
+  Settings trailing values (Version included), the results summary ("3 of 110 min"), domain and
+  subtopic counts ("0 of 28"), the review footer ("1 of 90"), progress bar values and the
+  in-progress "min left". Numbers alone may stay monospace: the exam timer, the review grid's
+  cell numbers and the download percent.
+- Instrument Sans (400 and 600) has the OpenType `tnum` feature, checked in the bundled font
+  files; its default digits are proportional (advance widths 391 to 666 units), so the feature
+  matters. Whether iOS applies it is checked on the phone (Jest cannot draw text).

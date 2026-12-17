@@ -18,8 +18,9 @@
   "PROMPT 013 design differences" approved, including "Getting close", Back to Exams, the review
   list, Review plus Retake on completed rows and "Take Simulation 1" opening Simulation 1. The
   items left out are scheduled in ROADMAP. New decision D43 (content integrity, M7).
-- PROMPT 014 (full-journey test, keep-awake, polish; closes M4) is in progress on
-  `prompt-014-journey-keepawake-polish`. Owner decisions on 2026-12-17: keep-awake approved
+- PROMPT 014 (full-journey test, keep-awake, polish; closes M4) is implemented on
+  `prompt-014-journey-keepawake-polish` and awaits the owner's review (not merged). M4 is complete
+  once it is approved and merged. Owner decisions on 2026-12-17: keep-awake approved
   (D44); Maestro moves from M4 to M10, and M4 closes with a full-journey Jest test; the "Step 1 of
   2" counter is removed and the picker goes straight to Home.
 - Owner's iPhone check of PROMPT 012.1 (2026-12-17, about 393 pt wide). Passed: the header fits on
@@ -161,6 +162,22 @@
 - Not set up yet: EAS, Supabase, RevenueCat, Sentry, PostHog, Zustand, Maestro, sync.
 
 ## Known issues
+
+- Process (PROMPT 014): commit `22f5b83` (the picker step counter test) was made while its full
+  check was still running, and that check had failed: the new test did not typecheck. It does not
+  pass `npm run check` on its own; `8fb7842` fixes it. Not amended, because history is only
+  rewritten with the owner's approval. Do not repeat: commit only after reading the finished
+  check's exit code.
+- Development PC memory (PROMPT 014): with about 1 to 2 GB free, `npm run check` crashed Jest
+  workers ("Jest worker ran out of memory") at Jest's default worker count. The checks for PROMPT
+  014 ran the same four steps (typecheck, lint, format check, tests) with
+  `npx jest --maxWorkers=3`. Nothing failed for a code reason. CI is unaffected.
+- Slow synchronous tests (seen in PROMPT 014's full runs): three tests in
+  `test/data/attemptResult.test.ts` (PROMPT 013) took 15 to 27 s each under a loaded full run.
+  They pass because Jest's timeout does not stop a synchronous test. Find what makes them slow
+  (likely many sql.js writes) before they hide a real hang.
+- The full-journey test (PROMPT 014) takes about 9 s alone and 11 s in a full run, under the
+  20 s limit but the longest app test.
 
 - PROMPT 010: Settings strings (including "Reset local data") are in the production bundle, like
   the gallery's; the features are unreachable there (`resetLocalData` is null and the section is
@@ -305,7 +322,8 @@ From the PROMPT 010 and 010.1 reviews: both approved (2026-12-15). Carried items
   the calculated margin is only 0.3 pt.
 - PROMPT 014 polish list, in full: footer `onLayout` measurement; "Go Premium" said twice; "Not
   downloaded" said twice; the double divider in Settings > Developer; the tab pill's 4 pt
-  padding; Settings trailing value fonts; the "Step 2 of 2" decision.
+  padding; Settings trailing value fonts; the "Step 2 of 2" decision. All done in PROMPT 014,
+  plus the "Weakest" tie rule and a Back to Exams button for a simulation not on the device.
 - M11 beta: check the tab icons on an Android device (only iOS was checked).
 
 From the PROMPT 006 review, the policy for a phone clock set back is done in PROMPT 008 (D24).

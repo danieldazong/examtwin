@@ -465,6 +465,38 @@ missing icon looks fine in a test. These checks close the gaps:
 - **Timing:** run alone, each app test takes about 2.5 to 3.8 s (first test of a file included),
   under the 20 s project limit.
 
+## Full journey, keep-awake and polish tests (PROMPT 014)
+
+- **Full journey (closes M4, in place of Maestro, which moved to M10):**
+  `test/app/fullJourney.test.tsx` drives the app like a user on a fresh in-memory database with a
+  fake clock: first launch, the picker with no step counter, Home's empty readiness, loading the
+  development content through Settings > Developer, Exams, the Intro, answering 10 questions (6 right, one of them unscored, and 4 wrong) with 2 flags, Leave, an app restart (unmount, then a new
+  app over the same database: `renderApp({ database })`), Home's Continue card, the exam on the
+  same question, the grid's counts, submit, the exact results (score, "x of 80", readiness, every
+  domain's counts), a domain's subtopics, each answer review filter, Retake, and Home's readiness
+  from 2 simulations with the exact integer average. Expected values are computed from the PTCE
+  config and the development content. Run time (development PC): 9.4 s and 8.8 s alone (31 s
+  for the file, mostly module loading), 10.8 s inside a full run. No step dominates: the 10
+  answers take about 2 s, loading the content and the first launch about 1.3 s each.
+- **Keep-awake (D44):** `__mocks__/expo-keep-awake.ts` records every call, registered for every test
+  by `test/setup/keepAwakeMock.ts`; `test/helpers/keepAwake.ts` reads it.
+  `test/app/keepAwake.test.tsx` covers on during the exam and the grid, released after Leave,
+  submit, time up and unmount, and never on for Home, Exams, Intro, results, review, subtopics or
+  Settings. `test/lint/keepAwakeBoundary.test.ts` proves only `useExamKeepAwake.ts` may import it.
+- **Polish:** `test/app/polish014.test.tsx` (See plans, "Not downloaded" once with the config's
+  details line, one divider per row in Settings > Developer, the tab pill's 4 pt padding, the
+  Weakest rule with ties, a single lowest and all equal, Back to Exams on the Intro, Home's button
+  only when Simulation 1 can start), `test/app/fonts014.test.tsx` (body font with tabular figures,
+  never monospace, in each place listed in the font decision) and `test/app/routingAndPicker.test.tsx`
+  (no step counter).
+- **Footer (adapted):** `test/app/examFooter.test.tsx` now sends the layout events a phone would
+  (the row's width and each word's width from the bundled fonts) and checks the measured result:
+  it agrees with the first render at 320, 375 and 393 pt (no flicker), shows everything when it
+  fits, and with large text drops the labels then the chevrons at any width. The PROMPT 012.2 width
+  budget checks are kept.
+- **Changed because the spec changed:** `examFooter.test.tsx` (thresholds became the first-render
+  estimate; tests renamed and measured). No other existing test was changed; none removed.
+
 ### Bundle proof: development content is absent without the variable
 
 Run from the repository root (Windows PowerShell shown; use `npx` elsewhere), from a clean Metro
@@ -500,8 +532,9 @@ M2: the local database migrations and repositories (`test/data`, `src/data/__tes
 outbox, the exam session service and the diagnostics (`test/data`, `test/app`).
 M3: the theme, contrast checks and components (`test/theme`, `test/components`, `test/app`);
 the app shell: start-up, routing, picker, tabs and Settings (`test/bootstrap`, `test/app`).
-M4: development content (`test/data`, `test/config`, `test/lint`), the Exams tab and Intro
+M4 (closed by the full-journey test in PROMPT 014): development content (`test/data`,
+`test/config`, `test/lint`), the Exams tab and Intro
 (`test/app`, `src/screens/__tests__`), the question screen, timer, review grid and calculator
 (`test/app`, `test/exam`, `test/engine`, `test/data`), the stored result, results, answer review,
 Exams completed rows and Home cards (`test/data`, `test/app`).
-Maestro and SQL tests are not set up yet.
+Maestro (moved to M10) and SQL tests are not set up yet.

@@ -7,6 +7,20 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- The screen stays on during a simulation, and only then (D44, `expo-keep-awake`, PROMPT 014).
+- Full-journey test from first launch to a second simulation, across an app restart (closes M4).
+- Back to Exams on the Intro of a simulation that is not on the device (PROMPT 014).
+
+### Changed (PROMPT 014)
+
+- The exam picker has no step counter; choosing an exam on first launch opens Home.
+- The exam footer measures what fits on the device instead of fixed widths.
+- Text that mixes words and numbers uses the body font with tabular figures, not monospace.
+- Go Premium card button says "See plans"; "Not downloaded" is said once; one divider per row in
+  Settings > Developer; the tab pill has 4 pt vertical padding.
+- "Weakest" marks a domain only when exactly one has the lowest score.
+- Home shows "Take Simulation 1" only when Simulation 1 can be started or resumed.
+
 - Results screen (PROMPT 013): score from the scored questions, readiness, a note that it is not
   the official score, domain results with a subtopic breakdown, answered/unanswered/flagged/time,
   Review answers, Retake simulation and Back to Exams.

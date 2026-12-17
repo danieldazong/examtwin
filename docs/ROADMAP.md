@@ -31,6 +31,8 @@ Note: M0 lists CI, but CI workflows are not part of PROMPT 001 and come in a lat
 | 013    | Results, answer review, Home cards (continue an exam in progress, readiness)   |
 | 014    | Full-journey Jest test, keep-awake (D44), polish, no picker step counter       |
 
+M4 is complete once PROMPT 014 is approved and merged.
+
 "Today's plan" (F13, the daily study goal on Home) is M5. Maestro end-to-end tests moved from M4 to
 M10 (owner decision, 2026-12-17); M4 closes with a full-journey Jest test.
 
