@@ -1,0 +1,1 @@
+ALTER TABLE `attempts` ADD `current_position` integer;

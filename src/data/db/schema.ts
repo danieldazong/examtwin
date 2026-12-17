@@ -115,6 +115,11 @@ export const attempts = sqliteTable(
     sessionJson: text('session_json').notNull(),
     schemaVersion: integer('schema_version').notNull(),
     updatedAt: integer('updated_at').notNull(),
+    /**
+     * The question the user was on (1-based position), so the exam reopens there (PROMPT 012,
+     * D37). Null for attempts saved before migration 0002, which reopen on question 1.
+     */
+    currentPosition: integer('current_position'),
   },
   (t) => [
     index('attempts_exam_status_idx').on(t.examId, t.status),

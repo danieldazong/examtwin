@@ -98,6 +98,7 @@ describe.each([
           session_json: JSON.stringify(session),
           schema_version: session.schemaVersion,
           updated_at: NOW + 6_000,
+          current_position: null,
         },
       ]);
     });
@@ -376,6 +377,7 @@ describe('attempt repository input checks (fake)', () => {
       expect(Object.keys(listed.attempts[0]!).sort()).toEqual(
         [
           'abandonedAt',
+          'currentPosition',
           'endsAt',
           'examId',
           'formId',

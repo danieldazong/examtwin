@@ -48,6 +48,11 @@ export interface AttemptSummary {
   /** Tenths of a percent (750 = 75.0%), or null when not scored. */
   readonly scorePct: number | null;
   readonly updatedAt: number;
+  /**
+   * The question the user was on (1-based), so the exam reopens there (D37). Null when never
+   * recorded (attempts saved before migration 0002).
+   */
+  readonly currentPosition: number | null;
 }
 
 export type AttemptReadResult =
@@ -108,6 +113,11 @@ export interface AttemptRepository {
     examId: string,
   ): { readonly ok: true; readonly byForm: ReadonlyMap<string, AttemptSummary> } | AttemptFailure;
   /** Attempt summaries for an exam, newest first. */
+  /**
+   * Records the question the user is on, for an attempt in progress (D37). Only this column
+   * changes: no session change and no outbox event. 'not_found' if no in-progress attempt has the id.
+   */
+  setCurrentPosition(id: string, position: number): { readonly ok: true } | AttemptFailure;
   listAttempts(
     examId: string,
     options: { readonly limit: number },
@@ -138,6 +148,13 @@ const summarySchema = z.object({
   abandonedAt: nullableEpoch,
   scorePct: z.number().int().min(0).max(1000).nullable(),
   updatedAt: z.number().refine(isEpochMs),
+  // Absent only on a database that has not run migration 0002 yet.
+  currentPosition: z
+    .number()
+    .int()
+    .min(1)
+    .nullish()
+    .transform((value) => value ?? null),
 });
 
 const SCORED_STATUSES: ReadonlySet<string> = new Set(['submitted', 'expired_submitted']);
@@ -362,6 +379,26 @@ export function createAttemptRepository(deps: { readonly db: AppDatabase }): Att
 
     getActiveSummary(examId) {
       return parseSummary(activeRow(examId));
+    },
+
+    setCurrentPosition(id, position) {
+      if (!uuidSchema.safeParse(id).success)
+        return failure('invalid_input', 'the attempt id must be a UUID');
+      if (!Number.isSafeInteger(position) || position < 1)
+        return failure('invalid_input', 'the position must be a whole number of 1 or more');
+      try {
+        const updated = db
+          .update(attempts)
+          .set({ currentPosition: position })
+          .where(and(eq(attempts.id, id), eq(attempts.status, 'in_progress')))
+          .returning({ id: attempts.id })
+          .all();
+        return updated.length === 1
+          ? ({ ok: true } as const)
+          : failure('not_found', 'no attempt in progress has this id');
+      } catch {
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
     },
 
     deleteAttemptsOfForms(formIds) {

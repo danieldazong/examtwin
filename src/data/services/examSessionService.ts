@@ -127,7 +127,52 @@ export type ScoredResult =
     }
   | SessionServiceFailure;
 
+/**
+ * One user action on the question screen (D37). Flag carries the wanted state, not a toggle, so a
+ * batch can be retried safely after a failed save.
+ */
+export type ExamAction =
+  | { readonly type: 'select'; readonly position: number; readonly optionIndex: number }
+  | { readonly type: 'clear'; readonly position: number }
+  | { readonly type: 'flag'; readonly position: number; readonly flagged: boolean }
+  | { readonly type: 'goto'; readonly position: number };
+
+/** The most actions one save may carry (pending ones after failures, plus the new one). */
+export const MAX_ACTIONS_PER_SAVE = 500;
+
+/**
+ * An attempt opened for the question screen. Holds each question's stem only: never the correct
+ * answer, the explanation or whether a question is unscored.
+ */
+export interface OpenedSimulation {
+  readonly attemptId: string;
+  readonly session: ExamSession;
+  /** The question to show (1-based): the one recorded last, or 1. */
+  readonly currentPosition: number;
+  /** Question id to stem. */
+  readonly stems: Readonly<Record<string, string>>;
+}
+
+export type OpenResult =
+  ({ readonly ok: true } & OpenedSimulation) | TimeExpiredSubmitted | SessionServiceFailure;
+
+export type ApplyResult =
+  | { readonly ok: true; readonly session: ExamSession; readonly currentPosition: number }
+  | TimeExpiredSubmitted
+  | SessionServiceFailure;
+
 export interface ExamSessionService {
+  /**
+   * Opens an attempt for the question screen. An in-progress attempt whose time is up is
+   * submitted first (time_expired_submitted). A finished attempt is returned as it is.
+   */
+  openSimulation(attemptId: string): OpenResult;
+  /**
+   * Applies the actions in order and saves the result in ONE transaction (D23, D37): the session
+   * and its coalesced outbox snapshot when it changed, and the current position. Nothing is written
+   * if any action is invalid or a write fails. Time up: submitted instead (time_expired_submitted).
+   */
+  applyActions(attemptId: string, actions: readonly ExamAction[]): ApplyResult;
   /**
    * Starts a simulation after checking access (D25). Only one simulation of an exam runs at a time
    * (D35): if this same simulation is in progress it is returned (resumed: true); if another one is,
@@ -402,6 +447,35 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
     return 'ok' in done ? done : null;
   }
 
+  /** One action through the engine. Positions are checked against the session's items. */
+  function applyAction(session: ExamSession, action: ExamAction, now: number): SessionResult {
+    const inRange =
+      Number.isSafeInteger(action.position) &&
+      action.position >= 1 &&
+      action.position <= session.items.length;
+    if (!inRange) {
+      return {
+        ok: false,
+        error: {
+          code: 'position_out_of_range',
+          message: `position ${action.position} is not in the exam`,
+        },
+      };
+    }
+    switch (action.type) {
+      case 'select':
+        return selectAnswer(session, action.position, action.optionIndex, now);
+      case 'clear':
+        return clearAnswer(session, action.position, now);
+      case 'flag':
+        return session.answers[action.position - 1]?.flagged === action.flagged
+          ? { ok: true, session }
+          : toggleFlag(session, action.position, now);
+      case 'goto':
+        return { ok: true, session };
+    }
+  }
+
   /** A new session of this form, from its installed questions. */
   function startForm(
     form: ExamForm,
@@ -453,6 +527,62 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
   }
 
   const service: ExamSessionService = {
+    openSimulation(attemptId) {
+      const loaded = load(attemptId);
+      if ('ok' in loaded) return loaded;
+      if (shouldAutoSubmit(loaded.session, loaded.now)) return autoSubmit(loaded);
+      const questions = loadQuestions(loaded.session.items.map((item) => item.questionId));
+      if (!(questions instanceof Map)) return questions;
+      const stems: Record<string, string> = {};
+      for (const [id, question] of questions) stems[id] = question.stem;
+      const recorded = loaded.summary.currentPosition;
+      const currentPosition =
+        recorded !== null && recorded <= loaded.session.items.length ? recorded : 1;
+      return { ok: true, attemptId, session: loaded.session, currentPosition, stems };
+    },
+
+    applyActions(attemptId, actions) {
+      if (!Array.isArray(actions) || actions.length === 0) {
+        return fail('invalid_input', 'there are no actions to save');
+      }
+      if (actions.length > MAX_ACTIONS_PER_SAVE) {
+        return fail(
+          'invalid_input',
+          `at most ${MAX_ACTIONS_PER_SAVE} actions can be saved at once`,
+        );
+      }
+      const loaded = load(attemptId);
+      if ('ok' in loaded) return loaded;
+      if (loaded.session.status !== 'in_progress') {
+        return fail('not_in_progress', `the attempt is ${loaded.session.status}`);
+      }
+      if (shouldAutoSubmit(loaded.session, loaded.now)) return autoSubmit(loaded);
+      let session = loaded.session;
+      let position = loaded.summary.currentPosition ?? 1;
+      for (const action of actions) {
+        const applied = applyAction(session, action, loaded.now);
+        if (!applied.ok) return fail('invalid_input', applied.error.message);
+        session = applied.session;
+        position = action.position;
+      }
+      const changed = session !== loaded.session;
+      try {
+        db.transaction((tx) => {
+          if (changed) writeAttempt(tx, attemptId, session, null, loaded.now);
+          const recorded = createAttemptRepository({ db: tx }).setCurrentPosition(
+            attemptId,
+            position,
+          );
+          if (!recorded.ok) throw new RollBack(fromAttemptFailure(recorded));
+        });
+      } catch (error) {
+        return error instanceof RollBack
+          ? error.failure
+          : fail('storage_error', DATABASE_ERROR_MESSAGE);
+      }
+      return { ok: true, session, currentPosition: position };
+    },
+
     startSimulation(examId, formNumber) {
       const ready = prepareStart(examId, formNumber);
       if ('ok' in ready) return ready;

@@ -15,6 +15,13 @@
       "when": 1797294062114,
       "tag": "0001_outbox_dedupe",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797472386586,
+      "tag": "0002_current_position",
+      "breakpoints": true
     }
   ]
 }
