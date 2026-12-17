@@ -120,7 +120,7 @@ function Header({
   );
 }
 
-/** design/home_free_user's upsell card: lock tile, title, line and a soft "Go Premium" pill. */
+/** design/home_free_user's upsell card: lock tile, title, line and a soft "See plans" pill. */
 function GoPremiumCard({
   count,
   onPress,
@@ -162,8 +162,8 @@ function GoPremiumCard({
             backgroundColor: theme.colors.primaryContainer,
           }}
         >
-          <Text variant="labelSm" color="onPrimaryContainer">
-            {s.goPremiumTitle}
+          <Text variant="labelSm" color="onPrimaryContainer" testID="exams-go-premium-action">
+            {s.seePlans}
           </Text>
         </View>
       </View>
@@ -273,10 +273,8 @@ function SimulationCard({
 }) {
   const theme = useTheme();
   const startable = row.kind === 'available';
-  const line =
-    row.kind === 'not_installed'
-      ? s.notDownloadedLine
-      : s.details(exam.totalQuestions, exam.minutes);
+  // "Not downloaded" is said once, by the badge; the line is the same for every row (PROMPT 014).
+  const line = s.details(exam.totalQuestions, exam.minutes);
   return (
     <Card
       onPress={onPress}
@@ -291,7 +289,7 @@ function SimulationCard({
               {s.simulation(row.number)}
             </Text>
           </View>
-          <Text variant="bodySm" color="onSurfaceVariant">
+          <Text variant="bodySm" color="onSurfaceVariant" testID={`exams-row-${row.number}-line`}>
             {line}
           </Text>
         </View>

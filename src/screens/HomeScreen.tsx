@@ -201,8 +201,11 @@ function ReadinessCard({
   );
 }
 
-/** Before any simulation is submitted: an invitation to take the first one (5b). */
-function NoReadinessCard({ onStart }: { readonly onStart: () => void }) {
+/**
+ * Before any simulation is submitted: an invitation to take the first one (5b). The button shows
+ * only when Simulation 1 can be started or resumed (onStart is null otherwise, PROMPT 014).
+ */
+function NoReadinessCard({ onStart }: { readonly onStart: (() => void) | null }) {
   const theme = useTheme();
   return (
     <Card testID="home-no-readiness">
@@ -217,13 +220,15 @@ function NoReadinessCard({ onStart }: { readonly onStart: () => void }) {
           {h.noReadinessMessage}
         </Text>
       </View>
-      <Button
-        label={h.startSimulation(1)}
-        icon="play"
-        fullWidth
-        onPress={onStart}
-        testID="home-start-first"
-      />
+      {onStart === null ? null : (
+        <Button
+          label={h.startSimulation(1)}
+          icon="play"
+          fullWidth
+          onPress={onStart}
+          testID="home-start-first"
+        />
+      )}
     </Card>
   );
 }
@@ -286,7 +291,7 @@ export function HomeCards({
             />
           )}
           {state.readiness === null ? (
-            <NoReadinessCard onStart={onStartFirst} />
+            <NoReadinessCard onStart={state.canStartFirst ? onStartFirst : null} />
           ) : (
             <ReadinessCard exam={state.exam} readiness={state.readiness} />
           )}

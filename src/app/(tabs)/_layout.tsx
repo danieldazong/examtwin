@@ -8,7 +8,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 const t = appStrings.tabs;
 
 const TAB_ICON_SIZE = 22;
-const PILL_PADDING_VERTICAL = 2;
+/** design/home: py-gutter-xs (4 pt) above and below the icon (PROMPT 014). */
+const PILL_PADDING_VERTICAL = 4;
 
 /**
  * The pill's fixed size. React Navigation draws each tab icon inside a small fixed box (31x28 on

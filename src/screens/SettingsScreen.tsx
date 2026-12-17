@@ -263,9 +263,9 @@ export function SettingsScreen() {
                   testID="settings-gallery"
                 />
                 <Divider />
+                {/* One divider between rows, with or without the development content rows. */}
                 {devContent === null ? null : (
                   <>
-                    <Divider />
                     <ListRow
                       title={st.loadDevContent}
                       icon="download"
@@ -279,9 +279,9 @@ export function SettingsScreen() {
                       onPress={() => setConfirming('remove-dev')}
                       testID="settings-remove-dev"
                     />
+                    <Divider />
                   </>
                 )}
-                <Divider />
                 <ListRow
                   title={st.resetLocalData}
                   icon="delete"

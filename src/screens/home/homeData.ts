@@ -57,6 +57,11 @@ export type HomeState =
       readonly active: (SimulationRow & { readonly kind: 'in_progress' }) | null;
       /** Null when no simulation has been submitted yet. */
       readonly readiness: HomeReadiness | null;
+      /**
+       * Whether Simulation 1 can be started or resumed now (on the device and allowed). Without it,
+       * the empty readiness card shows no button (PROMPT 014).
+       */
+      readonly canStartFirst: boolean;
     };
 
 type HomeServices = Pick<Services, 'sessions' | 'content' | 'attempts' | 'accessPolicy'>;
@@ -75,11 +80,13 @@ export function loadHome(services: HomeServices, exam: ExamConfig | null): HomeS
     const { inputs } = catalog.catalog;
     const row = inputs.active === null ? null : simulationRowState(inputs.active.number, inputs);
     const scores = recent.attempts.flatMap((a) => (a.scorePct === null ? [] : [a.scorePct]));
+    const first = simulationRowState(1, inputs).kind;
     return {
       kind: 'ready',
       exam,
       active: row !== null && row.kind === 'in_progress' ? row : null,
       readiness: homeReadiness(scores, exam),
+      canStartFirst: first === 'available' || first === 'in_progress' || first === 'completed',
     };
   } catch {
     // A thrown storage error is shown as the error state, never as a crash.

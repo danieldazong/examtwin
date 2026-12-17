@@ -93,7 +93,6 @@ export const appStrings = {
     tapToResume: 'In progress · tap to resume',
     continue: (n: number) => `Continue Simulation ${n}`,
     notDownloaded: 'Not downloaded',
-    notDownloadedLine: 'Not downloaded yet',
     premium: 'Premium',
     score: (scorePct: number) => `${scorePct}%`,
     completedLine: (readiness: string) => `Completed · ${readiness}`,
@@ -130,6 +129,7 @@ export const appStrings = {
     notDownloadedNotice: (n: number) =>
       `Not downloaded yet. Simulation ${n} is not on this device.`,
     goPremiumTitle: 'Go Premium',
+    seePlans: 'See plans',
     goPremiumMessage: (count: number) => `Unlock all ${count} simulations.`,
     goPremiumLabel: (count: number) => `Go Premium. Unlock all ${count} simulations`,
     loading: 'Loading simulations',
@@ -160,6 +160,7 @@ export const appStrings = {
     lockedMessage: 'This simulation is part of Premium.',
     goPremium: 'Go Premium',
     notDownloaded: 'Not downloaded yet. This simulation is not on this device.',
+    backToExams: 'Back to Exams',
     accessDenied: 'This simulation is part of Premium. Nothing was started.',
     startFailed: 'The simulation could not be started. Nothing was saved. Please try again.',
     otherInProgress: (m: number) =>

@@ -82,7 +82,11 @@ export function minutesOf(ms: number): number {
   return Math.ceil(Math.max(0, ms) / 60_000);
 }
 
-/** The domain to highlight as weakest: the lowest score, only if not every domain is equal. */
+/**
+ * The domain to mark "Weakest": only when exactly one domain has the strictly lowest score
+ * (PROMPT 014). Two or more tied for lowest, or every domain equal, mark none. Domains with no
+ * scored questions are left out.
+ */
 export function weakestDomainId(result: AttemptResult): string | null {
   const scored = result.domains.filter((d) => d.total > 0);
   if (scored.length < 2) return null;
@@ -91,8 +95,8 @@ export function weakestDomainId(result: AttemptResult): string | null {
   for (const domain of scored.slice(1)) {
     if (domain.correct * weakest.total < weakest.correct * domain.total) weakest = domain;
   }
-  const allEqual = scored.every((d) => d.correct * weakest.total === weakest.correct * d.total);
-  return allEqual ? null : weakest.domainId;
+  const lowest = scored.filter((d) => d.correct * weakest.total === weakest.correct * d.total);
+  return lowest.length === 1 ? weakest.domainId : null;
 }
 
 /** A domain's or subtopic's name from the exam config, or its id if the config no longer has it. */

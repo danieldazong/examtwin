@@ -317,9 +317,19 @@ export function ExamIntroScreen({ rawNumber }: { readonly rawNumber: unknown }) 
           />
         </>
       ) : row.kind === 'not_installed' ? (
-        <Text variant="bodyMd" color="onSurfaceVariant" testID="intro-not-downloaded">
-          {s.notDownloaded}
-        </Text>
+        <>
+          <Text variant="bodyMd" color="onSurfaceVariant" testID="intro-not-downloaded">
+            {s.notDownloaded}
+          </Text>
+          {/* Never a dead end (PROMPT 014). */}
+          <Button
+            label={s.backToExams}
+            variant="outline"
+            fullWidth
+            onPress={() => router.dismissTo('/exams')}
+            testID="intro-back-to-exams"
+          />
+        </>
       ) : state.other !== null ? (
         <OtherInProgress
           other={state.other}
