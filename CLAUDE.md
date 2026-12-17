@@ -48,6 +48,7 @@ Expo (latest stable SDK), React Native, TypeScript strict, Expo Router (src/app)
 - Never commit .env files, keys or certificates. Check "git status" before every commit.
 - Never force-push, rewrite history or touch production without the owner's explicit approval.
 - Each prompt is done on its own branch named prompt-XXX-short-title, created from an up-to-date main.
+- git push uses the Git credential helper already on this PC. Claude may push branches that way. Never read, print, copy or reuse those credentials for anything else (no API calls, no gh auth, no tokens). The repository is private: the owner confirms CI from the Actions tab; do not read or poll CI through GitHub's API.
 - Never commit directly to main. Merge to main only after CI passes on the branch and the owner approves the report.
 - Merge with a fast-forward or a merge commit; never rebase or rewrite pushed history.
 - Merge a prompt branch into main only when the owner confirms both that the reviewer approved the implementation report and that CI is green on the branch head. Use git merge --ff-only, run npm run check on main before pushing, then delete the branch locally and on origin. Record the review in docs/DEVELOPMENT_STATUS.md before or as part of the next prompt.

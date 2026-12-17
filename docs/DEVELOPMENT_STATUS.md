@@ -82,7 +82,12 @@
   Library (used by `test/app`; `render` and `fireEvent` are async in version 14). Tests import Jest functions from `@jest/globals`;
   app code cannot see Jest globals. `npm run check` runs typecheck, lint, format check and tests.
 - Documentation set complete (see docs/README.md).
-- Private GitHub repository connected; `main` is pushed and tracks `origin/main`.
+- Private GitHub repository connected; `main` is pushed and tracks `origin/main`. The repository
+  is private as of 2026-12-17: the owner confirms CI from the Actions tab, and Claude does not read
+  CI through GitHub's API.
+- `git push` uses the Git credential helper already on the owner's PC. Claude may push branches
+  that way, and never reads, prints, copies or reuses those credentials for anything else (no API
+  calls, no `gh auth`, no tokens). Also in CLAUDE.md.
 - GitHub Actions CI (`npm run check`, high/critical runtime audit) and a gitleaks secret scan run on
   every push and on pull requests to `main`. gitleaks scans the new commits on push and pull request runs, and the full history on the
   weekly (Mondays 04:00 UTC, from `main` only) and manual runs. Dependabot covers GitHub Actions
@@ -166,8 +171,11 @@
   Drizzle Expo docs now install the 1.0 release candidate (`@rc`). Before any 1.0 upgrade, test that
   existing on-device databases migrate cleanly.
 - `startSimulation` returns the running simulation of an exam (resumed) even when Start was pressed
-  on a different simulation number. With one installed form this cannot happen today; PROMPT 012
-  must decide what the Intro shows then (see "Pending owner decisions").
+  on a different simulation number. With one installed form this cannot happen today. PROMPT 012
+  replaces it with the owner's choice dialog (see "Pending owner decisions").
+- Process (PROMPT 011 review): commit `d937b1d` was made after only a Prettier check, against the
+  rule that every commit passes `npm run check`. Later full checks covered the same files. No
+  history rewrite. Do not repeat: run the full `npm run check` before every commit.
 - The exam placeholder (`/exam/[attemptId]`) does not run the timer: an attempt left there expires
   on the clock and is auto-submitted the next time Exams or the Intro is opened.
 - Exams tab against design/exams (PROMPT 011): the in-progress card has no "minutes left",
@@ -251,11 +259,14 @@ Still open:
 
 - "Step 1 of 2" in the exam picker design (PROMPT 010 report, section 9): the step indicator is
   not shown until the owner chooses an option.
-- D29 to D31 (PROMPT 010): pending review.
+- D29 to D31 (PROMPT 010): approved on 2026-12-16 (recorded in the PROMPT 011 review).
 - D33, D34 and S4 (PROMPT 011): pending review. S4 (Exam Intro) is provisional until a design is
   approved (PROMPT 014).
-- Start on simulation N while simulation M is in progress: today it opens M's attempt (literal
-  "return the running one" rule). Choose for PROMPT 012: keep, or ask "Resume Simulation M?" first.
+- Decided by the owner for PROMPT 012 (PROMPT 011 review, 2026-12-17): only one simulation runs at
+  a time. Start on simulation N while simulation M is in progress shows a choice: "Resume
+  Simulation M" (primary), "End Simulation M and start Simulation N" (asks to confirm, then M is
+  marked abandoned and excluded from scores), and Cancel. Until then the current behaviour is a
+  known issue (see "Known issues").
 - PROMPT 010 additions to confirm: the exam body line on each picker card (PRD 170), the back
   button in the picker's change mode, the exam `fullName` and field `brandIcon` config keys, and
   Settings' provisional layout.

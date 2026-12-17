@@ -15,7 +15,7 @@ them; if one looks wrong, raise it and ask.
 | D21          | 2026-12-15 | Approved (owner)                       |
 | D22-D25      | 2026-12-15 | Approved                               |
 | D26-D28      | 2026-12-15 | Approved (owner, PROMPT 009.1)         |
-| D29-D31      | 2026-12-15 | Specified (PROMPT 010), pending review |
+| D29-D31      | 2026-12-16 | Approved (owner, PROMPT 010 review)    |
 | D32          | 2026-12-15 | Approved (owner, during PROMPT 010)    |
 | D33, D34, S4 | 2026-12-15 | Specified (PROMPT 011), pending review |
 
@@ -335,7 +335,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D29. Single clock source, enforced by lint
 
-- Date: 2026-12-15. Status: Specified in PROMPT 010, pending review.
+- Date: 2026-12-15. Status: Approved by the owner on 2026-12-16 (PROMPT 010 review).
 - Decision: `src/lib/clock.ts` is the only app file that reads the device time. Everything else
   receives a `Clock` (through `useServices()` in screens). ESLint forbids `Date.now()`,
   `new Date()` with no arguments and `Math.random()` in `src` outside that file and tests. Ids come
@@ -345,14 +345,14 @@ them; if one looks wrong, raise it and ask.
 
 ## D30. First launch goes straight to the exam picker
 
-- Date: 2026-12-15. Status: Specified in PROMPT 010, pending review.
+- Date: 2026-12-15. Status: Approved by the owner on 2026-12-16 (PROMPT 010 review).
 - Decision: With no current exam, the app opens the exam picker (S16); otherwise the tabs. The
   three onboarding cards of S1 are dropped for v1 because they were never designed.
 - Reason: The fastest path to a first question (PRD section 4) with only approved designs.
 
 ## D31. Coming-soon exams hidden in v1
 
-- Date: 2026-12-15. Status: Specified in PROMPT 010, pending review.
+- Date: 2026-12-15. Status: Approved by the owner on 2026-12-16 (PROMPT 010 review).
 - Decision: The exam picker lists only the exams in the active field config. "Coming soon" cards
   and "Notify me" from the design are not shown in v1 (deferred to v1.1 with `exam_interest`,
   13.1).
