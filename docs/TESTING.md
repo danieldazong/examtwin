@@ -398,8 +398,12 @@ missing icon looks fine in a test. These checks close the gaps:
   (`fireEvent(..., 'accessibilityEscape')`), the unsaved-exit dialog (Retry failing and working,
   Leave anyway, Stay) from each of the X, Android back and the escape gesture, the 5-minute banner
   once per attempt, and the header width budget (estimated text widths: Jest has no layout).
-- **Timeouts (measured in PROMPT 012.1):** the five exam UI files set `jest.setTimeout(30_000)`.
-  Each file was run alone with `npx jest <file> --runInBand` and the per-test durations read from
+- **Timeouts:** since PROMPT 013 there is one project-wide limit, `testTimeout: 20000` (20 s) in
+  the `jest` block of `package.json`, and no file sets its own. Until then the five exam UI files
+  set `jest.setTimeout(30_000)` each (PROMPT 012 and 012.1). Reason for one limit: the 5 s default
+  was exceeded only under a full parallel run, never by a test alone (timings below), and one
+  documented limit is easier to reason about than per-file overrides that new files forget.
+  20 s is about ten times the slowest test measured alone. Measured in PROMPT 012.1: each file was run alone with `npx jest <file> --runInBand` and the per-test durations read from
   `--json`. Slowest test per file (seconds), one or two runs on the development PC:
 
   | File                       | Tests | Slowest test alone          | Whole file alone |
@@ -415,10 +419,8 @@ missing icon looks fine in a test. These checks close the gaps:
   The 5 s default was exceeded only under a full parallel `npm run check`, where all files compete
   for the CPU: by `examScreen`'s first test (PROMPT 012), and by two `examIntro` tests (0.64 s and
   0.37 s alone) in the first run after source edits, when Jest also re-transforms the changed
-  files. Two repeat runs of the whole suite then passed (74 s, 82 s). `examIntro` opens the question
-  screen since PROMPT 012, so it got the same override. So the override stays for these files only,
-  as headroom for the parallel run; no assertion was loosened. If a test here ever takes more than 5 s
-  alone, find the cause instead of raising the limit.
+  files. Two repeat runs of the whole suite then passed (74 s, 82 s). No assertion was loosened. If a
+  test ever takes more than 5 s alone, find the cause instead of raising the limit.
 
 - **Footer fit (PROMPT 012.2):** `test/app/examFooter.test.tsx` is a CALCULATION, not a measured
   layout: it renders the footer at 320, 375 and 393 pt, reads each control's padding, border, gap

@@ -64,6 +64,7 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "testTimeout": 20000,
     "moduleNameMapper": {
       "^@dev-content$": "<rootDir>/exams/dev-content.stub.ts",
       "^@/(.*)$": "<rootDir>/src/$1",

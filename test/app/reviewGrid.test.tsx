@@ -17,9 +17,6 @@ import { renderApp } from './renderApp';
 /* The review grid and submitting (PROMPT 012, steps 5 and 6). */
 
 jest.useFakeTimers();
-// Each test renders the whole app and a 90-question exam; under a full parallel run that can take
-// longer than the 5 s default.
-jest.setTimeout(30_000);
 captureHardwareBack();
 
 const g = appStrings.grid;

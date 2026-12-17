@@ -11,7 +11,6 @@ import { examsRow, openExams } from './examsFlow';
 /* The calculator over the exam (PROMPT 012, step 7; provisional design). */
 
 jest.useFakeTimers();
-jest.setTimeout(30_000);
 captureHardwareBack();
 // The calculator remembers its value per attempt id in memory; test ids repeat between tests.
 beforeEach(() => resetCalculatorMemory());

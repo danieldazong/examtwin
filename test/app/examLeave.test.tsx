@@ -18,9 +18,6 @@ import { examsRow, openExams } from './examsFlow';
  */
 
 jest.useFakeTimers();
-// Measured on its own, every test here runs in about 1.5 s or less; the override covers the full
-// parallel run only (docs/TESTING.md, PROMPT 012.1).
-jest.setTimeout(30_000);
 captureHardwareBack();
 beforeEach(() => resetFiveMinuteBanner());
 
