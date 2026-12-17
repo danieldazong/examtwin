@@ -6,7 +6,10 @@ import { ExamsView, formatScore, rowLabel, type ExamsViewProps } from '@/screens
 import { appStrings, componentStrings } from '@/strings';
 
 import { Themed } from '../components/renderWithTheme';
+import { rows } from '../data/testDb';
+import { ptceDevContent } from '../helpers/appServices';
 import { examsRow, openExams } from './examsFlow';
+import { renderApp } from './renderApp';
 
 const s = appStrings.exams;
 const globals = globalThis as unknown as { __DEV__: boolean };
@@ -169,5 +172,55 @@ describe('ExamsView', () => {
     );
     expect(formatScore(800)).toBe('80%');
     expect(formatScore(666)).toBe('66.6%');
+  });
+});
+
+describe('Exams tab after the real Settings > Developer button (PROMPT 011 review)', () => {
+  it('loads the PTCE development content from the button, as drafts, and lists it', async () => {
+    const app = await renderApp({
+      field: 'pharmacy',
+      seed: { examId: 'ptce' },
+      devContent: ptceDevContent,
+    });
+    await fireEvent.press(await screen.findByTestId('home-settings'));
+    await fireEvent.press(
+      await screen.findByRole('button', { name: appStrings.settings.loadDevContent }),
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('settings-dev-result').props.children).toBe(
+        'Loaded 90 questions and 1 form',
+      ),
+    );
+    expect(rows(app.raw, 'SELECT status, count(*) AS n FROM questions GROUP BY status')).toEqual([
+      { status: 'draft', n: 90 },
+    ]);
+    expect(rows(app.raw, 'SELECT id, number FROM exam_forms')).toEqual([
+      { id: 'PTCE-DEV-1', number: 1 },
+    ]);
+
+    await fireEvent.press(screen.getByTestId('settings-back'));
+    await fireEvent.press(await screen.findByTestId('tab-button-exams'));
+    await waitFor(() => expect(row(1).props.accessibilityLabel).toBe('Simulation 1, available'));
+    expect(row(2).props.accessibilityLabel).toBe('Simulation 2, not downloaded yet');
+    expect(row(3).props.accessibilityLabel).toBe('Simulation 3, locked, premium');
+  });
+});
+
+describe('an exam that is not in the field config (PROMPT 011 review)', () => {
+  it('shows no simulations and asks for no access on Exams', async () => {
+    await renderApp({ field: 'pharmacy', seed: { examId: 'unknown-exam' }, initialUrl: '/exams' });
+    expect(await screen.findByTestId('exams-no-exam')).toBeTruthy();
+    expect(screen.queryByTestId('exams-list')).toBeNull();
+    expect(screen.queryByTestId('exams-go-premium')).toBeNull();
+  });
+
+  it('offers no Start on the Intro', async () => {
+    await renderApp({
+      field: 'pharmacy',
+      seed: { examId: 'unknown-exam' },
+      initialUrl: '/simulation/1',
+    });
+    expect(await screen.findByText(appStrings.intro.noExamTitle)).toBeTruthy();
+    expect(screen.queryByTestId('intro-start')).toBeNull();
   });
 });

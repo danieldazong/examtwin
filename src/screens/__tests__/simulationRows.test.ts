@@ -167,4 +167,11 @@ describe('freeFormsOnlyPolicy.canAccessSimulation (default-deny, D25)', () => {
   it.each([0, -1, 41, 1.5, Number.NaN, Number.POSITIVE_INFINITY])('denies %p', (n) => {
     expect(freeFormsOnlyPolicy.canAccessSimulation(exam, n)).toEqual(DENY);
   });
+
+  it('denies every simulation of an exam with no free simulations (nothing is open by default)', () => {
+    const unknown = { ...exam, id: 'unknown-exam', freeSimulations: [] } as ExamConfig;
+    for (let n = 1; n <= unknown.simulationsCount; n += 1) {
+      expect(freeFormsOnlyPolicy.canAccessSimulation(unknown, n)).toEqual(DENY);
+    }
+  });
 });

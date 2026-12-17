@@ -611,6 +611,35 @@ describe('access policy (fake exam: form 1 free, form 2 premium)', () => {
   });
 });
 
+describe('one active simulation per exam (PROMPT 011 review)', () => {
+  const inProgress = (raw: Raw) =>
+    rows(raw, `SELECT id FROM attempts WHERE status = 'in_progress'`).map((row) => row.id);
+  const allowAll: AccessPolicy = {
+    canStartForm: () => ({ allowed: true }),
+    canAccessSimulation: () => ({ allowed: true }),
+  };
+
+  it('leaves exactly one in-progress attempt row after starting the same simulation twice', async () => {
+    const { service, raw } = await setup('fake', fakeBank);
+    const first = service.startSimulation('fake', 1);
+    const second = service.startSimulation('fake', 1);
+    expect(first.ok && second.ok && second.attemptId === first.attemptId).toBe(true);
+    expect(inProgress(raw)).toEqual([first.ok ? first.attemptId : null]);
+    expect(count(raw, 'attempts')).toBe(1);
+  });
+
+  it('leaves exactly one in-progress attempt row when another simulation is started meanwhile', async () => {
+    const { service, raw } = await setup('fake', fakeBank, { accessPolicy: allowAll });
+    const first = service.startSimulation('fake', 1);
+    const other = service.startSimulation('fake', 2);
+    // Current behaviour (known issue until PROMPT 012): the running attempt is returned.
+    expect(other.ok && first.ok && other.attemptId === first.attemptId && other.resumed).toBe(true);
+    expect(inProgress(raw)).toEqual([first.ok ? first.attemptId : null]);
+    expect(count(raw, 'attempts')).toBe(1);
+    expect(count(raw, 'outbox')).toBe(1);
+  });
+});
+
 describe('content problems', () => {
   it('reports missing questions without starting', async () => {
     const { service, raw } = await setup('fake', fakeBank);

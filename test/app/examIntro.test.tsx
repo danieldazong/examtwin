@@ -166,6 +166,29 @@ describe('Exam Intro (S4)', () => {
   });
 });
 
+describe('one active attempt in the database (PROMPT 011 review)', () => {
+  it('leaves exactly one in-progress attempt row after a double tap and a Resume', async () => {
+    const app = await openExams({ devContent: true });
+    const inProgress = () =>
+      rows(app.raw, `SELECT id FROM attempts WHERE status = 'in_progress'`).map((r) => r.id);
+    await openIntro(app, 1);
+    const start = screen.getByTestId('intro-start');
+    await fireEvent.press(start);
+    await fireEvent.press(start);
+    await waitFor(() => expect(app.getPathname()).toMatch(UUID));
+    const id = app.getPathname().slice('/exam/'.length);
+    expect(inProgress()).toEqual([id]);
+
+    await fireEvent.press(await screen.findByTestId('exam-back-to-exams'));
+    await waitFor(() => expect(app.getPathname()).toBe('/exams'));
+    await fireEvent.press(examsRow(1));
+    await fireEvent.press(await screen.findByRole('button', { name: s.resume }));
+    await waitFor(() => expect(app.getPathname()).toBe(`/exam/${id}`));
+    expect(inProgress()).toEqual([id]);
+    expect(attemptCount(app)).toBe(1);
+  });
+});
+
 describe('Exam placeholder', () => {
   it('shows "not found" for an unknown or malformed attempt id, with a way back', async () => {
     const app = await openExams({ devContent: true });
