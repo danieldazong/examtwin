@@ -507,7 +507,9 @@ them; if one looks wrong, raise it and ask.
 
 ## D38. A close (X) button and the escape gesture open the Leave dialog
 
-- Date: 2026-12-17. Status: Owner decision, 2026-12-17 (PROMPT 012 review); built in PROMPT 012.1.
+- Date: 2026-12-17. Status: Owner decision, 2026-12-17 (PROMPT 012 review); built in PROMPT 012.1;
+  approved with PROMPT 012 on 2026-12-17, including the escape gesture returning from the grid or
+  the calculator to the question.
 - Decision: The question screen's header starts with a close (X) icon button (label "Leave
   simulation", 44 pt target) before "Question N of total". It opens the Leave dialog ("Leave the
   simulation? The timer keeps running." with Stay as the primary button, and Leave). The iOS back
@@ -519,7 +521,8 @@ them; if one looks wrong, raise it and ask.
 
 ## D39. Leaving with an unsaved change asks first
 
-- Date: 2026-12-17. Status: Owner decision, 2026-12-17 (PROMPT 012 review); built in PROMPT 012.1.
+- Date: 2026-12-17. Status: Owner decision, 2026-12-17 (PROMPT 012 review); built in PROMPT 012.1;
+  approved with PROMPT 012 on 2026-12-17, including the `destructive` Button variant.
 - Decision: When a change is still unsaved (D37) and the user asks to leave (X, Android back or the
   escape gesture), the Leave dialog says the last change could not be saved and that leaving anyway
   loses it. It offers Retry (primary), Leave anyway (destructive) and Stay.
@@ -541,8 +544,8 @@ them; if one looks wrong, raise it and ask.
 
 ## D40. The exam footer fits from 320 pt by dropping text, never controls
 
-- Date: 2026-12-17. Status: Built in PROMPT 012.2 (owner's iPhone check); the chevron rule awaits
-  owner approval.
+- Date: 2026-12-17. Status: Approved by the owner on 2026-12-17 (PROMPT 012 approval), including
+  hiding the Previous and Next chevrons below 360 pt. Checked on the owner's iPhone on 2026-12-17.
 - Decision: The question screen footer is sized as design/exam_question sizes it: Previous and
   Next use the label-md style with 8 pt side padding (not the larger standard Button) and share
   the free width equally; Calculator and Review are bordered tabs, icon over label-sm; 16 pt page
@@ -553,6 +556,8 @@ them; if one looks wrong, raise it and ask.
     ("Open calculator", "Open question review grid");
   - below 360 pt: Previous and Next also hide their decorative chevrons; the words stay. The
     prompt allowed only the tab labels to go; this extra step is needed for 320 pt (with chevrons
-    the row needs 344 pt there) and awaits approval.
+    the row needs 344 pt there); approved by the owner.
+- Follow-up (PROMPT 014 polish): replace the fixed width thresholds with a measurement of the real
+  row (`onLayout`), because at 390 pt the calculated margin is only 0.3 pt.
 - The Previous and Next words shrink (to 80% at most) rather than spill if the user's text size is
   very large.

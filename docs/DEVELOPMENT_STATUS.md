@@ -1,10 +1,12 @@
 # Development status
 
 - Current milestone: M4 Exam experience (PROMPT 011 to 014). PROMPT 012 (question screen, timer,
-  flags, calculator, review grid) was reviewed on 2026-12-17: changes required. PROMPT 012.1 (exit
-  button, unsaved-exit warning, test timing) and PROMPT 012.2 (exam footer fit, migration data
-  safety) are implemented on the same branch, `prompt-012-question-screen-timer-review`, and wait
-  for review and the owner's phone check.
+  flags, calculator, review grid), PROMPT 012.1 (exit button, unsaved-exit warning, test timing)
+  and PROMPT 012.2 (exam footer fit, migration data safety) were approved by the owner on
+  2026-12-17 and merged to `main` by fast-forward at 1d3e969 (CI green, confirmed by the owner in
+  the Actions tab). The owner's iPhone checks passed on 2026-12-17, including the footer fit.
+  PROMPT 013 (results, answer review, retake, Home cards) is in progress on
+  `prompt-013-results-review-home`.
 - Owner's iPhone check of PROMPT 012.1 (2026-12-17, about 393 pt wide). Passed: the header fits on
   one row (X, "Question N of 90", timer, Flag); the Leave dialog; the calculator (0.1 + 0.2 = 0.3,
   timer keeps running); the review grid (dashed unanswered, current ring, legend, filters,
@@ -19,6 +21,10 @@
 - PROMPT 012 review (owner, 2026-12-17): D35, D36, D37, S5 (provisional), the `scrim` token and the
   design-led choices approved; D38 (close button, escape gesture) and D39 (unsaved-exit warning)
   decided; keep-awake not approved yet (candidate for PROMPT 014).
+- PROMPT 012 approval (owner, 2026-12-17): D35, D36, D37, D38, D39 and D40 approved, D40 including
+  hiding the Previous and Next arrows below 360 pt; S5 approved as provisional; the `scrim`
+  token, the `destructive` Button variant and the escape gesture returning from the grid or the
+  calculator to the question approved. Keep-awake is still pending owner approval.
 - PROMPT 011 (development content on the device, Exams tab and exam intro) was approved on
   2026-12-17 and merged to `main` by fast-forward at a9a538c (964 tests in 49 suites; CI green,
   confirmed by the owner in the Actions tab). The owner's phone check passed on 2026-12-17: with development content loaded, Simulation 1
@@ -48,8 +54,7 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next prompt: PROMPT 013 (results, answer review, Home continue and readiness cards), after the
-  PROMPT 012 review.
+- Next prompt: PROMPT 014 (M4 polish), after the PROMPT 013 review.
 - Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
   move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
 - Last updated: 2026-12-17
@@ -276,6 +281,12 @@ From the PROMPT 010 and 010.1 reviews: both approved (2026-12-15). Carried items
   PROMPT 013 adds both Review and Retake.
 - PROMPT 014 polish: Settings trailing values use the body font for text; monospace only for
   numbers and for dates written in numeric form.
+- PROMPT 014 polish (PROMPT 012 approval, 2026-12-17): replace the exam footer's fixed width
+  thresholds (390 and 360 pt) with an `onLayout` measurement of the real row, because at 390 pt
+  the calculated margin is only 0.3 pt.
+- PROMPT 014 polish list, in full: footer `onLayout` measurement; "Go Premium" said twice; "Not
+  downloaded" said twice; the double divider in Settings > Developer; the tab pill's 4 pt
+  padding; Settings trailing value fonts; the "Step 2 of 2" decision.
 - M11 beta: check the tab icons on an Android device (only iOS was checked).
 
 From the PROMPT 006 review, the policy for a phone clock set back is done in PROMPT 008 (D24).
@@ -305,9 +316,9 @@ Still open:
   a time, with Resume, End and start, or Cancel. Implemented in PROMPT 012 and recorded as D35.
 - PROMPT 012: D35, D36, D37, S5 (provisional), the `scrim` token and the design-led choices were
   approved on 2026-12-17. D38 and D39 decided the same day (built in PROMPT 012.1).
-- PROMPT 012.2 to confirm: D40's hiding of the Previous and Next chevrons below 360 pt.
-- PROMPT 012.1 to confirm: the new `destructive` Button variant (red label and border on white),
-  and the escape gesture returning from the grid or calculator to the question (like Android back).
+- D40's hiding of the Previous and Next chevrons below 360 pt, the `destructive` Button variant
+  and the escape gesture returning from the grid or calculator to the question: approved on
+  2026-12-17 (PROMPT 012 approval).
 - Keep-awake during a simulation (needs `expo-keep-awake`): pending owner approval, candidate for
   PROMPT 014.
 - PROMPT 010 additions to confirm: the exam body line on each picker card (PRD 170), the back
