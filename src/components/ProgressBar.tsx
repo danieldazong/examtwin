@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
 import { useTheme } from '@/theme/ThemeProvider';
+import type { ColorTokens } from '@/theme/tokens';
 
 import { Text } from './Text';
 
@@ -15,6 +16,11 @@ interface ProgressBarBaseProps {
   readonly size?: 'sm' | 'md' | 'lg';
   /** Square ends, as in the exam top bar. Defaults to rounded. */
   readonly square?: boolean;
+  /**
+   * Colour of the visible value. Defaults to onSurfaceVariant (on light surfaces); the navy hero
+   * card uses accent, as design/exams does (PROMPT 013).
+   */
+  readonly valueColor?: keyof ColorTokens;
   readonly testID?: string;
 }
 
@@ -51,6 +57,7 @@ export function ProgressBar({
   valueLabel,
   size = 'md',
   square = false,
+  valueColor = 'onSurfaceVariant',
   testID,
 }: ProgressBarProps) {
   const theme = useTheme();
@@ -93,7 +100,11 @@ export function ProgressBar({
   return (
     <View {...a11y} style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
       {track}
-      <Text variant="monoSm" color="onSurfaceVariant">
+      <Text
+        variant="monoSm"
+        color={valueColor}
+        testID={testID === undefined ? undefined : `${testID}-value`}
+      >
         {valueLabel}
       </Text>
     </View>

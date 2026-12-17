@@ -108,7 +108,9 @@ describe('Exam Intro (S4)', () => {
 
     await leaveExam(app.getPathname);
     await waitFor(() =>
-      expect(examsRow(1).props.accessibilityLabel).toBe('Simulation 1, in progress'),
+      expect(examsRow(1).props.accessibilityLabel).toBe(
+        'Simulation 1, in progress, 110 minutes left, 0 of 90 answered',
+      ),
     );
     expect(screen.getByText(appStrings.exams.continue(1))).toBeTruthy();
 
@@ -137,7 +139,7 @@ describe('Exam Intro (S4)', () => {
     await fireEvent.press(screen.getByTestId('results-back-to-exams'));
     await waitFor(() =>
       expect(examsRow(1).props.accessibilityLabel).toBe(
-        'Simulation 1, completed, 0%, Not ready yet',
+        'Simulation 1, completed, 0%, Not ready yet, 110 of 110 minutes used, 1 attempt',
       ),
     );
     const stored = rows(app.raw, 'SELECT status FROM attempts');

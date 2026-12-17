@@ -10,13 +10,37 @@ import {
   hasFullAccess,
   ROW_STATES,
   simulationRows,
+  minutesLeft,
   simulationRowState,
+  type ActiveSimulation,
+  type CompletedSimulation,
   type SimulationRowInputs,
 } from '../simulationRows';
 
 const ALLOW: AccessDecision = { allowed: true };
 const DENY: AccessDecision = { allowed: false, reason: 'premium_required' };
 const ID = '00000000-0000-4000-8000-000000000001';
+const DONE_ID = '00000000-0000-4000-8000-000000000002';
+const MINUTE = 60_000;
+const END = 1_800_000_000_000;
+
+/** The simulation in progress (PROMPT 013 adds its end time and answered count). */
+const running = (number: number): ActiveSimulation => ({
+  number,
+  attemptId: ID,
+  endsAt: END,
+  answered: 34,
+  total: 90,
+});
+
+/** A completed simulation's latest attempt (PROMPT 013 adds attempt, time and count). */
+const done = (scorePct: number): CompletedSimulation => ({
+  scorePct,
+  attemptId: DONE_ID,
+  timeUsedMs: 98 * MINUTE,
+  timeLimitMs: 110 * MINUTE,
+  attempts: 2,
+});
 
 function inputs(overrides: Partial<SimulationRowInputs> = {}): SimulationRowInputs {
   const exam = overrides.exam ?? (ptceExamConfig as ExamConfig);
@@ -24,7 +48,7 @@ function inputs(overrides: Partial<SimulationRowInputs> = {}): SimulationRowInpu
     exam,
     installed: new Set(),
     active: null,
-    lastScores: new Map(),
+    completed: new Map(),
     access: (n) => freeFormsOnlyPolicy.canAccessSimulation(exam, n),
     ...overrides,
   };
@@ -32,21 +56,40 @@ function inputs(overrides: Partial<SimulationRowInputs> = {}): SimulationRowInpu
 
 describe('simulationRowState: each state', () => {
   it('in_progress: an active, non-expired session for that simulation', () => {
-    const row = simulationRowState(1, inputs({ active: { number: 1, attemptId: ID } }));
-    expect(row).toEqual({ kind: 'in_progress', number: 1, attemptId: ID });
+    const row = simulationRowState(1, inputs({ active: running(1) }));
+    expect(row).toEqual({
+      kind: 'in_progress',
+      number: 1,
+      attemptId: ID,
+      endsAt: END,
+      answered: 34,
+      total: 90,
+    });
   });
 
   it('completed: the last score and its readiness band from the config', () => {
     const at = (score: number) =>
-      simulationRowState(1, inputs({ lastScores: new Map([[1, score]]) }));
-    expect(at(750)).toEqual({ kind: 'completed', number: 1, scorePct: 750, readiness: 'ready' });
+      simulationRowState(1, inputs({ completed: new Map([[1, done(score)]]) }));
+    expect(at(750)).toEqual({
+      kind: 'completed',
+      number: 1,
+      scorePct: 750,
+      readiness: 'ready',
+      attemptId: DONE_ID,
+      timeUsedMs: 98 * MINUTE,
+      timeLimitMs: 110 * MINUTE,
+      attempts: 2,
+    });
     expect(at(749)).toMatchObject({ readiness: 'close' });
     expect(at(650)).toMatchObject({ readiness: 'close' });
     expect(at(649)).toMatchObject({ readiness: 'not_ready' });
   });
 
   it('completed: uses the exam’s own bands (fake exam: ready 80, close 60)', () => {
-    const fake = inputs({ exam: fakeExamConfig as ExamConfig, lastScores: new Map([[1, 750]]) });
+    const fake = inputs({
+      exam: fakeExamConfig as ExamConfig,
+      completed: new Map([[1, done(750)]]),
+    });
     expect(simulationRowState(1, fake)).toMatchObject({ readiness: 'close' });
   });
 
@@ -74,8 +117,8 @@ describe('simulationRowState: precedence (in_progress > completed > available > 
   const everything = (number: number, access: AccessDecision) =>
     inputs({
       installed: new Set([number]),
-      active: { number, attemptId: ID },
-      lastScores: new Map([[number, 800]]),
+      active: running(number),
+      completed: new Map([[number, done(800)]]),
       access: () => access,
     });
 
@@ -98,7 +141,7 @@ describe('simulationRowState: precedence (in_progress > completed > available > 
   });
 
   it('an active session of another simulation does not affect this one', () => {
-    const row = simulationRowState(2, inputs({ active: { number: 1, attemptId: ID } }));
+    const row = simulationRowState(2, inputs({ active: running(1) }));
     expect(row.kind).toBe('not_installed');
   });
 
@@ -173,5 +216,15 @@ describe('freeFormsOnlyPolicy.canAccessSimulation (default-deny, D25)', () => {
     for (let n = 1; n <= unknown.simulationsCount; n += 1) {
       expect(freeFormsOnlyPolicy.canAccessSimulation(unknown, n)).toEqual(DENY);
     }
+  });
+});
+
+describe('minutesLeft (PROMPT 013: the in-progress cards, from the clock, D29)', () => {
+  it('rounds up to whole minutes and never goes below 0', () => {
+    expect(minutesLeft(END, END - 62 * MINUTE)).toBe(62);
+    expect(minutesLeft(END, END - 61 * MINUTE - 1)).toBe(62);
+    expect(minutesLeft(END, END - 1)).toBe(1);
+    expect(minutesLeft(END, END)).toBe(0);
+    expect(minutesLeft(END, END + MINUTE)).toBe(0);
   });
 });

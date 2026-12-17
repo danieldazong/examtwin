@@ -129,11 +129,14 @@ describe('Exams tab states', () => {
 describe('ExamsView', () => {
   const noop = jest.fn();
   const base: Omit<ExamsViewProps, 'state'> = {
+    now: 0,
     countdown: null,
     notice: null,
     showDevHint: false,
     onRetry: noop,
     onPressRow: noop,
+    onReview: noop,
+    onRetake: noop,
     onGoPremium: noop,
   };
 
@@ -160,14 +163,39 @@ describe('ExamsView', () => {
   });
 
   it('labels every row state in words, including completed scores and readiness', () => {
-    expect(rowLabel({ kind: 'in_progress', number: 4, attemptId: 'a' })).toBe(
-      'Simulation 4, in progress',
+    const MINUTE = 60_000;
+    const inProgress = {
+      kind: 'in_progress',
+      number: 4,
+      attemptId: 'a',
+      endsAt: 100 * MINUTE,
+      answered: 34,
+      total: 90,
+    } as const;
+    // Minutes left come from the clock passed in (D29), rounded up.
+    expect(rowLabel(inProgress, 38 * MINUTE)).toBe(
+      'Simulation 4, in progress, 62 minutes left, 34 of 90 answered',
     );
-    expect(rowLabel({ kind: 'completed', number: 2, scorePct: 745, readiness: 'close' })).toBe(
-      'Simulation 2, completed, 74.5%, Getting close',
+    expect(rowLabel(inProgress, 38 * MINUTE + 1)).toBe(
+      'Simulation 4, in progress, 62 minutes left, 34 of 90 answered',
     );
-    expect(rowLabel({ kind: 'available', number: 1 })).toBe('Simulation 1, available');
-    expect(rowLabel({ kind: 'locked', number: 9, reason: 'premium_required' })).toBe(
+    expect(
+      rowLabel(
+        {
+          kind: 'completed',
+          number: 2,
+          scorePct: 745,
+          readiness: 'close',
+          attemptId: 'b',
+          timeUsedMs: 98 * MINUTE,
+          timeLimitMs: 110 * MINUTE,
+          attempts: 3,
+        },
+        0,
+      ),
+    ).toBe('Simulation 2, completed, 74.5%, Getting close, 98 of 110 minutes used, 3 attempts');
+    expect(rowLabel({ kind: 'available', number: 1 }, 0)).toBe('Simulation 1, available');
+    expect(rowLabel({ kind: 'locked', number: 9, reason: 'premium_required' }, 0)).toBe(
       'Simulation 9, locked, premium',
     );
     expect(formatScore(800)).toBe('80%');

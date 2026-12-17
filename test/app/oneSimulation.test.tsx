@@ -115,7 +115,7 @@ describe('one simulation at a time on the Intro (D35)', () => {
     await act(() => router.dismissTo('/exams'));
     await waitFor(() =>
       expect(screen.getByTestId('exams-row-2').props.accessibilityLabel).toBe(
-        'Simulation 2, in progress',
+        'Simulation 2, in progress, 30 minutes left, 0 of 20 answered',
       ),
     );
     expect(screen.getByTestId('exams-row-1').props.accessibilityLabel).toBe(

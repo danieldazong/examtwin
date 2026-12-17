@@ -186,7 +186,9 @@ describe('leaving (2f)', () => {
 
     await leaveExam(app.getPathname);
     await waitFor(() =>
-      expect(examsRow(1).props.accessibilityLabel).toBe('Simulation 1, in progress'),
+      expect(examsRow(1).props.accessibilityLabel).toBe(
+        'Simulation 1, in progress, 110 minutes left, 0 of 90 answered',
+      ),
     );
     expect(stored(app, id).status).toBe('in_progress');
   });

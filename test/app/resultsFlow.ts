@@ -1,10 +1,10 @@
 import { expect } from '@jest/globals';
 import { ptceExamConfig } from '@exams/ptce/exam.config';
 
-import type { AppDatabase } from '@/data/db/database';
 import type { AccessPolicy } from '@/data/services/accessPolicy';
 import {
   createExamSessionService,
+  type ExamAction,
   type ExamSessionService,
 } from '@/data/services/examSessionService';
 
@@ -32,7 +32,9 @@ export interface SeedClock {
   readonly set: (value: number) => void;
 }
 
-export function seedingService(db: AppDatabase, clock: SeedClock): ExamSessionService {
+type Db = Parameters<typeof createExamSessionService>[0]['db'];
+
+export function seedingService(db: Db, clock: SeedClock): ExamSessionService {
   let next = 0;
   return createExamSessionService({
     db,
@@ -70,16 +72,19 @@ export function seedSimulation(
   const skip = plan.unanswered ?? 0;
   const answerable = PTCE_FORM.items.slice(0, PTCE_FORM.items.length - skip);
   let scoredSeen = 0;
+  const actions: ExamAction[] = [];
   for (const item of answerable) {
     const question = PTCE_QUESTIONS.get(item.questionId)!;
     const right = item.isPretest || scoredSeen < plan.correct;
     if (!item.isPretest) scoredSeen += 1;
-    const choice = right
+    const optionIndex = right
       ? question.correct_index
       : (question.correct_index + 1) % question.options.length;
-    expect(service.answer(id, item.position, choice).ok).toBe(true);
+    actions.push({ type: 'select', position: item.position, optionIndex });
   }
-  for (const position of plan.flags ?? []) expect(service.toggleFlag(id, position).ok).toBe(true);
+  for (const position of plan.flags ?? []) actions.push({ type: 'flag', position, flagged: true });
+  // One save for every answer and flag (as the question screen batches them, D37).
+  expect(service.applyActions(id, actions).ok).toBe(true);
   clock.set(started.session.startedAt + (plan.minutes ?? 42) * MINUTE);
   if (plan.inProgress !== true) expect(service.submit(id).ok).toBe(true);
   clock.set(clock.read() + MINUTE);

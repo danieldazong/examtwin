@@ -28,7 +28,8 @@ const MINUTE = 60_000;
 type App = Awaited<ReturnType<typeof openExams>>;
 
 async function startExam(app: App) {
-  await fireEvent.press(examsRow(1));
+  // A completed simulation starts again with Retake (PROMPT 013); otherwise its row opens the Intro.
+  await fireEvent.press(screen.queryByTestId('exams-retake-1') ?? examsRow(1));
   await fireEvent.press(await screen.findByTestId('intro-start'));
   await waitFor(() => expect(app.getPathname()).toMatch(EXAM_PATH));
   expect(await screen.findByTestId('exam-question')).toBeTruthy();
@@ -102,7 +103,9 @@ describe('close button and escape gesture (D38)', () => {
     await fireEvent.press(screen.getByTestId('exam-leave-dialog-action'));
     await waitFor(() => expect(app.getPathname()).toBe('/exams'));
     await waitFor(() =>
-      expect(examsRow(1).props.accessibilityLabel).toBe('Simulation 1, in progress'),
+      expect(examsRow(1).props.accessibilityLabel).toBe(
+        'Simulation 1, in progress, 110 minutes left, 0 of 90 answered',
+      ),
     );
     expect(stored(app, id).status).toBe('in_progress');
   });

@@ -195,7 +195,7 @@ describe('submitting (6)', () => {
     await waitFor(() => expect(app.getPathname()).toBe('/exams'));
     await waitFor(() =>
       expect(examsRow(1).props.accessibilityLabel).toBe(
-        'Simulation 1, completed, 0%, Not ready yet',
+        'Simulation 1, completed, 0%, Not ready yet, 0 of 110 minutes used, 1 attempt',
       ),
     );
   });

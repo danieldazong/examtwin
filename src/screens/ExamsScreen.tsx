@@ -7,20 +7,24 @@ import { useServices } from '@/bootstrap/ServicesContext';
 import type { ExamConfig } from '@/config/schemas/examConfig';
 import {
   Badge,
+  Button,
   Card,
   EmptyState,
   ErrorState,
   Icon,
   LoadingState,
+  ProgressBar,
   Text,
-  type BadgeTone,
 } from '@/components';
+import { pctTenths } from '@/engine';
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { countdownText } from './HomeScreen';
+import { readinessLook } from './results/readinessView';
+import { minutesOf } from './results/resultsData';
 import { loadSimulationCatalog } from './simulationCatalog';
-import { hasFullAccess, simulationRows, type SimulationRow } from './simulationRows';
+import { hasFullAccess, minutesLeft, simulationRows, type SimulationRow } from './simulationRows';
 import { useCurrentExam } from './useCurrentExam';
 import { useNow } from './useNow';
 
@@ -33,15 +37,23 @@ export function formatScore(scorePctTenths: number): string {
 }
 
 /** The screen-reader label of a row, which always says the state in words (not colour alone). */
-export function rowLabel(row: SimulationRow): string {
+export function rowLabel(row: SimulationRow, now: number): string {
   switch (row.kind) {
     case 'in_progress':
-      return s.rowLabel.in_progress(row.number);
+      return s.rowLabel.inProgressDetails(
+        row.number,
+        minutesLeft(row.endsAt, now),
+        row.answered,
+        row.total,
+      );
     case 'completed':
-      return s.rowLabel.completed(
+      return s.rowLabel.completedDetails(
         row.number,
         formatScore(row.scorePct),
         s.readiness[row.readiness],
+        minutesOf(row.timeUsedMs),
+        minutesOf(row.timeLimitMs),
+        row.attempts,
       );
     case 'available':
       return s.rowLabel.available(row.number);
@@ -67,6 +79,8 @@ export type ExamsViewState =
 
 export interface ExamsViewProps {
   readonly state: ExamsViewState;
+  /** The clock's time (D29), for the in-progress card's minutes left. */
+  readonly now: number;
   readonly countdown: string | null;
   /** The not-downloaded notice, or null. */
   readonly notice: string | null;
@@ -74,6 +88,10 @@ export interface ExamsViewProps {
   readonly showDevHint: boolean;
   readonly onRetry: () => void;
   readonly onPressRow: (row: SimulationRow) => void;
+  /** A completed simulation's latest results (PROMPT 013). */
+  readonly onReview: (row: SimulationRow & { readonly kind: 'completed' }) => void;
+  /** A new attempt of a completed simulation, through its Intro (D35 applies there). */
+  readonly onRetake: (row: SimulationRow & { readonly kind: 'completed' }) => void;
   readonly onGoPremium: () => void;
 }
 
@@ -185,31 +203,62 @@ function GoPremiumCard({
   );
 }
 
-/** design/exams' hero card for the simulation in progress. */
-function InProgressCard({
+/** The in-progress hero card of design/exams (and Home's Continue card, PROMPT 013). */
+export function InProgressCard({
   row,
+  now,
   onPress,
+  heading,
+  testID,
 }: {
   readonly row: SimulationRow & { readonly kind: 'in_progress' };
+  readonly now: number;
   readonly onPress: () => void;
+  /** The small label at the top. Defaults to "In progress". */
+  readonly heading?: string;
+  readonly testID?: string;
 }) {
   const theme = useTheme();
+  const id = testID ?? `exams-row-${row.number}`;
+  const percent = row.total === 0 ? 0 : Math.floor((pctTenths(row.answered, row.total) + 5) / 10);
   return (
-    <Card
-      variant="hero"
-      onPress={onPress}
-      accessibilityLabel={rowLabel(row)}
-      testID={`exams-row-${row.number}`}
-    >
-      <View style={styles.rowLine}>
+    <Card variant="hero" onPress={onPress} accessibilityLabel={rowLabel(row, now)} testID={id}>
+      <View style={[styles.rowLine, { gap: theme.spacing.sm }]}>
         <Text variant="labelMd" color="accent">
-          {s.inProgress}
+          {heading ?? s.inProgress}
         </Text>
-        <Icon name="timer" size={18} color="accent" />
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: theme.spacing.xs,
+            paddingHorizontal: theme.spacing.sm,
+            paddingVertical: theme.spacing.xs,
+            borderRadius: theme.radii.full,
+            borderWidth: 1,
+            borderColor: theme.colors.onPrimary,
+          }}
+        >
+          <Icon name="timer" size={16} color="accent" />
+          <Text variant="monoSm" color="onPrimary" testID={`${id}-minutes-left`}>
+            {s.minutesLeft(minutesLeft(row.endsAt, now))}
+          </Text>
+        </View>
       </View>
       <Text variant="headlineMd" color="onPrimary">
         {s.simulation(row.number)}
       </Text>
+      <Text variant="bodyMd" color="primaryContainer" testID={`${id}-answered`}>
+        {s.answeredOf(row.answered, row.total)}
+      </Text>
+      <ProgressBar
+        value={row.total === 0 ? 0 : row.answered / row.total}
+        label={s.progressLabel(row.number, row.answered, row.total)}
+        tone="accent"
+        valueLabel={`${percent}%`}
+        valueColor="accent"
+        testID={`${id}-progress`}
+      />
       <View
         style={{
           flexDirection: 'row',
@@ -229,12 +278,6 @@ function InProgressCard({
     </Card>
   );
 }
-
-const COMPLETED_TONE: Record<'ready' | 'close' | 'not_ready', BadgeTone> = {
-  ready: 'success',
-  close: 'accent',
-  not_ready: 'accent',
-};
 
 function TrailingStatus({ row }: { readonly row: SimulationRow }) {
   const theme = useTheme();
@@ -263,7 +306,70 @@ function TrailingStatus({ row }: { readonly row: SimulationRow }) {
   }
 }
 
-/** design/exams' elevated row: title (with the score badge once completed), line, status. */
+/**
+ * design/exams' completed row: title with the latest score and readiness, time used and the
+ * attempt count, then Review (the latest results) and Retake (PROMPT 013). Not pressable itself.
+ */
+function CompletedCard({
+  row,
+  now,
+  onReview,
+  onRetake,
+}: {
+  readonly row: SimulationRow & { readonly kind: 'completed' };
+  readonly now: number;
+  readonly onReview: () => void;
+  readonly onRetake: () => void;
+}) {
+  const theme = useTheme();
+  const look = readinessLook(row.readiness);
+  return (
+    <Card style={{ minHeight: theme.layout.minTouchTarget }}>
+      <View
+        accessible
+        accessibilityLabel={rowLabel(row, now)}
+        testID={`exams-row-${row.number}`}
+        style={{ gap: theme.spacing.xs }}
+      >
+        <View style={[styles.rowLine, { justifyContent: 'flex-start', gap: theme.spacing.sm }]}>
+          <Text variant="titleMd" color="onSurface">
+            {s.simulation(row.number)}
+          </Text>
+          <Badge label={formatScore(row.scorePct)} tone={look.badgeTone} icon={look.icon} />
+        </View>
+        <Text variant="bodySm" color="onSurfaceVariant" testID={`exams-row-${row.number}-details`}>
+          {s.completedDetails(
+            look.label,
+            minutesOf(row.timeUsedMs),
+            minutesOf(row.timeLimitMs),
+            row.attempts,
+          )}
+        </Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+        <Button
+          label={s.review}
+          variant="outline"
+          size="sm"
+          onPress={onReview}
+          accessibilityHint={s.reviewLabel(row.number)}
+          testID={`exams-review-${row.number}`}
+        />
+        <Button
+          label={s.retake}
+          variant="outline"
+          size="sm"
+          icon="retry"
+          onPress={onRetake}
+          accessibilityHint={s.retakeLabel(row.number)}
+          testID={`exams-retake-${row.number}`}
+        />
+      </View>
+    </Card>
+  );
+}
+
+/** design/exams' elevated row: title, line and status (available, not downloaded, locked). */
 function SimulationCard({
   row,
   exam,
@@ -276,15 +382,13 @@ function SimulationCard({
   const theme = useTheme();
   const startable = row.kind === 'available';
   const line =
-    row.kind === 'completed'
-      ? s.completedLine(s.readiness[row.readiness])
-      : row.kind === 'not_installed'
-        ? s.notDownloadedLine
-        : s.details(exam.totalQuestions, exam.minutes);
+    row.kind === 'not_installed'
+      ? s.notDownloadedLine
+      : s.details(exam.totalQuestions, exam.minutes);
   return (
     <Card
       onPress={onPress}
-      accessibilityLabel={rowLabel(row)}
+      accessibilityLabel={rowLabel(row, 0)}
       testID={`exams-row-${row.number}`}
       style={{ minHeight: theme.layout.minTouchTarget }}
     >
@@ -294,13 +398,6 @@ function SimulationCard({
             <Text variant="titleMd" color={startable ? 'primary' : 'onSurface'}>
               {s.simulation(row.number)}
             </Text>
-            {row.kind === 'completed' ? (
-              <Badge
-                label={formatScore(row.scorePct)}
-                tone={COMPLETED_TONE[row.readiness]}
-                icon={row.readiness === 'ready' ? 'check' : undefined}
-              />
-            ) : null}
           </View>
           <Text variant="bodySm" color="onSurfaceVariant">
             {line}
@@ -314,11 +411,17 @@ function SimulationCard({
 
 function ReadyList({
   state,
+  now,
   notice,
   showDevHint,
   onPressRow,
+  onReview,
+  onRetake,
   onGoPremium,
-}: Pick<ExamsViewProps, 'notice' | 'showDevHint' | 'onPressRow' | 'onGoPremium'> & {
+}: Pick<
+  ExamsViewProps,
+  'now' | 'notice' | 'showDevHint' | 'onPressRow' | 'onReview' | 'onRetake' | 'onGoPremium'
+> & {
   readonly state: ExamsViewState & { readonly kind: 'ready' };
 }) {
   const theme = useTheme();
@@ -366,18 +469,28 @@ function ReadyList({
         <GoPremiumCard count={state.exam.simulationsCount} onPress={onGoPremium} />
       )}
       {active === undefined || active.kind !== 'in_progress' ? null : (
-        <InProgressCard row={active} onPress={() => onPressRow(active)} />
+        <InProgressCard row={active} now={now} onPress={() => onPressRow(active)} />
       )}
       {state.rows
         .filter((row) => row.kind !== 'in_progress')
-        .map((row) => (
-          <SimulationCard
-            key={row.number}
-            row={row}
-            exam={state.exam}
-            onPress={() => onPressRow(row)}
-          />
-        ))}
+        .map((row) =>
+          row.kind === 'completed' ? (
+            <CompletedCard
+              key={row.number}
+              row={row}
+              now={now}
+              onReview={() => onReview(row)}
+              onRetake={() => onRetake(row)}
+            />
+          ) : (
+            <SimulationCard
+              key={row.number}
+              row={row}
+              exam={state.exam}
+              onPress={() => onPressRow(row)}
+            />
+          ),
+        )}
     </ScrollView>
   );
 }
@@ -385,11 +498,14 @@ function ReadyList({
 /** The Exams list (S3) for a given state. Pure: ExamsScreen below reads the data. */
 export function ExamsView({
   state,
+  now,
   countdown,
   notice,
   showDevHint,
   onRetry,
   onPressRow,
+  onReview,
+  onRetake,
   onGoPremium,
 }: ExamsViewProps) {
   const theme = useTheme();
@@ -420,9 +536,12 @@ export function ExamsView({
       {state.kind === 'ready' ? (
         <ReadyList
           state={state}
+          now={now}
           notice={notice}
           showDevHint={showDevHint}
           onPressRow={onPressRow}
+          onReview={onReview}
+          onRetake={onRetake}
           onGoPremium={onGoPremium}
         />
       ) : null}
@@ -489,11 +608,17 @@ export function ExamsScreen() {
   return (
     <ExamsView
       state={state}
+      now={now}
       countdown={countdownText(current?.examDate ?? null, now)}
       notice={notice}
       showDevHint={__DEV__}
       onRetry={reload}
       onPressRow={onPressRow}
+      onReview={(row) => router.push(`/results/${row.attemptId}`)}
+      onRetake={(row) => {
+        setNotice(null);
+        router.push(`/simulation/${row.number}`);
+      }}
       onGoPremium={() => router.push('/paywall')}
     />
   );

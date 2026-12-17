@@ -2,7 +2,7 @@ import type { Services } from '@/bootstrap/services';
 import type { ExamConfig } from '@/config/schemas/examConfig';
 import type { FormSummary } from '@/data/repositories/contentRepository';
 
-import type { SimulationRowInputs } from './simulationRows';
+import type { CompletedSimulation, SimulationRowInputs } from './simulationRows';
 
 /**
  * What the device holds for one exam's simulations, read through the repositories and the session
@@ -38,10 +38,19 @@ export function loadSimulationCatalog(services: CatalogServices, exam: ExamConfi
     numberOfForm.set(form.id, form.number);
   }
 
-  const lastScores = new Map<number, number>();
+  const completed = new Map<number, CompletedSimulation>();
   for (const [formId, attempt] of scored.byForm) {
     const number = numberOfForm.get(formId);
-    if (number !== undefined && attempt.scorePct !== null) lastScores.set(number, attempt.scorePct);
+    if (number === undefined || attempt.scorePct === null) continue;
+    const limit = attempt.endsAt === null ? 0 : attempt.endsAt - attempt.startedAt;
+    const end = attempt.submittedAt ?? attempt.startedAt;
+    completed.set(number, {
+      scorePct: attempt.scorePct,
+      attemptId: attempt.id,
+      timeUsedMs: Math.max(0, Math.min(end - attempt.startedAt, limit)),
+      timeLimitMs: limit,
+      attempts: scored.countByForm.get(formId) ?? 1,
+    });
   }
 
   const running = resumed.resumed;
@@ -52,7 +61,13 @@ export function loadSimulationCatalog(services: CatalogServices, exam: ExamConfi
   const active =
     running === null || activeNumber === undefined
       ? null
-      : { number: activeNumber, attemptId: running.attemptId };
+      : {
+          number: activeNumber,
+          attemptId: running.attemptId,
+          endsAt: running.session.endsAt,
+          answered: running.session.answers.filter((a) => a.selectedIndex !== null).length,
+          total: running.session.items.length,
+        };
 
   return {
     ok: true,
@@ -62,7 +77,7 @@ export function loadSimulationCatalog(services: CatalogServices, exam: ExamConfi
         exam,
         installed: new Set(forms.keys()),
         active,
-        lastScores,
+        completed,
         access: (number) => services.accessPolicy.canAccessSimulation(exam, number),
       },
     },
