@@ -1,8 +1,12 @@
 # Development status
 
 - Current milestone: M4 Exam experience (PROMPT 011 to 014). PROMPT 012 (question screen, timer,
-  flags, calculator, review grid) is implemented on branch
-  `prompt-012-question-screen-timer-review` and waits for review and the owner's phone check.
+  flags, calculator, review grid) was reviewed on 2026-12-17: changes required. PROMPT 012.1 (exit
+  button, unsaved-exit warning, test timing) is implemented on the same branch,
+  `prompt-012-question-screen-timer-review`, and waits for review and the owner's phone check.
+- PROMPT 012 review (owner, 2026-12-17): D35, D36, D37, S5 (provisional), the `scrim` token and the
+  design-led choices approved; D38 (close button, escape gesture) and D39 (unsaved-exit warning)
+  decided; keep-awake not approved yet (candidate for PROMPT 014).
 - PROMPT 011 (development content on the device, Exams tab and exam intro) was approved on
   2026-12-17 and merged to `main` by fast-forward at a9a538c (964 tests in 49 suites; CI green,
   confirmed by the owner in the Actions tab). The owner's phone check passed on 2026-12-17: with development content loaded, Simulation 1
@@ -185,15 +189,14 @@
 - Process (PROMPT 011 review): commit `d937b1d` was made after only a Prettier check, against the
   rule that every commit passes `npm run check`. Later full checks covered the same files. No
   history rewrite. Do not repeat: run the full `npm run check` before every commit.
-- iOS (PROMPT 012): the question screen has no visible way out except Submit. The design has no
-  close or back button and the prompt turns off the iOS back swipe, so "Leave the simulation?" is
-  reachable only with Android's back button. Needs an owner decision (see "Pending owner
-  decisions").
+- Question screen header (PROMPT 012.1): Jest has no layout engine, so the header's fit is checked
+  with a width budget (390 pt and 375 pt). On a 320 pt phone (iPhone SE 1st generation) the title
+  would have very little room. Check on a real small phone.
 - If saving keeps failing until the time runs out, the changes still waiting in memory cannot be
   applied after the end time: the attempt is submitted with what was saved. The banner was shown
   the whole time.
-- The 5-minute banner is shown once per opening of the question screen (not once per attempt
-  across restarts).
+- The 5-minute banner is shown once per attempt while the app runs (PROMPT 012.1); after the app
+  restarts it can show once more for the same attempt (the session format is unchanged).
 - Keep-awake is not used: the screen can lock during the exam. The timer keeps counting from the
   clock, so no time is lost, but the owner may want the screen kept on (needs a dependency).
 - Exams tab against design/exams (PROMPT 011): the in-progress card has no "minutes left",
@@ -282,14 +285,12 @@ Still open:
   revisit in PROMPT 014.
 - Decided by the owner for PROMPT 012 (PROMPT 011 review, 2026-12-17): only one simulation runs at
   a time, with Resume, End and start, or Cancel. Implemented in PROMPT 012 and recorded as D35.
-- PROMPT 012 to confirm: D35 wording, D36 (timer), D37 (saving), S5 (calculator, provisional), the
-  new `scrim` colour token, and the layout choices that differ from the prompt text (see the
-  PROMPT 012 report): calculator button in the footer and counts at the bottom of the grid (as the
-  designs show), filters under the legend, "Clear answer" as a small text button, flagged cells
-  keep their answered or unanswered look with a flag badge.
-- iOS way out of the question screen (see "Known issues"): add a close button to the header, or
-  allow the back swipe with the Leave dialog, or keep Submit as the only exit.
-- Keep-awake during a simulation (needs `expo-keep-awake`).
+- PROMPT 012: D35, D36, D37, S5 (provisional), the `scrim` token and the design-led choices were
+  approved on 2026-12-17. D38 and D39 decided the same day (built in PROMPT 012.1).
+- PROMPT 012.1 to confirm: the new `destructive` Button variant (red label and border on white),
+  and the escape gesture returning from the grid or calculator to the question (like Android back).
+- Keep-awake during a simulation (needs `expo-keep-awake`): pending owner approval, candidate for
+  PROMPT 014.
 - PROMPT 010 additions to confirm: the exam body line on each picker card (PRD 170), the back
   button in the picker's change mode, the exam `fullName` and field `brandIcon` config keys, and
   Settings' provisional layout.

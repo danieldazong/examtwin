@@ -393,8 +393,33 @@ missing icon looks fine in a test. These checks close the gaps:
 - **How:** these files use Jest's fake timers (`jest.useFakeTimers()`), so the 1-second timer only
   moves when a test calls `tick()` (`test/app/examHelpers.ts`) after moving the test clock. Jest
   runs as iOS, where `BackHandler` does nothing, so `captureHardwareBack()` captures the screen's
-  listeners and `pressBack()` simulates Android's back button. The exam UI files allow 30 s per
-  test, because each renders the whole app with a 90-question exam.
+  listeners and `pressBack()` simulates Android's back button.
+- **Leaving (PROMPT 012.1):** `test/app/examLeave.test.tsx` covers the X button, the escape gesture
+  (`fireEvent(..., 'accessibilityEscape')`), the unsaved-exit dialog (Retry failing and working,
+  Leave anyway, Stay) from each of the X, Android back and the escape gesture, the 5-minute banner
+  once per attempt, and the header width budget (estimated text widths: Jest has no layout).
+- **Timeouts (measured in PROMPT 012.1):** the five exam UI files set `jest.setTimeout(30_000)`.
+  Each file was run alone with `npx jest <file> --runInBand` and the per-test durations read from
+  `--json`. Slowest test per file (seconds), one or two runs on the development PC:
+
+  | File                       | Tests | Slowest test alone          | Whole file alone |
+  | -------------------------- | ----- | --------------------------- | ---------------- |
+  | `examScreen.test.tsx`      | 18    | 1.43, 1.97 (its first test) | 31, 34           |
+  | `reviewGrid.test.tsx`      | 11    | 1.29, 1.81 (its first test) | 20, 31           |
+  | `calculatorModal.test.tsx` | 3     | 1.13, 1.79 (its first test) | 14, 22           |
+  | `examLeave.test.tsx`       | 23    | 1.39 (its first test)       | 33               |
+  | `examIntro.test.tsx`       | 11    | 1.03 (its first test)       | 23               |
+
+  Every test is well under 5 s alone; the slowest is always a file's first test, which pays for
+  loading the app's modules. Most of a file's time is module loading and transforming, not tests.
+  The 5 s default was exceeded only under a full parallel `npm run check`, where all files compete
+  for the CPU: by `examScreen`'s first test (PROMPT 012), and by two `examIntro` tests (0.64 s and
+  0.37 s alone) in the first run after source edits, when Jest also re-transforms the changed
+  files. Two repeat runs of the whole suite then passed (74 s, 82 s). `examIntro` opens the question
+  screen since PROMPT 012, so it got the same override. So the override stays for these files only,
+  as headroom for the parallel run; no assertion was loosened. If a test here ever takes more than 5 s
+  alone, find the cause instead of raising the limit.
+
 - **Not covered by Jest:** the iOS back swipe being off (`gestureEnabled: false`) and real
   screen-reader speech; check them on a phone.
 

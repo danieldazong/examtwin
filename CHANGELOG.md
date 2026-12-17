@@ -7,6 +7,11 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Close (X) button on the question screen and the VoiceOver escape gesture open the Leave dialog
+  (D38, PROMPT 012.1).
+- Leaving with an unsaved change offers Retry, Leave anyway and Stay (D39, PROMPT 012.1).
+  `Button` variant `destructive`.
+
 - Question screen (`/exam/[attemptId]`, PROMPT 012): question number, timer, Flag toggle, stem,
   options, Clear answer, Previous, Calculator, Review and Next; Android back asks "Leave the
   simulation?"; no iOS back swipe. Every action saved at once with the current question (D37); a
@@ -20,6 +25,12 @@ All notable changes to this project are recorded here. The format follows
 - Migration 0002: `attempts.current_position`. Session service `openSimulation`,
   `applyActions` and `endActiveAndStart`. Colour token `scrim`; icons `unanswered` and
   `backspace`. Decisions D35 to D37 and S5.
+
+### Changed
+
+- The 5-minute banner shows once per attempt while the app runs, not once per opening of the
+  question screen (PROMPT 012.1).
+- The question screen header has tighter gaps so the X, title, timer and flag fit small phones.
 
 ### Removed
 

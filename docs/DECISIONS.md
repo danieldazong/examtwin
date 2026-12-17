@@ -431,8 +431,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D35. One simulation at a time: Resume, End and start, or Cancel
 
-- Date: 2026-12-17. Status: Proposed in PROMPT 012 (owner's one-simulation decision, PROMPT 011
-  review); awaiting approval of the wording.
+- Date: 2026-12-17. Status: Approved by the owner on 2026-12-17 (PROMPT 012 review).
 - Decision: Only one simulation of an exam is in progress at a time. On the Intro for Simulation N
   while Simulation M is in progress, the app offers:
   1. "Resume Simulation M" (primary): opens M;
@@ -448,15 +447,15 @@ them; if one looks wrong, raise it and ask.
 
 ## D36. The exam timer is computed from the clock, and time-up submits once
 
-- Date: 2026-12-17. Status: Proposed in PROMPT 012; awaiting owner approval.
+- Date: 2026-12-17. Status: Approved by the owner on 2026-12-17 (PROMPT 012 review).
 - Decision: Time left = `endsAt − effectiveNow` (`endsAt` = start + limit), read from the single
   clock (D29) on every 1-second tick and whenever the app returns to the foreground. Intervals are
   never summed, so time keeps passing while the app is in the background or the phone is locked.
 - Display: h:mm:ss from one hour left, otherwise mm:ss, rounded up to the second, tabular mono
   digits. From 10 minutes left the pill turns yellow and from 5 minutes red, and in both the timer
-  icon is replaced by a warning icon (never colour alone). A banner appears once at 5 minutes (per
-  opening of the screen). Screen readers hear "10 / 5 / 1 minute(s) remaining" when those marks
-  are passed, and at no other time.
+  icon is replaced by a warning icon (never colour alone). A banner appears once at 5 minutes
+  (once per attempt while the app runs: PROMPT 012.1). Screen readers hear "10 / 5 / 1 minute(s)
+  remaining" when those marks are passed, and at no other time.
 - At zero the attempt is submitted as `expired_submitted` (attempt and outbox together, D23) and
   the results placeholder says "Time ran out". A guard makes this happen exactly once, however
   many ticks or foreground returns reach zero. An attempt whose time ran out while the app was
@@ -467,7 +466,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D37. Every exam action is saved at once, with the current question
 
-- Date: 2026-12-17. Status: Proposed in PROMPT 012; awaiting owner approval.
+- Date: 2026-12-17. Status: Approved by the owner on 2026-12-17 (PROMPT 012 review).
 - Decision: Select, clear, flag and navigate each call `applyActions` on the session service. The
   actions are applied through the engine and saved in ONE transaction: the session and its
   coalesced outbox snapshot (D23) when the session changed, and the question being shown in the new
@@ -485,7 +484,8 @@ them; if one looks wrong, raise it and ask.
 
 ## S5. Exam calculator is provisional
 
-- Date: 2026-12-17. Status: Proposed as provisional in PROMPT 012; revisit in PROMPT 014.
+- Date: 2026-12-17. Status: Approved as provisional by the owner on 2026-12-17 (PROMPT 012
+  review); revisit in PROMPT 014.
 - Decision: /design has no calculator. Until one is approved, the exam footer's Calculator tab
   (shown only when the exam config sets `calculatorAllowed`) opens a bottom sheet with a
   four-function calculator: digits, decimal point, + − × ÷, =, C, backspace and ±. The logic is a
@@ -493,3 +493,48 @@ them; if one looks wrong, raise it and ask.
   rounded to 12 significant digits (0.1 + 0.2 = 0.3); division by zero shows "Error" until C. Its
   value is kept in memory for the attempt while the app runs, never saved. The timer keeps
   running while it is open.
+
+## PROMPT 012 design-led choices (approved)
+
+- Date: 2026-12-17. Status: Approved by the owner on 2026-12-17 (PROMPT 012 review).
+- The `scrim` colour token (navy at 45%) dims the screen behind dialogs and the calculator sheet.
+- Where the prompt text and the designs differed, the designs were followed: the calculator button
+  is in the footer next to Review (design/exam_question), and the grid counts are at the bottom
+  above Submit (design/review_grid). Filters sit under the legend; "Clear answer" is a small text
+  button; a flagged cell keeps its answered or unanswered look with a yellow flag badge on top
+  (instead of the design's yellow cell); Android back from the grid or the calculator returns to
+  the question.
+
+## D38. A close (X) button and the escape gesture open the Leave dialog
+
+- Date: 2026-12-17. Status: Owner decision, 2026-12-17 (PROMPT 012 review); built in PROMPT 012.1.
+- Decision: The question screen's header starts with a close (X) icon button (label "Leave
+  simulation", 44 pt target) before "Question N of total". It opens the Leave dialog ("Leave the
+  simulation? The timer keeps running." with Stay as the primary button, and Leave). The iOS back
+  swipe stays off. The VoiceOver escape gesture (two-finger Z, `onAccessibilityEscape`) does what
+  Android back does: on the question it opens the same dialog; from the grid or the calculator it
+  returns to the question. Android back is unchanged.
+- To fit small phones, the header's gaps are 4 pt, the X sits 4 pt from the edge, the X, timer
+  and flag never shrink, and "Question N of total" takes the rest and wraps if needed.
+
+## D39. Leaving with an unsaved change asks first
+
+- Date: 2026-12-17. Status: Owner decision, 2026-12-17 (PROMPT 012 review); built in PROMPT 012.1.
+- Decision: When a change is still unsaved (D37) and the user asks to leave (X, Android back or the
+  escape gesture), the Leave dialog says the last change could not be saved and that leaving anyway
+  loses it. It offers Retry (primary), Leave anyway (destructive) and Stay.
+  - Retry saves the waiting changes again. If that works, the user leaves as normal (to Exams,
+    simulation in progress); if not, the dialog stays with the message and a note that it still
+    could not be saved.
+  - Leave anyway drops the waiting changes and leaves: the stored attempt is as it was before them.
+  - Stay closes the dialog; the changes stay in memory and are sent with the next action.
+- The destructive button is a new `Button` variant `destructive` from existing tokens: white with a
+  red (`error`) label and border.
+- The user is never trapped: before PROMPT 012.1 a failed save kept the user on the screen.
+
+## Keep-awake during a simulation
+
+- Date: 2026-12-17. Status: Pending owner approval; candidate for PROMPT 014. Not built.
+- `expo-keep-awake` would keep the screen on during a simulation. It is not added: no new
+  dependency without approval. Without it the screen can lock; the timer still counts from the
+  clock (D36), so no time is lost.
