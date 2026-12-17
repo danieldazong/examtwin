@@ -1,9 +1,11 @@
 # Development status
 
-- Current milestone: M4 Exam experience (PROMPT 011 to 014). PROMPT 011 (development content on
-  the device, Exams tab and exam intro) is implemented on branch
-  `prompt-011-dev-content-exams-intro` (CI green on 5ea0811) and awaits the owner's review. The
-  owner's phone check passed on 2026-12-17: with development content loaded, Simulation 1
+- Current milestone: M4 Exam experience (PROMPT 011 to 014). PROMPT 012 (question screen, timer,
+  flags, calculator, review grid) is in progress on branch
+  `prompt-012-question-screen-timer-review`.
+- PROMPT 011 (development content on the device, Exams tab and exam intro) was approved on
+  2026-12-17 and merged to `main` by fast-forward at a9a538c (964 tests in 49 suites; CI green,
+  confirmed by the owner in the Actions tab). The owner's phone check passed on 2026-12-17: with development content loaded, Simulation 1
   available, 2 not downloaded, 3 to 40 locked; Intro, Start and the placeholder; back on Exams,
   Simulation 1 in progress and Resume opening the same attempt; no DateTimePicker warning in
   Metro.
@@ -30,8 +32,8 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next prompt: PROMPT 012 (question screen, timer, flags, calculator, review grid), after the
-  PROMPT 011 review.
+- Next prompt: PROMPT 013 (results, answer review, Home continue and readiness cards), after the
+  PROMPT 012 review.
 - Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
   move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
 - Last updated: 2026-12-17
@@ -172,7 +174,10 @@
   existing on-device databases migrate cleanly.
 - `startSimulation` returns the running simulation of an exam (resumed) even when Start was pressed
   on a different simulation number. With one installed form this cannot happen today. PROMPT 012
-  replaces it with the owner's choice dialog (see "Pending owner decisions").
+  replaces it with the owner's choice dialog (see "Pending owner decisions"). The test "leaves
+  exactly one in-progress attempt row when another simulation is started meanwhile" pins this
+  known issue; PROMPT 012 updates it to the Resume / End / Cancel behaviour (a spec change, not a
+  weakened test).
 - Process (PROMPT 011 review): commit `d937b1d` was made after only a Prettier check, against the
   rule that every commit passes `npm run check`. Later full checks covered the same files. No
   history rewrite. Do not repeat: run the full `npm run check` before every commit.
@@ -260,8 +265,8 @@ Still open:
 - "Step 1 of 2" in the exam picker design (PROMPT 010 report, section 9): the step indicator is
   not shown until the owner chooses an option.
 - D29 to D31 (PROMPT 010): approved on 2026-12-16 (recorded in the PROMPT 011 review).
-- D33, D34 and S4 (PROMPT 011): pending review. S4 (Exam Intro) is provisional until a design is
-  approved (PROMPT 014).
+- D33 and D34 (PROMPT 011): approved on 2026-12-17. S4 (Exam Intro) approved as provisional;
+  revisit in PROMPT 014.
 - Decided by the owner for PROMPT 012 (PROMPT 011 review, 2026-12-17): only one simulation runs at
   a time. Start on simulation N while simulation M is in progress shows a choice: "Resume
   Simulation M" (primary), "End Simulation M and start Simulation N" (asks to confirm, then M is

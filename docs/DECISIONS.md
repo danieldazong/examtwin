@@ -3,21 +3,22 @@
 All decisions below were approved by the owner. Source: PRD section 13 and 13.1. Do not contradict
 them; if one looks wrong, raise it and ask.
 
-| ID           | Date       | Status                                 |
-| ------------ | ---------- | -------------------------------------- |
-| D1-D12, 13.1 | 2026-12-11 | Approved                               |
-| A10          | 2026-12-14 | Decided (no cost)                      |
-| A9           | 2026-12-15 | Approved (owner)                       |
-| D13, D14     | 2026-12-14 | Approved                               |
-| D15, D16     | 2026-12-14 | Approved                               |
-| D17, D18     | 2026-12-15 | Approved                               |
-| D19, D20     | 2026-12-15 | Approved                               |
-| D21          | 2026-12-15 | Approved (owner)                       |
-| D22-D25      | 2026-12-15 | Approved                               |
-| D26-D28      | 2026-12-15 | Approved (owner, PROMPT 009.1)         |
-| D29-D31      | 2026-12-16 | Approved (owner, PROMPT 010 review)    |
-| D32          | 2026-12-15 | Approved (owner, during PROMPT 010)    |
-| D33, D34, S4 | 2026-12-15 | Specified (PROMPT 011), pending review |
+| ID           | Date       | Status                               |
+| ------------ | ---------- | ------------------------------------ |
+| D1-D12, 13.1 | 2026-12-11 | Approved                             |
+| A10          | 2026-12-14 | Decided (no cost)                    |
+| A9           | 2026-12-15 | Approved (owner)                     |
+| D13, D14     | 2026-12-14 | Approved                             |
+| D15, D16     | 2026-12-14 | Approved                             |
+| D17, D18     | 2026-12-15 | Approved                             |
+| D19, D20     | 2026-12-15 | Approved                             |
+| D21          | 2026-12-15 | Approved (owner)                     |
+| D22-D25      | 2026-12-15 | Approved                             |
+| D26-D28      | 2026-12-15 | Approved (owner, PROMPT 009.1)       |
+| D29-D31      | 2026-12-16 | Approved (owner, PROMPT 010 review)  |
+| D32          | 2026-12-15 | Approved (owner, during PROMPT 010)  |
+| D33, D34     | 2026-12-17 | Approved (owner, PROMPT 011 review)  |
+| S4           | 2026-12-17 | Approved as provisional (PROMPT 014) |
 
 ## D1. Only free content ships in the app
 
@@ -371,7 +372,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D33. Development content reaches a phone only through a bundle-time alias and a runtime guard
 
-- Date: 2026-12-15. Status: Specified in PROMPT 011, pending review.
+- Date: 2026-12-15. Status: Approved by the owner on 2026-12-17 (PROMPT 011 review).
 - Decision: The PTCE development content (D18) can be loaded onto a development build from
   Settings > Developer. Two independent locks keep it out of every other build:
   1. Bundle time: app code imports it only as `@dev-content`. `metro.config.js` resolves that name
@@ -397,7 +398,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D34. Exams list row states, and the screens ask the access policy
 
-- Date: 2026-12-15. Status: Specified in PROMPT 011, pending review.
+- Date: 2026-12-15. Status: Approved by the owner on 2026-12-17 (PROMPT 011 review).
 - Decision: Every row of the Exams list (S3) is built from the exam's `simulationsCount` (never a
   fixed number) and has exactly one state, by this precedence:
   1. `in_progress`: a running, not expired simulation of that number (shown first, as the design's
@@ -420,7 +421,7 @@ them; if one looks wrong, raise it and ask.
 
 ## S4. Exam Intro is provisional
 
-- Date: 2026-12-15. Status: Specified in PROMPT 011, provisional; revisit in PROMPT 014.
+- Date: 2026-12-15. Status: Approved as provisional by the owner on 2026-12-17; revisit in PROMPT 014.
 - Decision: /design has no Exam Intro. Until one is approved, `/simulation/[number]` uses existing
   components and tokens only: the exam's full name and "Simulation N" on a hero card, the question
   count, time limit and calculator rule from the config, and three rules (flag and review,
