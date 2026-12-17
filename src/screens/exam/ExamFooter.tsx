@@ -1,34 +1,81 @@
-import { Pressable, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View, type LayoutChangeEvent } from 'react-native';
 
 import { Icon, Text, type IconName } from '@/components';
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
+
+import {
+  estimateFooterMode,
+  fitFooterMode,
+  type FooterMode,
+  type FooterSizes,
+  type FooterTextWidths,
+} from './footerFit';
 
 const s = appStrings.exam;
 
 /*
  * The question screen's footer (design/exam_question): Previous, the Calculator and Review tabs,
  * Next. Sized as the design sizes them (not the larger standard Button), with Previous and Next
- * sharing the free width. On narrow phones it drops visible text, never controls (PROMPT 012.2):
- * - from TOOL_LABELS_MIN_WIDTH up: everything shows;
- * - below it: Calculator and Review show their icons only (their accessibility labels stay);
- * - below NAV_ICONS_MIN_WIDTH: Previous and Next also hide their decorative chevrons (the words
- *   stay).
- * The widths were calculated from the bundled fonts (test/app/examFooter.test.tsx).
+ * sharing the free width. On narrow phones or with large text it drops visible text, never
+ * controls: first the Calculator and Review labels (their accessibility labels stay), then the
+ * decorative chevrons on Previous and Next (the words stay).
+ *
+ * PROMPT 014: what fits is measured on the device (onLayout): the row's width and the real width
+ * of each word, from hidden copies drawn with the same text styles (footerFit.ts). Until both
+ * are measured, the first render uses the PROMPT 012.2 calculated widths, which are right at the
+ * default text size, so the footer does not visibly change when the measurement arrives.
  */
-export const TOOL_LABELS_MIN_WIDTH = 390;
-export const NAV_ICONS_MIN_WIDTH = 360;
 
-export interface FooterMode {
-  readonly toolLabels: boolean;
-  readonly navIcons: boolean;
+const NAV_ICON = 22;
+const TOOL_ICON = 20;
+const BORDER = 1;
+
+type TextKey = keyof FooterTextWidths;
+const TEXT_KEYS: readonly TextKey[] = ['previous', 'next', 'calculator', 'review'];
+
+/** Hidden copies of the four words, drawn with the footer's text styles to measure them. */
+function WordProbes({ onMeasure }: { readonly onMeasure: (key: TextKey, width: number) => void }) {
+  const words: Record<TextKey, { text: string; variant: 'labelMd' | 'labelSm' }> = {
+    previous: { text: s.previous, variant: 'labelMd' },
+    next: { text: s.next, variant: 'labelMd' },
+    calculator: { text: s.calculator, variant: 'labelSm' },
+    review: { text: s.review, variant: 'labelSm' },
+  };
+  return (
+    <View
+      testID="exam-footer-probes"
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ position: 'absolute', left: 0, top: 0, opacity: 0, alignItems: 'flex-start' }}
+    >
+      {TEXT_KEYS.map((key) => (
+        <Text
+          key={key}
+          variant={words[key].variant}
+          numberOfLines={1}
+          onLayout={(event: LayoutChangeEvent) => onMeasure(key, event.nativeEvent.layout.width)}
+          testID={`exam-footer-probe-${key}`}
+        >
+          {words[key].text}
+        </Text>
+      ))}
+    </View>
+  );
 }
 
-export function footerMode(windowWidth: number): FooterMode {
-  return {
-    toolLabels: windowWidth >= TOOL_LABELS_MIN_WIDTH,
-    navIcons: windowWidth >= NAV_ICONS_MIN_WIDTH,
-  };
+interface Measured {
+  readonly row: number | null;
+  readonly texts: Partial<Record<TextKey, number>>;
+}
+
+function measuredTexts(texts: Measured['texts']): FooterTextWidths | null {
+  const { previous, next, calculator, review } = texts;
+  if (previous === undefined || next === undefined) return null;
+  if (calculator === undefined || review === undefined) return null;
+  return { previous, next, calculator, review };
 }
 
 function NavButton({
@@ -53,7 +100,7 @@ function NavButton({
   const theme = useTheme();
   const foreground = tone === 'accent' ? 'onAccent' : 'onSurface';
   const glyph = showIcon ? (
-    <Icon name={icon} size={22} color={foreground} testID={`${testID}-icon`} />
+    <Icon name={icon} size={NAV_ICON} color={foreground} testID={`${testID}-icon`} />
   ) : null;
   return (
     <Pressable
@@ -73,7 +120,7 @@ function NavButton({
           gap: theme.spacing.xs,
           paddingHorizontal: theme.spacing.sm,
           borderRadius: theme.radii.default,
-          borderWidth: 1,
+          borderWidth: BORDER,
           borderColor: tone === 'accent' ? theme.colors.accent : theme.colors.outline,
           backgroundColor: tone === 'accent' ? theme.colors.accent : theme.colors.surface,
         },
@@ -126,12 +173,12 @@ function ToolTab({
         justifyContent: 'center',
         paddingHorizontal: theme.spacing.sm,
         borderRadius: theme.radii.default,
-        borderWidth: 1,
+        borderWidth: BORDER,
         borderColor: theme.colors.outline,
         backgroundColor: theme.colors.surface,
       }}
     >
-      <Icon name={icon} size={20} color="primary" />
+      <Icon name={icon} size={TOOL_ICON} color="primary" />
       {showLabel ? (
         <Text variant="labelSm" color="primary" numberOfLines={1} testID={`${testID}-label`}>
           {label}
@@ -142,7 +189,7 @@ function ToolTab({
 }
 
 export interface ExamFooterProps {
-  /** The window width in points (useWindowDimensions). */
+  /** The window width in points (useWindowDimensions): the first render's estimate only. */
   readonly width: number;
   readonly calculatorAllowed: boolean;
   readonly previousDisabled: boolean;
@@ -162,10 +209,37 @@ export function ExamFooter({
   onNext,
 }: ExamFooterProps) {
   const theme = useTheme();
-  const mode = footerMode(width);
+  const [measured, setMeasured] = useState<Measured>({ row: null, texts: {} });
+  const sizes: FooterSizes = {
+    gap: theme.spacing.sm,
+    navPaddingX: theme.spacing.sm,
+    navIconGap: theme.spacing.xs,
+    navIcon: NAV_ICON,
+    toolPaddingX: theme.spacing.sm,
+    toolIcon: TOOL_ICON,
+    toolMinWidth: theme.layout.minTouchTarget,
+    border: BORDER,
+  };
+  const texts = measuredTexts(measured.texts);
+  const mode: FooterMode =
+    measured.row === null || texts === null
+      ? estimateFooterMode(width)
+      : fitFooterMode(measured.row, texts, calculatorAllowed, sizes);
+
+  // Only a changed width causes a new render, so layout passes do not loop.
+  const onRowLayout = (event: LayoutChangeEvent) => {
+    const available = event.nativeEvent.layout.width - 2 * theme.spacing.pageMargin;
+    setMeasured((m) => (m.row === available ? m : { ...m, row: available }));
+  };
+  const onMeasure = (key: TextKey, textWidth: number) =>
+    setMeasured((m) =>
+      m.texts[key] === textWidth ? m : { ...m, texts: { ...m.texts, [key]: textWidth } },
+    );
+
   return (
     <View
       testID="exam-footer"
+      onLayout={onRowLayout}
       style={{
         flexDirection: 'row',
         alignItems: 'center',
@@ -216,6 +290,7 @@ export function ExamFooter({
         onPress={onNext}
         testID="exam-next"
       />
+      <WordProbes onMeasure={onMeasure} />
     </View>
   );
 }
