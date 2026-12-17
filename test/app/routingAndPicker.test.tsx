@@ -181,7 +181,8 @@ describe('no step counter (owner decision, PROMPT 014)', () => {
     expect(screen.queryByText(/step\s*\d+\s*of\s*\d+/i)).toBeNull();
     expect(screen.queryAllByRole('progressbar')).toEqual([]);
     // No picker text mentions steps at all.
-    const texts = Object.values(p).filter((value): value is string => typeof value === 'string');
+    const values: readonly unknown[] = Object.values(p);
+    const texts = values.filter((value): value is string => typeof value === 'string');
     expect(texts.filter((text) => /\bstep\b/i.test(text))).toEqual([]);
 
     await fireEvent.press(screen.getByTestId('exam-card-fake'));
