@@ -1,9 +1,17 @@
-import { useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 
-import { ExamPlaceholderScreen } from '@/screens/ExamPlaceholderScreen';
+import { ExamScreen } from '@/screens/exam/ExamScreen';
 
-/** The exam screen for /exam/ID: a placeholder until the question screen (PROMPT 012). */
+/**
+ * The question screen and review grid for /exam/ID (PROMPT 012). The iOS back swipe is off: leaving
+ * goes through "Leave the simulation?" (Android back is intercepted in the screen).
+ */
 export default function ExamRoute() {
   const { attemptId } = useLocalSearchParams<{ attemptId?: string }>();
-  return <ExamPlaceholderScreen rawAttemptId={attemptId} />;
+  return (
+    <>
+      <Stack.Screen options={{ gestureEnabled: false }} />
+      <ExamScreen key={attemptId ?? ''} attemptId={attemptId ?? ''} />
+    </>
+  );
 }

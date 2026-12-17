@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
@@ -9,10 +9,15 @@ import { appStrings } from '@/strings';
 
 import { rows } from '../data/testDb';
 import { testClock } from '../helpers/appServices';
+import { captureHardwareBack, leaveExam, tick } from './examHelpers';
 import { examsRow, openExams } from './examsFlow';
 
 const s = appStrings.intro;
-const p = appStrings.examPlaceholder;
+const e = appStrings.exam;
+
+// The question screen's timer ticks every second: fake timers keep it inside the test (PROMPT 012).
+jest.useFakeTimers();
+captureHardwareBack();
 const UUID = /^\/exam\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 type App = Awaited<ReturnType<typeof openExams>>;
@@ -70,7 +75,7 @@ describe('Exam Intro (S4)', () => {
     expect(attemptCount(app)).toBe(0);
   });
 
-  it('starts one attempt on a double tap and opens the exam placeholder', async () => {
+  it('starts one attempt on a double tap and opens the question screen', async () => {
     const app = await openExams({ devContent: true });
     await openIntro(app, 1);
     // A second tap on the same button (RNTL cannot overlap two presses in one frame).
@@ -81,12 +86,12 @@ describe('Exam Intro (S4)', () => {
     expect(attemptCount(app)).toBe(1);
     expect(rows(app.raw, 'SELECT count(*) AS n FROM outbox')[0]!.n).toBe(1);
 
-    expect(await screen.findByTestId('exam-placeholder')).toBeTruthy();
+    expect(await screen.findByTestId('exam-question')).toBeTruthy();
     const id = app.getPathname().slice('/exam/'.length);
-    expect(screen.getByTestId('exam-attempt-id').props.children).toBe(id);
-    expect(screen.getByTestId('exam-status').props.children).toBe(p.statuses.in_progress);
-    expect(screen.getByTestId('exam-questions').props.children).toBe('90');
-    expect(screen.getByText(p.comingSoon)).toBeTruthy();
+    expect(rows(app.raw, 'SELECT id, status FROM attempts')).toEqual([
+      { id, status: 'in_progress' },
+    ]);
+    expect(screen.getByTestId('exam-question-of').props.children).toBe(e.questionOf(1, 90));
 
     // Only one exam screen was opened: going back lands on the intro, not on a second one.
     await act(() => router.back());
@@ -101,8 +106,7 @@ describe('Exam Intro (S4)', () => {
     await waitFor(() => expect(app.getPathname()).toMatch(UUID));
     const first = app.getPathname();
 
-    await fireEvent.press(await screen.findByTestId('exam-back-to-exams'));
-    await waitFor(() => expect(app.getPathname()).toBe('/exams'));
+    await leaveExam(app.getPathname);
     await waitFor(() =>
       expect(examsRow(1).props.accessibilityLabel).toBe('Simulation 1, in progress'),
     );
@@ -115,15 +119,21 @@ describe('Exam Intro (S4)', () => {
     expect(attemptCount(app)).toBe(1);
   });
 
-  it('shows an expired simulation as completed, after submitting it', async () => {
+  it('submits an expired simulation at the next tick and shows it completed on Exams', async () => {
     const clock = testClock();
     const app = await openExams({ devContent: true, clock: clock.read });
     await fireEvent.press(examsRow(1));
     await fireEvent.press(await screen.findByTestId('intro-start'));
     await waitFor(() => expect(app.getPathname()).toMatch(UUID));
 
+    expect(await screen.findByTestId('exam-question')).toBeTruthy();
     clock.set(clock.read() + (ptceExamConfig.minutes + 1) * 60_000);
-    await fireEvent.press(await screen.findByTestId('exam-back-to-exams'));
+    await tick();
+    await waitFor(() => expect(app.getPathname()).toMatch(/^\/results\//));
+    expect(screen.getByTestId('results-title').props.children).toBe(
+      appStrings.results.expiredTitle,
+    );
+    await fireEvent.press(screen.getByTestId('results-back-to-exams'));
     await waitFor(() =>
       expect(examsRow(1).props.accessibilityLabel).toBe(
         'Simulation 1, completed, 0%, Not ready yet',
@@ -179,8 +189,7 @@ describe('one active attempt in the database (PROMPT 011 review)', () => {
     const id = app.getPathname().slice('/exam/'.length);
     expect(inProgress()).toEqual([id]);
 
-    await fireEvent.press(await screen.findByTestId('exam-back-to-exams'));
-    await waitFor(() => expect(app.getPathname()).toBe('/exams'));
+    await leaveExam(app.getPathname);
     await fireEvent.press(examsRow(1));
     await fireEvent.press(await screen.findByRole('button', { name: s.resume }));
     await waitFor(() => expect(app.getPathname()).toBe(`/exam/${id}`));
@@ -189,14 +198,14 @@ describe('one active attempt in the database (PROMPT 011 review)', () => {
   });
 });
 
-describe('Exam placeholder', () => {
+describe('Question screen for an unknown attempt', () => {
   it('shows "not found" for an unknown or malformed attempt id, with a way back', async () => {
     const app = await openExams({ devContent: true });
     for (const id of ['00000000-0000-4000-8000-000000000000', 'not-an-id']) {
       await act(() => router.push(`/exam/${id}`));
       expect(await screen.findByTestId('exam-not-found')).toBeTruthy();
-      expect(screen.getByText(p.notFoundTitle)).toBeTruthy();
-      await fireEvent.press(screen.getByRole('button', { name: p.backToExams }));
+      expect(screen.getByText(e.notFoundTitle)).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: e.backToExams }));
       await waitFor(() => expect(app.getPathname()).toBe('/exams'));
     }
   });

@@ -2,6 +2,8 @@ import { describe, expect, it } from '@jest/globals';
 
 import { lightColors, type ColorTokens } from '@/theme/tokens';
 
+import { contrastRatio } from '../helpers/contrast';
+
 /*
  * WCAG 2.2 contrast checks for every intended foreground/background token pair (D28).
  * - text: normal text, needs 4.5:1 (1.4.3)
@@ -58,6 +60,16 @@ const PAIRS: readonly (readonly [Token, Token, Kind, string])[] = [
   ['error', 'outline', 'icon', 'red progress fill on its track'],
   ['accent', 'outline', 'icon', 'yellow progress fill on its track (needs a visible value label)'],
   ['outline', 'surfaceCard', 'icon', 'hairline borders of cards and options'],
+  // Exam screen and review grid (PROMPT 012)
+  [
+    'onAccentContainer',
+    'accentContainer',
+    'icon',
+    'warning icon and flag icon on yellow (timer, flag)',
+  ],
+  ['onErrorContainer', 'errorContainer', 'icon', 'warning icon in the last 5 minutes'],
+  ['onAccent', 'accent', 'icon', 'flag badge on a review grid cell and in its legend'],
+  ['onPrimary', 'primary', 'icon', 'check in the Answered legend'],
 ];
 
 /**
@@ -72,25 +84,6 @@ const ACCEPTED_EXCEPTIONS: Readonly<Record<string, string>> = {
     'Hairline borders of cards and options are decorative: the content and shadow identify them. A ' +
     'border that carries meaning must reach 3:1 or have a second cue such as an icon or text.',
 };
-
-function channel(value: number): number {
-  const c = value / 255;
-  return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-}
-
-/** WCAG relative luminance of an opaque #RRGGBB colour. */
-function luminance(hex: string): number {
-  const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
-  if (match === null) throw new Error(`not an opaque #RRGGBB colour: ${hex}`);
-  const [r, g, b] = [match[1]!, match[2]!, match[3]!].map((part) => channel(parseInt(part, 16)));
-  return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-}
-
-function contrastRatio(foreground: string, background: string): number {
-  const a = luminance(foreground);
-  const b = luminance(background);
-  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-}
 
 const key = (fg: Token, bg: Token) => `${fg}/${bg}`;
 

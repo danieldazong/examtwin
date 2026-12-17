@@ -226,6 +226,42 @@ export function effectiveNow(
   return Math.max(clockNow, latestRecordedTime(session, savedAt));
 }
 
+/**
+ * One action through the engine (D37). Positions are checked against the session's items. Pure: the
+ * question screen uses it to show changes that are not saved yet, with the same rules as a save.
+ */
+export function applyExamAction(
+  session: ExamSession,
+  action: ExamAction,
+  now: number,
+): SessionResult {
+  const inRange =
+    Number.isSafeInteger(action.position) &&
+    action.position >= 1 &&
+    action.position <= session.items.length;
+  if (!inRange) {
+    return {
+      ok: false,
+      error: {
+        code: 'position_out_of_range',
+        message: `position ${action.position} is not in the exam`,
+      },
+    };
+  }
+  switch (action.type) {
+    case 'select':
+      return selectAnswer(session, action.position, action.optionIndex, now);
+    case 'clear':
+      return clearAnswer(session, action.position, now);
+    case 'flag':
+      return session.answers[action.position - 1]?.flagged === action.flagged
+        ? { ok: true, session }
+        : toggleFlag(session, action.position, now);
+    case 'goto':
+      return { ok: true, session };
+  }
+}
+
 /** Score in tenths of a percent, as stored in attempts.score_pct. */
 export function storedScorePct(report: ScoreReport): number {
   return report.total === 0 ? 0 : pctTenths(report.correct, report.total);
@@ -447,35 +483,6 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
     return 'ok' in done ? done : null;
   }
 
-  /** One action through the engine. Positions are checked against the session's items. */
-  function applyAction(session: ExamSession, action: ExamAction, now: number): SessionResult {
-    const inRange =
-      Number.isSafeInteger(action.position) &&
-      action.position >= 1 &&
-      action.position <= session.items.length;
-    if (!inRange) {
-      return {
-        ok: false,
-        error: {
-          code: 'position_out_of_range',
-          message: `position ${action.position} is not in the exam`,
-        },
-      };
-    }
-    switch (action.type) {
-      case 'select':
-        return selectAnswer(session, action.position, action.optionIndex, now);
-      case 'clear':
-        return clearAnswer(session, action.position, now);
-      case 'flag':
-        return session.answers[action.position - 1]?.flagged === action.flagged
-          ? { ok: true, session }
-          : toggleFlag(session, action.position, now);
-      case 'goto':
-        return { ok: true, session };
-    }
-  }
-
   /** A new session of this form, from its installed questions. */
   function startForm(
     form: ExamForm,
@@ -560,7 +567,7 @@ export function createExamSessionService(deps: ExamSessionServiceDeps): ExamSess
       let session = loaded.session;
       let position = loaded.summary.currentPosition ?? 1;
       for (const action of actions) {
-        const applied = applyAction(session, action, loaded.now);
+        const applied = applyExamAction(session, action, loaded.now);
         if (!applied.ok) return fail('invalid_input', applied.error.message);
         session = applied.session;
         position = action.position;

@@ -46,6 +46,8 @@ export const ICONS = {
   'brand-pharmacy': 'local-pharmacy',
   delete: 'delete-outline',
   play: 'play-arrow',
+  unanswered: 'radio-button-unchecked',
+  backspace: 'backspace',
 } as const;
 
 export type IconName = keyof typeof ICONS;

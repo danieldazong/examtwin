@@ -14,6 +14,7 @@ import ExamPickerRoute from '@/app/exam-picker';
 import ExamRoute from '@/app/exam/[attemptId]';
 import Index from '@/app/index';
 import PaywallRoute from '@/app/paywall';
+import ResultsRoute from '@/app/results/[attemptId]';
 import SettingsRoute from '@/app/settings';
 import SimulationIntroRoute from '@/app/simulation/[number]';
 import { AppBootstrap } from '@/bootstrap/AppBootstrap';
@@ -48,6 +49,7 @@ export async function renderApp(options: TestDepsOptions & { readonly initialUrl
       paywall: PaywallRoute,
       'simulation/[number]': SimulationIntroRoute,
       'exam/[attemptId]': ExamRoute,
+      'results/[attemptId]': ResultsRoute,
       '(tabs)/_layout': TabsLayout,
       '(tabs)/home': HomeTab,
       '(tabs)/exams': ExamsTab,

@@ -35,6 +35,8 @@ export interface ColorTokens {
   readonly onPrimaryOverlay: string;
   /** Tint of the soft ambient shadow (primary navy). */
   readonly shadow: string;
+  /** Dims the screen behind a dialog or the calculator sheet (PROMPT 012). Decorative. */
+  readonly scrim: string;
 }
 
 export const lightColors: ColorTokens = {
@@ -64,6 +66,7 @@ export const lightColors: ColorTokens = {
   streakContainer: '#FFF3E0',
   onPrimaryOverlay: 'rgba(255, 255, 255, 0.10)',
   shadow: '#0B1F4D',
+  scrim: 'rgba(11, 31, 77, 0.45)',
 };
 
 /** The three type families of the design system. */

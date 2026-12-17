@@ -1,4 +1,4 @@
-import { describe, expect, it } from '@jest/globals';
+import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
@@ -9,6 +9,9 @@ import { fakeBank } from '../data/fixtures';
 import { rows } from '../data/testDb';
 import { testClock } from '../helpers/appServices';
 import { renderApp } from './renderApp';
+
+// Resume opens the question screen, whose timer ticks every second (PROMPT 012).
+jest.useFakeTimers();
 
 const s = appStrings.intro;
 const UUID = /^\/exam\/([0-9a-f-]{36})$/;

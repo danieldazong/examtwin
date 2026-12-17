@@ -141,21 +141,127 @@ export const appStrings = {
     endConfirm: (m: number, n: number) => `End ${m} and start ${n}`,
   },
 
-  examPlaceholder: {
-    title: 'Exam',
-    attempt: 'Attempt',
-    status: 'Status',
-    questions: 'Questions',
-    statuses: {
-      in_progress: 'In progress',
-      submitted: 'Submitted',
-      expired_submitted: 'Submitted when time ran out',
-      abandoned: 'Abandoned',
-    },
-    comingSoon: 'The question screen arrives in PROMPT 012.',
-    backToExams: 'Back to Exams',
+  exam: {
+    questionOf: (n: number, total: number) => `Question ${n} of ${total}`,
+    optionLetters: ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as readonly string[],
+    answerChoices: 'Answer choices',
+    flag: 'Flag',
+    flagged: 'Flagged',
+    flagLabel: 'Flag question for review',
+    unflagLabel: 'Flagged for review. Remove flag',
+    clearAnswer: 'Clear answer',
+    previous: 'Previous',
+    next: 'Next',
+    calculator: 'Calculator',
+    calculatorLabel: 'Open calculator',
+    review: 'Review',
+    reviewLabel: 'Open question review grid',
+    loading: 'Opening the simulation',
     notFoundTitle: 'This attempt was not found',
     notFoundMessage: 'It may have been removed. Go back to Exams and start again.',
+    backToExams: 'Back to Exams',
+    saveFailed: 'Your last change is not saved yet. It will be saved with your next action.',
+    fiveMinutesBanner: '5 minutes left.',
+    dismiss: 'Dismiss',
+    leaveTitle: 'Leave the simulation?',
+    leaveMessage: 'The timer keeps running.',
+    stay: 'Stay',
+    leave: 'Leave',
+    leaveSaveFailed:
+      'Your last change could not be saved, so you are still in the simulation. Try again in a moment.',
+  },
+
+  timer: {
+    /** "62:14" or "1:02:14". */
+    remainingLabel: (hours: number, minutes: number, seconds: number) => {
+      const parts = [
+        hours > 0 ? plural(hours, '1 hour', `${hours} hours`) : null,
+        plural(minutes, '1 minute', `${minutes} minutes`),
+        plural(seconds, '1 second', `${seconds} seconds`),
+      ].filter((part): part is string => part !== null);
+      return `${parts.join(' ')} remaining`;
+    },
+    warning: 'Time warning',
+    announce: (minutes: number) =>
+      plural(minutes, '1 minute remaining.', `${minutes} minutes remaining.`),
+  },
+
+  grid: {
+    title: 'Review your answers',
+    backToQuestion: 'Back to question',
+    gridLabel: (total: number) => `${total} exam questions`,
+    answered: 'Answered',
+    unanswered: 'Unanswered',
+    flagged: 'Flagged',
+    filterLabel: 'Show questions',
+    filters: { all: 'All', unanswered: 'Unanswered', flagged: 'Flagged' },
+    counts: (answered: number, unanswered: number, flagged: number) =>
+      `${answered} answered · ${unanswered} unanswered · ${flagged} flagged`,
+    cellLabel: (n: number, answered: boolean, flagged: boolean, current: boolean) =>
+      [
+        `Question ${n}`,
+        answered ? 'answered' : 'unanswered',
+        flagged ? 'flagged' : null,
+        current ? 'current question' : null,
+      ]
+        .filter((part): part is string => part !== null)
+        .join(', '),
+    emptyFilter: 'No questions match this filter.',
+    submit: 'Submit exam',
+    submitTitle: 'Submit simulation?',
+    submitWithGaps: (unanswered: number, flagged: number) => {
+      const parts = [
+        unanswered > 0
+          ? plural(unanswered, '1 unanswered question', `${unanswered} unanswered questions`)
+          : null,
+        flagged > 0 ? plural(flagged, '1 flagged question', `${flagged} flagged questions`) : null,
+      ].filter((part): part is string => part !== null);
+      return `You have ${parts.join(' and ')}. Submit anyway?`;
+    },
+    submitMessage: 'You cannot change your answers after you submit.',
+    keepReviewing: 'Keep reviewing',
+    confirmSubmit: 'Submit',
+    submitFailed: 'The simulation could not be submitted. Your answers are kept. Please try again.',
+  },
+
+  results: {
+    submittedTitle: 'Submitted',
+    expiredTitle: 'Time ran out',
+    expiredMessage: 'Your simulation was submitted automatically when the time ran out.',
+    submittedMessage: 'Your simulation was submitted.',
+    attempt: 'Attempt',
+    comingSoon: 'Your results arrive in PROMPT 013.',
+    backToExams: 'Back to Exams',
+    notFoundTitle: 'No results for this attempt',
+    notFoundMessage: 'It may have been removed, or it was not submitted. Go back to Exams.',
+  },
+
+  calculator: {
+    title: 'Calculator',
+    close: 'Close calculator',
+    display: 'Calculator display',
+    keys: {
+      '0': '0',
+      '1': '1',
+      '2': '2',
+      '3': '3',
+      '4': '4',
+      '5': '5',
+      '6': '6',
+      '7': '7',
+      '8': '8',
+      '9': '9',
+      '.': 'Decimal point',
+      '+': 'Plus',
+      '-': 'Minus',
+      '×': 'Times',
+      '÷': 'Divided by',
+      '=': 'Equals',
+      C: 'Clear',
+      back: 'Delete last digit',
+      sign: 'Change sign',
+    },
+    error: 'Error',
   },
 
   paywall: {
