@@ -85,7 +85,7 @@ export function InProgressCard({
           }}
         >
           <Icon name="timer" size={16} color="accent" />
-          <Text variant="monoSm" color="onPrimary" testID={`${id}-minutes-left`}>
+          <Text variant="labelMd" color="onPrimary" tabular testID={`${id}-minutes-left`}>
             {s.minutesLeft(minutesLeft(row.endsAt, now))}
           </Text>
         </View>

@@ -346,8 +346,9 @@ function DetailFooter({
         testID="review-previous"
       />
       <Text
-        variant="monoMd"
+        variant="labelLg"
         color="primary"
+        tabular
         accessibilityLabel={s.positionLabel(index + 1, count)}
         testID="review-position"
       >

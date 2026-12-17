@@ -252,7 +252,7 @@ function DomainRow({
           {weakest ? <Badge label={s.weakest} icon="warning" tone="warning" /> : null}
         </View>
         <View style={[styles.line, { gap: theme.spacing.xs }]}>
-          <Text variant="monoMd" color={weakest ? 'onAccentContainer' : 'primary'}>
+          <Text variant="labelLg" color={weakest ? 'onAccentContainer' : 'primary'} tabular>
             {percent}
           </Text>
           <Icon name="chevron-right" size={20} color="primary" />
@@ -339,7 +339,12 @@ function SummaryCard({ state }: { readonly state: Ready }) {
           <Text variant="bodyMd" color="onSurfaceVariant">
             {row.label}
           </Text>
-          <Text variant="monoMd" color="primary">
+          <Text
+            variant="labelLg"
+            color="primary"
+            tabular
+            testID={`results-summary-${row.id}-value`}
+          >
             {row.value}
           </Text>
         </View>

@@ -62,7 +62,12 @@ export function ListRow({
         )}
       </View>
       {trailingValue === undefined ? null : (
-        <Text variant="monoMd" color="primary">
+        <Text
+          variant="labelLg"
+          color="primary"
+          tabular
+          testID={testID === undefined ? undefined : `${testID}-value`}
+        >
           {trailingValue}
         </Text>
       )}

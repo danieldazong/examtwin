@@ -71,7 +71,7 @@ function DomainCard({
           </Text>
           {weakest ? <Badge label={r.weakest} icon="warning" tone="warning" /> : null}
         </View>
-        <Text variant="monoMd" color="primary">
+        <Text variant="labelLg" color="primary" tabular>
           {percent}
         </Text>
       </View>
@@ -108,10 +108,15 @@ function DomainCard({
                 {topicName}
               </Text>
               <View style={{ alignItems: 'flex-end' }}>
-                <Text variant="monoSm" color="primary">
+                <Text variant="labelMd" color="primary" tabular>
                   {topicPercent}
                 </Text>
-                <Text variant="monoSm" color="onSurfaceVariant">
+                <Text
+                  variant="bodySm"
+                  color="onSurfaceVariant"
+                  tabular
+                  testID={`subtopics-topic-${topic.subtopicId}-value`}
+                >
                   {r.domainValue(topic.correct, topic.total)}
                 </Text>
               </View>

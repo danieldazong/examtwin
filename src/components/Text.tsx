@@ -9,13 +9,21 @@ export interface TextProps extends NativeTextProps {
   /** A colour token. Defaults to onSurface. */
   readonly color?: keyof ColorTokens;
   readonly align?: 'left' | 'center' | 'right';
+  /**
+   * Tabular figures (every digit the same width), so numbers line up. Use it for text that mixes
+   * words and numbers, in the body font; the monospace variants are for numbers alone (PROMPT 014).
+   */
+  readonly tabular?: boolean;
 }
+
+const TABULAR = { fontVariant: ['tabular-nums' as const] };
 
 /** Themed text. Scales with the system font size, capped by layout.maxFontSizeMultiplier. */
 export function Text({
   variant = 'bodyMd',
   color = 'onSurface',
   align,
+  tabular = false,
   style,
   ...rest
 }: TextProps) {
@@ -28,6 +36,7 @@ export function Text({
         theme.typography[variant],
         { color: theme.colors[color] },
         align === undefined ? null : { textAlign: align },
+        tabular ? TABULAR : null,
         style,
       ]}
     />

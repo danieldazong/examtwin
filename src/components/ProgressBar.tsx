@@ -101,8 +101,9 @@ export function ProgressBar({
     <View {...a11y} style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
       {track}
       <Text
-        variant="monoSm"
+        variant="labelMd"
         color={valueColor}
+        tabular
         testID={testID === undefined ? undefined : `${testID}-value`}
       >
         {valueLabel}
