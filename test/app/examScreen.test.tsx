@@ -345,17 +345,18 @@ describe('save failure (4b)', () => {
     expect(stored(app, id).position).toBe(2);
   });
 
-  it('does not leave while a change is unsaved', async () => {
+  it('asks to Retry, Leave anyway or Stay while a change is unsaved (D39)', async () => {
     const { app, id } = await startExam();
     block(app);
     await fireEvent.press(option(0));
     expect(await pressBack()).toBe(true);
-    await fireEvent.press(screen.getByTestId('exam-leave-dialog-action'));
-    expect(screen.getByTestId('exam-leave-dialog-error').props.children).toBe(e.leaveSaveFailed);
+    expect(screen.getByTestId('exam-leave-dialog-message').props.children).toBe(e.unsavedMessage);
+    await fireEvent.press(screen.getByTestId('exam-leave-dialog-retry'));
+    expect(screen.getByTestId('exam-leave-dialog-error').props.children).toBe(e.retryFailed);
     expect(app.getPathname()).toBe(`/exam/${id}`);
 
     unblock(app);
-    await fireEvent.press(screen.getByTestId('exam-leave-dialog-action'));
+    await fireEvent.press(screen.getByTestId('exam-leave-dialog-retry'));
     await waitFor(() => expect(app.getPathname()).toBe('/exams'));
     expect(stored(app, id).session.answers[0]!.selectedIndex).toBe(0);
   });

@@ -98,7 +98,7 @@ describe('Icon', () => {
 });
 
 describe('Button', () => {
-  it.each(['primary', 'secondary', 'outline', 'text'] as const)(
+  it.each(['primary', 'secondary', 'outline', 'text', 'destructive'] as const)(
     'renders the %s variant as a labelled button that can be pressed',
     async (variant) => {
       const onPress = jest.fn();
@@ -117,6 +117,15 @@ describe('Button', () => {
     );
     expect(flat(screen.getByTestId('p').props.style).backgroundColor).toBe(lightColors.accent);
     expect(flat(screen.getByTestId('s').props.style).backgroundColor).toBe(lightColors.primary);
+  });
+
+  it('draws destructive with a red label and border on white (D39)', async () => {
+    await renderWithTheme(
+      <Button label="Leave anyway" onPress={jest.fn()} variant="destructive" testID="d" />,
+    );
+    const style = flat(screen.getByTestId('d').props.style);
+    expect(style.backgroundColor).toBe(lightColors.surfaceCard);
+    expect(style.borderColor).toBe(lightColors.error);
   });
 
   it('is not pressable when disabled', async () => {

@@ -70,6 +70,7 @@ const PAIRS: readonly (readonly [Token, Token, Kind, string])[] = [
   ['onErrorContainer', 'errorContainer', 'icon', 'warning icon in the last 5 minutes'],
   ['onAccent', 'accent', 'icon', 'flag badge on a review grid cell and in its legend'],
   ['onPrimary', 'primary', 'icon', 'check in the Answered legend'],
+  ['error', 'surfaceCard', 'icon', 'border of the destructive button (Leave anyway, D39)'],
 ];
 
 /**

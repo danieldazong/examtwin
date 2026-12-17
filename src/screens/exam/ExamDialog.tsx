@@ -1,39 +1,43 @@
 import { Modal, View } from 'react-native';
 
-import { Button, Card, Text } from '@/components';
+import { Button, Card, Text, type ButtonVariant } from '@/components';
 import { useTheme } from '@/theme/ThemeProvider';
+
+export interface ExamDialogButton {
+  /** Becomes the button's testID: `${dialog testID}-${id}`. */
+  readonly id: string;
+  readonly label: string;
+  readonly onPress: () => void;
+  readonly variant: Extract<ButtonVariant, 'primary' | 'outline' | 'destructive'>;
+  readonly loading?: boolean;
+}
 
 export interface ExamDialogProps {
   readonly visible: boolean;
   readonly title: string;
   readonly message: string;
-  /** The safe choice (Stay, Keep reviewing): the primary button, and what back does. */
-  readonly safeLabel: string;
-  readonly onSafe: () => void;
-  readonly actionLabel: string;
-  readonly onAction: () => void;
-  readonly busy?: boolean;
+  /** Top to bottom. The first is the safe choice and should be the primary button. */
+  readonly buttons: readonly ExamDialogButton[];
+  /** What Android back (and closing the modal) does: the safe choice. */
+  readonly onDismiss: () => void;
   /** An error shown inside the dialog, or null. */
   readonly error?: string | null;
   readonly testID: string;
 }
 
-/** A confirmation over the exam. The safe choice is the primary button and Android back. */
+/** A confirmation over the exam. The safe choice comes first and is what back does. */
 export function ExamDialog({
   visible,
   title,
   message,
-  safeLabel,
-  onSafe,
-  actionLabel,
-  onAction,
-  busy = false,
+  buttons,
+  onDismiss,
   error = null,
   testID,
 }: ExamDialogProps) {
   const theme = useTheme();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onSafe}>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
       <View
         style={{
           flex: 1,
@@ -57,15 +61,17 @@ export function ExamDialog({
             )}
           </View>
           <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.md }}>
-            <Button label={safeLabel} fullWidth onPress={onSafe} testID={`${testID}-safe`} />
-            <Button
-              label={actionLabel}
-              variant="outline"
-              fullWidth
-              loading={busy}
-              onPress={onAction}
-              testID={`${testID}-action`}
-            />
+            {buttons.map((button) => (
+              <Button
+                key={button.id}
+                label={button.label}
+                variant={button.variant}
+                fullWidth
+                loading={button.loading === true}
+                onPress={button.onPress}
+                testID={`${testID}-${button.id}`}
+              />
+            ))}
           </View>
         </Card>
       </View>

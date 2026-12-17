@@ -17,6 +17,9 @@ const e = appStrings.exam;
 
 // The question screen's timer ticks every second: fake timers keep it inside the test (PROMPT 012).
 jest.useFakeTimers();
+// Alone, every test here runs in about 1 s or less (measured in PROMPT 012.1); under a full
+// parallel run from a cold cache two of them passed 5 s. See docs/TESTING.md.
+jest.setTimeout(30_000);
 captureHardwareBack();
 const UUID = /^\/exam\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 

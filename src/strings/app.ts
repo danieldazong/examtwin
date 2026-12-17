@@ -163,12 +163,16 @@ export const appStrings = {
     saveFailed: 'Your last change is not saved yet. It will be saved with your next action.',
     fiveMinutesBanner: '5 minutes left.',
     dismiss: 'Dismiss',
+    leaveLabel: 'Leave simulation',
     leaveTitle: 'Leave the simulation?',
     leaveMessage: 'The timer keeps running.',
     stay: 'Stay',
     leave: 'Leave',
-    leaveSaveFailed:
-      'Your last change could not be saved, so you are still in the simulation. Try again in a moment.',
+    unsavedMessage:
+      'Your last change could not be saved. If you leave anyway, that change will be lost. The timer keeps running.',
+    retry: 'Retry',
+    leaveAnyway: 'Leave anyway',
+    retryFailed: 'It still could not be saved. Try again, or leave without it.',
   },
 
   timer: {

@@ -7,8 +7,11 @@ import type { ColorTokens } from '@/theme/tokens';
 import { Icon, type IconName } from './Icon';
 import { Text } from './Text';
 
-/** primary: yellow; secondary: navy; outline: white with border; text: no background. */
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'text';
+/**
+ * primary: yellow; secondary: navy; outline: white with border; text: no background;
+ * destructive: white with a red border and red label, for an action that loses data (D39).
+ */
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'text' | 'destructive';
 export type ButtonSize = 'md' | 'sm';
 
 export interface ButtonProps {
@@ -41,6 +44,7 @@ const VARIANTS: Record<ButtonVariant, VariantColors> = {
   secondary: { background: 'primary', foreground: 'onPrimary', border: null },
   outline: { background: 'surfaceCard', foreground: 'primary', border: 'outline' },
   text: { background: null, foreground: 'primary', border: null },
+  destructive: { background: 'surfaceCard', foreground: 'error', border: 'error' },
 };
 
 function containerStyle(theme: Theme, variant: ButtonVariant, size: ButtonSize): ViewStyle {

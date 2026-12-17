@@ -8,6 +8,7 @@ import {
   Card,
   EmptyState,
   Icon,
+  IconButton,
   LoadingState,
   OptionButton,
   ProgressBar,
@@ -23,6 +24,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { CalculatorModal } from './CalculatorModal';
 import { ExamDialog } from './ExamDialog';
 import { ExamTimer, TimerWatch } from './ExamTimer';
+import { claimFiveMinuteBanner } from './fiveMinuteBanner';
 import { compactActions } from './pendingActions';
 import { ReviewGrid } from './ReviewGrid';
 
@@ -278,6 +280,8 @@ export function ExamScreen({ attemptId }: { readonly attemptId: string }) {
   const [fiveMinutes, setFiveMinutes] = useState(false);
   const [dialog, setDialog] = useState<'leave' | 'submit' | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  /** D39: the Leave dialog offers Retry and Leave anyway while a change is unsaved. */
+  const [leaveUnsaved, setLeaveUnsaved] = useState(false);
   const [busy, setBusy] = useState(false);
   const [calculatorOpen, setCalculatorOpen] = useState(false);
 
@@ -402,14 +406,53 @@ export function ExamScreen({ attemptId }: { readonly attemptId: string }) {
     if (!busy) setDialog(null);
   };
 
-  const leave = () => {
-    if (!flush()) {
-      setDialogError(s.leaveSaveFailed);
-      return;
-    }
+  /** D38, D39: the X button, Android back and the escape gesture all open this. */
+  const openLeave = () => {
+    setLeaveUnsaved(pending.current.length > 0);
+    openDialog('leave');
+  };
+  const exitToExams = () => {
     setDialog(null);
     router.dismissTo('/exams');
   };
+  const leave = () => {
+    // Nothing is waiting here, so this saves nothing; if a change is waiting after all, ask (D39).
+    if (!flush()) {
+      if (!finished.current) setLeaveUnsaved(true);
+      return;
+    }
+    if (!finished.current) exitToExams();
+  };
+  /** D39 Retry: save the waiting changes again; if that works, leave as normal. */
+  const retryAndLeave = () => {
+    if (flush()) {
+      if (!finished.current) exitToExams();
+      return;
+    }
+    if (!finished.current) setDialogError(s.retryFailed);
+  };
+  /** D39 Leave anyway: the waiting changes are dropped, so the stored attempt stays as it was. */
+  const leaveAnyway = () => {
+    pending.current = [];
+    setSaveFailed(false);
+    exitToExams();
+  };
+
+  /**
+   * Android back and the VoiceOver escape gesture: close the calculator, or go from the grid back to
+   * the question, or ask before leaving. An open dialog handles back itself.
+   */
+  const goBack = (): boolean => {
+    if (finished.current) return false;
+    if (calculatorOpen) setCalculatorOpen(false);
+    else if (mode === 'grid') setMode('question');
+    else if (dialog === null) openLeave();
+    return true;
+  };
+  const goBackRef = useRef(goBack);
+  useEffect(() => {
+    goBackRef.current = goBack;
+  });
 
   const submitting = useRef(false);
   const confirmSubmit = () => {
@@ -442,15 +485,11 @@ export function ExamScreen({ attemptId }: { readonly attemptId: string }) {
   // calculator, back returns to the question; an open dialog handles back itself.
   useFocusEffect(
     useCallback(() => {
-      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (finished.current) return false;
-        if (calculatorOpen) setCalculatorOpen(false);
-        else if (mode === 'grid') setMode('question');
-        else if (dialog === null) openDialog('leave');
-        return true;
-      });
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () =>
+        goBackRef.current(),
+      );
       return () => subscription.remove();
-    }, [calculatorOpen, mode, dialog]),
+    }, []),
   );
 
   if (load.kind === 'not_found') {
@@ -501,11 +540,25 @@ export function ExamScreen({ attemptId }: { readonly attemptId: string }) {
       <ExamDialog
         visible={dialog === 'leave'}
         title={s.leaveTitle}
-        message={s.leaveMessage}
-        safeLabel={s.stay}
-        onSafe={closeDialog}
-        actionLabel={s.leave}
-        onAction={leave}
+        message={leaveUnsaved ? s.unsavedMessage : s.leaveMessage}
+        buttons={
+          leaveUnsaved
+            ? [
+                { id: 'retry', label: s.retry, variant: 'primary', onPress: retryAndLeave },
+                {
+                  id: 'leave-anyway',
+                  label: s.leaveAnyway,
+                  variant: 'destructive',
+                  onPress: leaveAnyway,
+                },
+                { id: 'safe', label: s.stay, variant: 'outline', onPress: closeDialog },
+              ]
+            : [
+                { id: 'safe', label: s.stay, variant: 'primary', onPress: closeDialog },
+                { id: 'action', label: s.leave, variant: 'outline', onPress: leave },
+              ]
+        }
+        onDismiss={closeDialog}
         error={dialogError}
         testID="exam-leave-dialog"
       />
@@ -517,11 +570,17 @@ export function ExamScreen({ attemptId }: { readonly attemptId: string }) {
             ? g.submitWithGaps(progress.unanswered, progress.flagged)
             : g.submitMessage
         }
-        safeLabel={g.keepReviewing}
-        onSafe={closeDialog}
-        actionLabel={g.confirmSubmit}
-        onAction={confirmSubmit}
-        busy={busy}
+        buttons={[
+          { id: 'safe', label: g.keepReviewing, variant: 'primary', onPress: closeDialog },
+          {
+            id: 'action',
+            label: g.confirmSubmit,
+            variant: 'outline',
+            onPress: confirmSubmit,
+            loading: busy,
+          },
+        ]}
+        onDismiss={closeDialog}
         error={dialogError}
         testID="exam-submit-dialog"
       />
@@ -540,131 +599,143 @@ export function ExamScreen({ attemptId }: { readonly attemptId: string }) {
       endsAt={session.endsAt}
       now={now}
       onExpire={expire}
-      onBanner={() => setFiveMinutes(true)}
+      onBanner={() => {
+        // Once per attempt while the app runs, even after leaving and reopening (PROMPT 012.1).
+        if (claimFiveMinuteBanner(attemptId)) setFiveMinutes(true);
+      }}
     />
   );
 
   if (mode === 'grid') {
     return (
       <Screen padded={false} testID="exam-screen">
-        {watch}
-        <ReviewGrid
-          session={session}
-          currentPosition={position}
-          timer={timer('sm')}
-          onBack={() => setMode('question')}
-          onOpen={(target) => {
-            setMode('question');
-            if (target !== position) dispatch({ type: 'goto', position: target });
-          }}
-          onSubmit={() => openDialog('submit')}
-        />
-        {banners}
-        {dialogs}
+        <View style={{ flex: 1 }} onAccessibilityEscape={goBack} testID="exam-escape">
+          {watch}
+          <ReviewGrid
+            session={session}
+            currentPosition={position}
+            timer={timer('sm')}
+            onBack={() => setMode('question')}
+            onOpen={(target) => {
+              setMode('question');
+              if (target !== position) dispatch({ type: 'goto', position: target });
+            }}
+            onSubmit={() => openDialog('submit')}
+          />
+          {banners}
+          {dialogs}
+        </View>
       </Screen>
     );
   }
 
   return (
     <Screen padded={false} testID="exam-screen">
-      {watch}
-      <View
-        style={{
-          backgroundColor: theme.colors.surfaceCard,
-          borderBottomWidth: 1,
-          borderBottomColor: theme.colors.outline,
-        }}
-      >
+      <View style={{ flex: 1 }} onAccessibilityEscape={goBack} testID="exam-escape">
+        {watch}
+        <View
+          style={{
+            backgroundColor: theme.colors.surfaceCard,
+            borderBottomWidth: 1,
+            borderBottomColor: theme.colors.outline,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: theme.spacing.xs,
+              paddingLeft: theme.spacing.xs,
+              paddingRight: theme.spacing.pageMargin,
+              paddingVertical: theme.spacing.xs,
+            }}
+            testID="exam-header"
+          >
+            <IconButton icon="close" label={s.leaveLabel} onPress={openLeave} testID="exam-close" />
+            <Text
+              variant="titleMd"
+              color="primary"
+              accessibilityRole="header"
+              style={{ flex: 1, flexShrink: 1, minWidth: 0 }}
+              testID="exam-question-of"
+            >
+              {s.questionOf(position, total)}
+            </Text>
+            {timer('md')}
+            <FlagToggle
+              flagged={answer.flagged}
+              onPress={() => dispatch({ type: 'flag', position, flagged: !answer.flagged })}
+            />
+          </View>
+          <ProgressBar
+            value={position / total}
+            label={s.questionOf(position, total)}
+            size="sm"
+            square
+            testID="exam-progress"
+          />
+        </View>
+        {banners}
+        <View style={{ flex: 1 }}>
+          <QuestionView
+            item={item}
+            answer={answer}
+            stem={load.stems[item.questionId] ?? ''}
+            onSelect={onSelect}
+            onClear={onClear}
+          />
+        </View>
         <View
           style={{
             flexDirection: 'row',
             alignItems: 'center',
+            justifyContent: 'space-between',
             gap: theme.spacing.sm,
-            paddingHorizontal: theme.spacing.pageMargin,
-            paddingVertical: theme.spacing.sm,
+            padding: theme.spacing.md,
+            backgroundColor: theme.colors.surfaceCard,
+            borderTopWidth: 1,
+            borderTopColor: theme.colors.outline,
           }}
         >
-          <Text
-            variant="titleMd"
-            color="primary"
-            accessibilityRole="header"
-            style={{ flex: 1 }}
-            testID="exam-question-of"
-          >
-            {s.questionOf(position, total)}
-          </Text>
-          {timer('md')}
-          <FlagToggle
-            flagged={answer.flagged}
-            onPress={() => dispatch({ type: 'flag', position, flagged: !answer.flagged })}
+          <Button
+            label={s.previous}
+            variant="outline"
+            icon="chevron-left"
+            disabled={position <= 1}
+            onPress={() => dispatch({ type: 'goto', position: position - 1 })}
+            testID="exam-previous"
           />
-        </View>
-        <ProgressBar
-          value={position / total}
-          label={s.questionOf(position, total)}
-          size="sm"
-          square
-          testID="exam-progress"
-        />
-      </View>
-      {banners}
-      <View style={{ flex: 1 }}>
-        <QuestionView
-          item={item}
-          answer={answer}
-          stem={load.stems[item.questionId] ?? ''}
-          onSelect={onSelect}
-          onClear={onClear}
-        />
-      </View>
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: theme.spacing.sm,
-          padding: theme.spacing.md,
-          backgroundColor: theme.colors.surfaceCard,
-          borderTopWidth: 1,
-          borderTopColor: theme.colors.outline,
-        }}
-      >
-        <Button
-          label={s.previous}
-          variant="outline"
-          icon="chevron-left"
-          disabled={position <= 1}
-          onPress={() => dispatch({ type: 'goto', position: position - 1 })}
-          testID="exam-previous"
-        />
-        <View style={{ flexDirection: 'row', gap: theme.spacing.xs }}>
-          {load.calculatorAllowed ? (
+          <View style={{ flexDirection: 'row', gap: theme.spacing.xs }}>
+            {load.calculatorAllowed ? (
+              <ToolTab
+                icon="calculator"
+                label={s.calculator}
+                accessibilityLabel={s.calculatorLabel}
+                onPress={() => setCalculatorOpen(true)}
+                testID="exam-calculator"
+              />
+            ) : null}
             <ToolTab
-              icon="calculator"
-              label={s.calculator}
-              accessibilityLabel={s.calculatorLabel}
-              onPress={() => setCalculatorOpen(true)}
-              testID="exam-calculator"
+              icon="review-grid"
+              label={s.review}
+              accessibilityLabel={s.reviewLabel}
+              onPress={() => setMode('grid')}
+              testID="exam-review"
             />
-          ) : null}
-          <ToolTab
-            icon="review-grid"
-            label={s.review}
-            accessibilityLabel={s.reviewLabel}
-            onPress={() => setMode('grid')}
-            testID="exam-review"
+          </View>
+          <Button
+            label={s.next}
+            trailingIcon="chevron-right"
+            onPress={() =>
+              position >= total
+                ? setMode('grid')
+                : dispatch({ type: 'goto', position: position + 1 })
+            }
+            testID="exam-next"
           />
         </View>
-        <Button
-          label={s.next}
-          trailingIcon="chevron-right"
-          onPress={() =>
-            position >= total ? setMode('grid') : dispatch({ type: 'goto', position: position + 1 })
-          }
-          testID="exam-next"
-        />
+        {dialogs}
       </View>
-      {dialogs}
     </Screen>
   );
 }
