@@ -7,6 +7,23 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Progress tab (PROMPT 017): readiness (D41) with a trend of up to 10 simulation scores, Questions
+  done and days to the exam; domain mastery over the last 30 days (D56, provisional) with value
+  labels, the weakest domain in words and each domain's provisional topics; the last 7 days of
+  questions and card reviews; the study streak (D57, provisional); flashcard totals. Every chart
+  has a text alternative and every section an empty-state hint.
+- Home (PROMPT 017): four domain mini bars on the readiness card ("Not enough data" under 5
+  answers) and "N-day streak" on the Question of the Day card.
+- My cards list with Remove (asks first), and Remove card in a My cards study session (PROMPT 017).
+
+### Changed (PROMPT 017)
+
+- Settings > Developer says "Loaded 90 questions, 1 form and 90 flashcards".
+- Leitner scheduling reads only each review's card, rating and time (checked field by field), to
+  keep the Progress build fast.
+- Jest runs at most 4 workers (`maxWorkers: 4`): with 7, the 8 GB development PC ran out of
+  memory and tests timed out.
+
 - Flashcards tab (PROMPT 016): a deck per domain and My cards, with new, learning, mastered and
   due-today counts in text; locked cards counted with See plans (free limit
   `freeTier.flashcardsPerDomain` per domain deck, D53).

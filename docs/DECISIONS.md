@@ -917,3 +917,87 @@ Compared with `design/flashcards` (the study screen; there is no deck list desig
   the app installs the release, it moves personal cards (D54), and any other per-question user
   data that should carry over, to the new ID automatically. A corrected question never deletes a
   student's saved card.
+
+## D56. Domain and subtopic mastery (provisional)
+
+- Date: 2026-12-18. Status: Proposed in PROMPT 017 (provisional); built in PROMPT 017. Awaiting
+  the owner's review.
+- Decision: A domain's mastery is its accuracy over the last 30 local days: correct ÷ answered,
+  shown as a whole percent (rounded half up, integer maths as D16). The window is today and the
+  29 days before it, in the user's local days from the single clock and the injected calendar
+  (D29). After a time-zone change, past answers fall on the local dates of the new zone.
+- What counts: answered scored questions of submitted simulations (on the local day the
+  simulation was submitted), and every practice answer: practice sets, retakes, domain sets and
+  the Question of the Day. Unanswered questions do not count. Abandoned simulations and the one in
+  progress never count.
+- Unscored (pretest) questions never count, and nothing shown or returned by the progress service
+  says which questions they were: only per-domain and per-subtopic counts leave the service. The
+  unscored positions are read from the attempt's own stored session, not from the current form.
+- Below 5 answers in the window, a domain shows "Not enough data" instead of a percent.
+- Subtopics use the same rule. They are listed as "Provisional topics" (the subtopic list is not
+  yet checked against the official outline).
+- A practice answer to a question that is no longer installed has no domain, so it is left out of
+  mastery (it still counts as activity).
+- Nothing new is stored: mastery is derived from `attempts`, `practice_answers` and the stored
+  results each time it is read.
+
+## D57. The study streak (provisional)
+
+- Date: 2026-12-18. Status: Proposed in PROMPT 017 (provisional); built in PROMPT 017. Awaiting
+  the owner's review.
+- Decision: The streak is the number of consecutive local days with any study activity, ending
+  today, or ending yesterday when today has no activity yet. It is 0 when the last active day was
+  before yesterday.
+- Activity is: a practice answer of any source (the Question of the Day included), a flashcard
+  review, or a submitted simulation (on the local day it was submitted). Opening the app, an
+  abandoned simulation or one still in progress do not count.
+- Local days come from the single clock and the injected calendar (D29). A day turns over at local
+  midnight.
+- Shown as "5-day streak" on the Progress header and activity card, and on Home's Question of the
+  Day card from 1 day. Never stored; derived each time.
+
+## PROMPT 017 design differences
+
+Status: awaiting the owner's review.
+
+Progress tab (`design/progress/code.html`):
+
+- Header as designed ("PTCE Study Analytics", "Your Progress", the streak badge). With no streak,
+  the badge is left out; the activity card says "No streak yet".
+- Readiness card as on Home (D41, the same label, Target chip, percent and bar) plus "Based on
+  your last N simulations".
+- Stats row: "Questions done" (all time: simulations, practice and QOTD) and "To exam" ("23 days",
+  "Today" or "No date"). The design's third stat, "Avg pace", is left out: it is not in the
+  PROMPT 017 data list.
+- New, not in the design: "Simulation scores", up to 10 bars (oldest to newest) built from Views
+  with each score in text above its bar, inside the readiness card.
+- Domain Mastery: as designed, the name and the value in text above a bar, and a "Weakest" chip
+  with the warning icon on a highlighted row. All bars are navy: the design's yellow fill on the
+  weaker domains is not used, so the value is never shown twice (D28). "Weakest" shows only when
+  at least two domains have enough data and exactly one is lowest. Each row is a button with a
+  chevron that opens the domain's topics; below the title, "Last 30 days: simulations and
+  practice".
+- New, not in the design:
+  - the domain topics screen (`/progress/topics/DOMAIN`): back, the domain name, "Provisional
+    topics" with each subtopic's value over a bar, and the provisional note;
+  - the "Last 7 days" card: a bar per day (questions plus cards), "questions · cards" in text
+    under each bar, the weekday ("Today" for today), and the streak badge;
+  - the "Flashcards" card: New, Learning and Mastered totals.
+- Empty states are hints inside each section with the info icon: "Take Simulation 1 to see your
+  trend", "Answer 5 questions in a domain to see its mastery", "Answer a question or review a card
+  to start your streak", "Flashcards come with your exam content."
+
+Home (`design/home/code.html`):
+
+- The four domain mini bars sit under "Based on your last N simulations" on the readiness card,
+  as designed: the value in text, a small navy bar and the domain name (the design's yellow fill
+  is not used). A domain under 5 answers says "Not enough data". They show only with the readiness
+  card, that is after the first submitted simulation.
+- The Question of the Day card shows the streak badge ("5-day streak") at the top right, next to
+  "Answered today" once answered.
+
+Flashcards (PROMPT 017, step 1):
+
+- New, not in any design: "See cards" on the My cards deck, the My cards list (each card's front
+  with Remove and a confirmation), and "Remove card" in a My cards study session (with a
+  confirmation; the next card shows).

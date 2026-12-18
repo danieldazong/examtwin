@@ -558,9 +558,35 @@ flashcardService (src/data/services/flashcardService.ts), in AppData as `flashca
                  of another deck
   personalCardStatus / addPersonalCard / removePersonalCard   My cards (D54): only questions
                  practice may show (accessible, not in the simulation in progress); one per question
+  personalCards  the My cards list (PROMPT 017): the cards the My cards deck counts, oldest first
 screens  src/screens/flashcards: flashcardsData.ts (pure), FlashcardsScreen (tab), StudyScreen
          (card, flip, ratings, summary, leave dialog), AddToFlashcards (review and practice)
 motion   src/screens/useReduceMotion.ts: no flip animation when Reduce Motion is on
+```
+
+### Progress, mastery and the streak (PROMPT 017)
+
+```
+engine    src/engine/progress.ts (pure): masteryOf (correct ÷ answered, null below 5, D56),
+          lastDays, masteryWindowStart (30 local days), streakDays (D57)
+reads     attempts.listScoredSimulations: submitted simulations, score, the stored result's
+          Progress fields (checked field by field) and the unscored positions, read inside SQLite
+          with json_each so the session JSON is not parsed in JavaScript
+          practice.listAnswerFacts: question, correct, time of every practice and QOTD answer
+          flashcards.listReviewTimes: review times only; listCardReviews: card, rating and time
+          (what Leitner scheduling reads, D52)
+progressService (src/data/services/progressService.ts), in AppData as `progress`:
+  progress      trend (last 10 scores, oldest first), domain and subtopic mastery (30 local days),
+                7-day activity, streak, questions answered, flashcard totals (from decks)
+  homeSummary   domain mastery and streak only (Home)
+  streak        the streak only
+  Every event's local day is worked out once per call from the injected calendar (D29).
+  Nothing is stored. Unscored questions never leave the service: only counts do.
+screens   src/screens/progress: progressData.ts (pure helpers), ProgressScreen (tab),
+          ProgressTopicsScreen (/progress/topics/DOMAIN); charts are plain Views with a text
+          alternative. Home: domain mini bars on the readiness card, the streak on the QOTD card.
+timing    20 simulations, 2,000 answers and 5,000 reviews: about 70 ms alone in Jest on the
+          development PC, 86 to 279 ms during full parallel runs (limit 300 ms on the median of three, 2g).
 ```
 
 ### Results, answer review and Home cards (PROMPT 013)

@@ -1,7 +1,17 @@
 # Development status
 
 - Current milestone: M5 Study features (PROMPT 015 to 018). PROMPT 017 (Progress tab, study
-  streak, Home domain bars) is in progress on `prompt-017-progress`.
+  streak, Home domain bars) is built on `prompt-017-progress` and pushed, awaiting the review.
+  D56 (mastery) and D57 (streak) are provisional and awaiting the owner.
+- PROMPT 017 test reliability (before step 1, owner decision 2026-12-18): the Step 0 check failed
+  once (`examScreen.test.tsx` "restore (4c) › shows a finished attempt as results, not as
+  questions", over the 20 s timeout). Three later checks passed. Cause found: memory. The
+  development PC has 7.9 GB of RAM and 4 cores, and each heavy app test worker uses about 950 MB
+  (mostly from loading `expo-router` and its testing library). Jest's default of 7 workers made
+  the PC swap heavily. Fix: `maxWorkers: 4` (commit cf811de); details and measurements in
+  TESTING.md. This is the most likely cause of the 3 failures on main after the PROMPT 016 merge.
+  Two timing runs were spoiled by the PC sleeping, and one command later took about 2 hours with
+  no explanation found (the tests inside it took 24 s); their logs are kept in `.logs/`.
 - PROMPT 016 (flashcards) was approved and merged to `main` by fast-forward at 96f97b1. The
   owner's merge instruction, recorded exactly as written: "PROMPT 016 approved, CI green, merge
   it".
@@ -184,6 +194,11 @@
 - Question rules (PROMPT 006): content id pattern `^[A-Z0-9][A-Z0-9_-]{0,63}$` for questions and
   forms, and text length limits (stem 1000, option 300, explanation 3000, source_ref 300, flashcard
   front 200 and back 500, reviewed_by 100).
+- PROMPT 017 (M5): the Progress tab (readiness with a trend of up to 10 scores, Questions done,
+  days to the exam, domain mastery with a weakest domain and each domain's provisional topics, the
+  last 7 days, the streak and the flashcard totals), Home's domain mini bars and the QOTD streak
+  badge. All derived from stored activity (`progressService`), nothing new stored, no migration.
+  My cards list and Remove in a My cards session; the load message names flashcards.
 - PROMPT 016 (M5): the Flashcards tab (a deck per domain and My cards, counts in text, locked
   cards with See plans, D53), study sessions `/flashcards/study` (up to 20 cards, reveal, Again,
   Good or Easy, summary, leave confirmation, no resume, no keep-awake, no flip with Reduce Motion),
@@ -410,6 +425,12 @@ Still open:
   branch-per-prompt rule and CI are the safeguard; revisit when a second developer joins.
 
 ## Pending owner decisions
+
+- PROMPT 017 (awaiting the owner): D56 (domain and subtopic mastery: 30 local days, correct ÷
+  answered, 5 answers minimum, simulation answers on their submit day, unscored never counted),
+  D57 (the streak: local days ending today or yesterday; what counts as activity) and the PROMPT
+  017 design differences (no "Avg pace" stat, navy bars only, the new trend, 7-day, flashcards
+  and topics sections, the My cards list).
 
 - PROMPT 016 decisions (D51 to D54, design differences): approved on 2026-12-18. Whether real
   cards carry hints is decided in M7.

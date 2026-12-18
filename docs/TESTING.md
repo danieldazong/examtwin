@@ -594,7 +594,8 @@ M4 (closed by the full-journey test in PROMPT 014): development content (`test/d
 (`test/app`, `test/exam`, `test/engine`, `test/data`), the stored result, results, answer review,
 Exams completed rows and Home cards (`test/data`, `test/app`).
 M5: practice, the free daily limit and the Question of the Day (PROMPT 015: `test/engine`,
-`test/data`, `test/app`, `src/screens/__tests__`).
+`test/data`, `test/app`, `src/screens/__tests__`); flashcards (PROMPT 016); progress, mastery,
+the streak and Home's mini bars (PROMPT 017: `src/engine/__tests__`, `test/data`, `test/app`).
 Maestro (moved to M10) and SQL tests are not set up yet.
 
 ## Flashcard tests (PROMPT 016)
@@ -636,6 +637,45 @@ Maestro (moved to M10) and SQL tests are not set up yet.
   `devContentLoader.test.ts`, `practiceService.test.ts` and `migrationDataSafety.test.ts` (the
   `flashcardCount` field), and `migrations.test.ts` and `diagnostics.test.ts` (the lists). No test
   was removed or weakened.
+
+## Progress, streak and My cards tests (PROMPT 017)
+
+- **Rules:** `src/engine/__tests__/progress.test.ts`: mastery below and from 5 answers, rounding
+  half up, the 30-day window start, the last days across a month and year end, and the streak (0,
+  1 today, 1 yesterday, a run ending today, a run ending yesterday, a missed day, a year end).
+- **Service:** `test/data/progressService.test.ts` over the real PTCE dev content, with the
+  calendar injected (`offsetCalendar`):
+  - no activity (empty trend, "not enough data", 7 empty days, no streak);
+  - the trend: at most 10, oldest to newest, abandoned and in-progress attempts left out;
+  - mastery: unscored questions never count (the seed answers them right and the scored ones
+    wrong: each domain is 0 of its scored count), simulation + practice + QOTD + retake, "not
+    enough data" under 5, the 30-day window edge (23:59:59.999 the day before is out), local
+    midnight and a time-zone change moving an answer in and out; subtopics the same way;
+  - activity: 7 days, the three question sources and reviews, the oldest day shown and the one
+    before it, and a time-zone change moving an answer to the next day;
+  - streak: 0, 1, runs ending today and yesterday made of different activities, a missed day,
+    local midnight (23:59 and 00:01), an abandoned simulation not counting;
+  - flashcard totals with the free limit and with full access, and after one rating;
+  - Home's summary matching the full data; invalid exam, clock and stored data;
+  - **2g timing:** 20 simulations, 2,000 answers and 5,000 reviews. The test prints three
+    builds and asserts their median is under 300 ms. Seen: about 70 ms alone; during full parallel runs single builds took 86 to 279 ms (medians 129 to 226 ms), so the margin under load is small: watch for a repeat.
+- **Screens:** `test/app/progress.test.tsx`: every section empty with its hint; readiness, the
+  trend's text alternative ("Simulation scores, oldest to newest: 50.0%, 62.5%"), Questions done
+  and To exam; domain values with the weakest in words; "Not enough data" then a value; the 7-day
+  row's counts and text alternative; the streak badge's label; a domain's topics and back; an
+  unknown domain; no keep-awake. `test/app/home.test.tsx`: the four mini bars from a simulation,
+  "Not enough data", bars hidden when the summary fails, and the QOTD streak (none, 1 after
+  answering, 2 from earlier days).
+- **My cards (step 1):** `test/app/flashcards.test.tsx`: the list from the deck, Remove with
+  Cancel and Remove (outbox event, announcement, empty state, back), a failed remove, no See
+  cards when empty; Remove in a My cards session (next card, last card ends with the summary, a
+  failed remove, not offered in a domain deck). `test/data/flashcardService.test.ts`:
+  `personalCards` order and content, hidden during a simulation, and the lighter review read
+  still refusing an impossible time or card id. `src/strings/__tests__/devContentStrings.test.ts`:
+  the new load message.
+- **Changed because the spec changed:** `tabsHomeSettings.test.tsx` (Progress is no longer a
+  placeholder; the load message names flashcards) and `exams.test.tsx` (the load message). No
+  test was removed or weakened.
 
 ## Parallel workers and memory (PROMPT 017)
 
