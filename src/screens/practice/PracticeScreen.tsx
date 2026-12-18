@@ -11,8 +11,10 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { countdownText } from '../HomeScreen';
 import { useCurrentExam } from '../useCurrentExam';
 import { useNow } from '../useNow';
+import { InSimulationCard } from './InSimulationCard';
 import { LimitCard } from './LimitCard';
 import {
+  blockingSimulation,
   DEFAULT_SET_SIZE,
   loadPracticeHome,
   PRACTICE_SET_SIZES,
@@ -242,6 +244,7 @@ export function PracticeHomeView({
   onStartMixed,
   onOpenDomain,
   onSeePlans,
+  onOpenSimulation,
 }: {
   readonly state: PracticeHomeState;
   readonly now: number;
@@ -251,6 +254,8 @@ export function PracticeHomeView({
   readonly onStartMixed: () => void;
   readonly onOpenDomain: (domainId: string) => void;
   readonly onSeePlans: () => void;
+  /** Opens the simulation in progress (PROMPT 016, step 1). */
+  readonly onOpenSimulation: (attemptId: string) => void;
 }) {
   const theme = useTheme();
   switch (state.kind) {
@@ -289,6 +294,7 @@ export function PracticeHomeView({
   }
   const { usage } = state;
   const atLimit = usage.remaining === 0 && usage.limit !== null;
+  const blocking = blockingSimulation(state.activeSimulation, state.questionCount, state.openCount);
   return (
     <ScrollView
       contentContainerStyle={{
@@ -298,7 +304,13 @@ export function PracticeHomeView({
       }}
       testID="practice-content"
     >
-      {atLimit && usage.limit !== null ? (
+      {blocking !== null ? (
+        <InSimulationCard
+          simulation={blocking}
+          onOpen={onOpenSimulation}
+          testID="practice-in-simulation"
+        />
+      ) : atLimit && usage.limit !== null ? (
         <LimitCard
           limit={usage.limit}
           resetsAt={usage.resetsAt}
@@ -399,6 +411,7 @@ export function PracticeScreen() {
           router.push(`/practice/topic/${encodeURIComponent(domainId)}?size=${size}`)
         }
         onSeePlans={() => router.push('/paywall')}
+        onOpenSimulation={(attemptId) => router.push(`/exam/${attemptId}`)}
       />
     </SafeAreaView>
   );

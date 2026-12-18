@@ -2,6 +2,7 @@ import type { Services } from '@/bootstrap/services';
 import type { ExamConfig } from '@/config/schemas/examConfig';
 import type { QuestionIndexEntry } from '@/data/repositories/contentRepository';
 import type {
+  ActiveSimulation,
   DailyUsage,
   PracticeScope,
   PracticeSetSource,
@@ -35,12 +36,15 @@ export interface DomainRow extends Tally {
   readonly shareTenths: number;
   /** Accessible questions in the domain. */
   readonly questionCount: number;
+  /** Of those, the ones that can be practised now (not in the simulation in progress, D46). */
+  readonly openCount: number;
 }
 
 export interface SubtopicRow extends Tally {
   readonly id: string;
   readonly name: string;
   readonly questionCount: number;
+  readonly openCount: number;
 }
 
 export type PracticeHomeState =
@@ -57,6 +61,11 @@ export type PracticeHomeState =
       readonly focusDomainId: string | null;
       readonly questions: readonly QuestionIndexEntry[];
       readonly stats: ReadonlyMap<string, QuestionStats>;
+      /** Questions left out because they are in the simulation in progress (D46). */
+      readonly excluded: ReadonlySet<string>;
+      readonly activeSimulation: ActiveSimulation | null;
+      /** Questions that can be practised now. */
+      readonly openCount: number;
     };
 
 type PracticeServices = Pick<Services, 'practice'>;
@@ -111,6 +120,7 @@ export function loadPracticeHome(
         name: domain.name,
         shareTenths: pctTenths(domain.scored, scoredTotal),
         questionCount: ids.length,
+        openCount: ids.filter((id) => !eligible.excluded.has(id)).length,
         ...tallyOf(ids, stats.stats),
       };
     });
@@ -123,6 +133,9 @@ export function loadPracticeHome(
       focusDomainId: weakestRowId(domains),
       questions: eligible.questions,
       stats: stats.stats,
+      excluded: eligible.excluded,
+      activeSimulation: eligible.activeSimulation,
+      openCount: eligible.questions.length - eligible.excluded.size,
     };
   } catch {
     return { kind: 'error' };
@@ -135,13 +148,34 @@ export function subtopicRows(
   domainId: string,
   questions: readonly QuestionIndexEntry[],
   stats: ReadonlyMap<string, QuestionStats>,
+  excluded: ReadonlySet<string> = new Set(),
 ): readonly SubtopicRow[] {
   const domain = exam.domains.find((d) => d.id === domainId);
   if (domain === undefined) return [];
   return domain.subtopics.map((topic) => {
     const ids = questions.filter((q) => q.subtopicId === topic.id).map((q) => q.id);
-    return { id: topic.id, name: topic.name, questionCount: ids.length, ...tallyOf(ids, stats) };
+    return {
+      id: topic.id,
+      name: topic.name,
+      questionCount: ids.length,
+      openCount: ids.filter((id) => !excluded.has(id)).length,
+      ...tallyOf(ids, stats),
+    };
   });
+}
+
+/**
+ * PROMPT 016, step 1: the simulation to name when some questions exist but none can be practised
+ * now because they are all in the simulation in progress; null otherwise.
+ */
+export function blockingSimulation(
+  activeSimulation: ActiveSimulation | null,
+  questionCount: number,
+  openCount: number,
+): ActiveSimulation | null {
+  return activeSimulation !== null && questionCount > 0 && openCount === 0
+    ? activeSimulation
+    : null;
 }
 
 /** Whole hours and minutes until the reset (minutes rounded up, so it never shows 0 min early). */

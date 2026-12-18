@@ -447,6 +447,12 @@ export const appStrings = {
     seeSummary: 'See summary',
     checkError: 'Your answer could not be saved. Please try again.',
     emptyTitle: 'No questions to practise here',
+    inSimulation: (n: number | null) =>
+      n === null
+        ? 'Finish or end the simulation in progress to practise these questions.'
+        : `Finish or end Simulation ${n} to practise these questions.`,
+    openSimulation: (n: number | null) =>
+      n === null ? 'Open the simulation' : `Open Simulation ${n}`,
     emptyMessage: 'There are no questions for this set right now.',
     leaveTitle: 'Leave practice?',
     leaveMessage: 'Your checked answers are saved. This set will not be resumed.',

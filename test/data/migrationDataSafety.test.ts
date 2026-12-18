@@ -413,10 +413,11 @@ describe('migration data safety: 0003 to latest with real data (PROMPT 015)', ()
         lastCorrect: item.isCorrect,
       });
     }
-    // The old in-progress attempt is still open, so practice keeps its questions out.
+    // The old in-progress attempt is still open, so practice keeps its questions out (PROMPT 016:
+    // the refusal names that reason, 'in_simulation'; it was 'not_found').
     expect(practice.buildSet('ptce', { kind: 'mixed' }, { size: 5, seed: 1 })).toMatchObject({
       ok: false,
-      error: { code: 'not_found' },
+      error: { code: 'in_simulation' },
     });
     expect(rows(raw, 'SELECT COUNT(*) AS n FROM practice_answers')).toEqual([{ n: 0 }]);
   });

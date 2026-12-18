@@ -159,16 +159,56 @@ describe('practice eligibility (PROMPT 015, 2b)', () => {
 
   it('never offers or shows the questions of a simulation in progress', async () => {
     const t = await setup();
-    ok(t.app.sessions.startSimulation('ptce', 1));
-    // Every dev question is on the running form.
+    const started = ok(t.app.sessions.startSimulation('ptce', 1));
+    // Every dev question is on the running form. PROMPT 016: the refusal says so (it was
+    // 'not_found' in PROMPT 015), and the eligible list names the questions and the simulation.
     expect(t.app.practice.buildSet('ptce', { kind: 'mixed' }, { size: 10, seed: 1 })).toMatchObject(
-      { ok: false, error: { code: 'not_found' } },
+      { ok: false, error: { code: 'in_simulation' } },
     );
+    const eligible = ok(t.app.practice.eligibleQuestions('ptce'));
+    expect(eligible.excluded.size).toBe(90);
+    expect(eligible.activeSimulation).toEqual({ attemptId: started.attemptId, number: 1 });
     expect(answer(t, PTCE_QUESTIONS[0]!.id, true)).toMatchObject({
       ok: false,
       error: { code: 'not_eligible' },
     });
     expect(ok(t.app.practice.questionOfTheDay('ptce')).today).toBeNull();
+  });
+});
+
+describe('practice while a simulation is in progress (PROMPT 016, step 1)', () => {
+  it('reports nothing excluded and no simulation when none is in progress', async () => {
+    const t = await setup();
+    const eligible = ok(t.app.practice.eligibleQuestions('ptce'));
+    expect(eligible.excluded.size).toBe(0);
+    expect(eligible.activeSimulation).toBeNull();
+  });
+
+  it("says 'not_found', not 'in_simulation', when a set is empty for another reason", async () => {
+    const t = await setup();
+    // Simulation 1 answered all right and submitted, then started again (in progress).
+    const first = ok(t.app.sessions.startSimulation('ptce', 1));
+    const actions: ExamAction[] = (devForm as ExamForm).items.map((item) => ({
+      type: 'select',
+      position: item.position,
+      optionIndex: PTCE_BY_ID.get(item.questionId)!.correct_index,
+    }));
+    expect(t.app.sessions.applyActions(first.attemptId, actions).ok).toBe(true);
+    ok(t.app.sessions.submit(first.attemptId));
+    t.clock.now += MINUTE;
+    ok(t.app.sessions.startSimulation('ptce', 1));
+    // Retaking the all-right attempt has no questions even counting the excluded ones.
+    expect(
+      t.app.practice.buildSet(
+        'ptce',
+        { kind: 'retake', attemptId: first.attemptId },
+        { size: 10, seed: 1 },
+      ),
+    ).toMatchObject({ ok: false, error: { code: 'not_found' } });
+    // A mixed set is empty only because of the simulation in progress.
+    expect(t.app.practice.buildSet('ptce', { kind: 'mixed' }, { size: 10, seed: 1 })).toMatchObject(
+      { ok: false, error: { code: 'in_simulation' } },
+    );
   });
 });
 

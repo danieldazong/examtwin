@@ -18,7 +18,7 @@ import {
   Text,
   type OptionState,
 } from '@/components';
-import type { DailyUsage } from '@/data/services/practiceService';
+import type { ActiveSimulation, DailyUsage } from '@/data/services/practiceService';
 import { hashString } from '@/engine';
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -26,6 +26,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { ExamDialog } from '../exam/ExamDialog';
 import { domainName, subtopicName } from '../results/resultsData';
 import { useCurrentExam } from '../useCurrentExam';
+import { InSimulationCard } from './InSimulationCard';
 import { LimitCard } from './LimitCard';
 import { parseSessionRequest, type SessionRequest } from './practiceData';
 
@@ -42,6 +43,8 @@ export interface CheckedItem {
 export type SessionState =
   | { readonly kind: 'invalid' }
   | { readonly kind: 'empty' }
+  /** Every question of the set is in the simulation in progress (PROMPT 016, step 1). */
+  | { readonly kind: 'in_simulation'; readonly simulation: ActiveSimulation }
   | { readonly kind: 'error' }
   | { readonly kind: 'limit'; readonly usage: DailyUsage }
   | {
@@ -91,6 +94,13 @@ export function startSession(
     if (built.error.code === 'daily_limit_reached') {
       const usage = services.practice.dailyUsage(exam.id);
       return usage.ok ? { kind: 'limit', usage: usage.usage } : { kind: 'error' };
+    }
+    if (built.error.code === 'in_simulation') {
+      const eligible = services.practice.eligibleQuestions(exam.id);
+      if (eligible.ok && eligible.activeSimulation !== null) {
+        return { kind: 'in_simulation', simulation: eligible.activeSimulation };
+      }
+      return { kind: 'error' };
     }
     return built.error.code === 'not_found' || built.error.code === 'invalid_input'
       ? { kind: 'empty' }
@@ -486,6 +496,30 @@ export function PracticeSessionScreen({ params }: { readonly params: Record<stri
           onAction={exit}
           testID="practice-session-empty"
         />
+      );
+      break;
+    case 'in_simulation':
+      body = (
+        <ScrollView
+          contentContainerStyle={{
+            paddingHorizontal: theme.spacing.pageMargin,
+            paddingVertical: theme.spacing.lg,
+            gap: theme.spacing.lg,
+          }}
+        >
+          <InSimulationCard
+            simulation={state.simulation}
+            onOpen={(attemptId) => router.replace(`/exam/${attemptId}`)}
+            testID="practice-session-in-simulation"
+          />
+          <Button
+            label={p.done}
+            variant="outline"
+            fullWidth
+            onPress={exit}
+            testID="practice-done"
+          />
+        </ScrollView>
       );
       break;
     case 'error':

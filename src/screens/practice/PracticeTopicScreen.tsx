@@ -10,9 +10,11 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { useCurrentExam } from '../useCurrentExam';
 import { useNow } from '../useNow';
+import { InSimulationCard } from './InSimulationCard';
 import { LimitCard } from './LimitCard';
 import { accuracyText, PracticeHeader } from './PracticeScreen';
 import {
+  blockingSimulation,
   DEFAULT_SET_SIZE,
   loadPracticeHome,
   PRACTICE_SET_SIZES,
@@ -79,7 +81,12 @@ export function PracticeTopicScreen({
       />
     );
   } else {
-    const rows = subtopicRows(state.exam, domain.id, state.questions, state.stats);
+    const rows = subtopicRows(state.exam, domain.id, state.questions, state.stats, state.excluded);
+    const blocking = blockingSimulation(
+      state.activeSimulation,
+      rows.reduce((sum, row) => sum + row.questionCount, 0),
+      rows.reduce((sum, row) => sum + row.openCount, 0),
+    );
     const { usage } = state;
     const atLimit = usage.limit !== null && usage.remaining === 0;
     const start = (scope: 'domain' | 'subtopic', id: string) =>
@@ -102,7 +109,13 @@ export function PracticeTopicScreen({
         }}
         testID="practice-topic-content"
       >
-        {atLimit && usage.limit !== null ? (
+        {blocking !== null ? (
+          <InSimulationCard
+            simulation={blocking}
+            onOpen={(attemptId) => router.push(`/exam/${attemptId}`)}
+            testID="practice-topic-in-simulation"
+          />
+        ) : atLimit && usage.limit !== null ? (
           <LimitCard
             limit={usage.limit}
             resetsAt={usage.resetsAt}
@@ -115,7 +128,7 @@ export function PracticeTopicScreen({
             label={p.practiseAll}
             icon="play"
             fullWidth
-            disabled={rows.every((row) => row.questionCount === 0)}
+            disabled={rows.every((row) => row.openCount === 0)}
             onPress={() => start('domain', domain.id)}
             testID="practice-topic-all"
           />
@@ -157,7 +170,7 @@ export function PracticeTopicScreen({
           {rows.map((row) => {
             const line = p.subtopicLine(row.questionCount);
             const accuracy = accuracyText(row.accuracyTenths);
-            const disabled = atLimit || row.questionCount === 0;
+            const disabled = atLimit || row.openCount === 0;
             return (
               <Pressable
                 key={row.id}

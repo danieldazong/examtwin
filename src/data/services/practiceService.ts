@@ -60,6 +60,8 @@ export type PracticeErrorCode =
   | 'invalid_exam_config'
   | 'invalid_clock'
   | 'not_found'
+  /** Every question of the set is in the simulation in progress (PROMPT 016, step 1). */
+  | 'in_simulation'
   | 'not_eligible'
   | 'daily_limit_reached'
   | 'already_answered'
@@ -101,15 +103,28 @@ export interface QuestionOfTheDay {
   readonly answer: PracticeAnswer | null;
 }
 
+/** The simulation in progress whose questions practice leaves out. */
+export interface ActiveSimulation {
+  readonly attemptId: string;
+  /** Its simulation number, or null if its form is no longer installed. */
+  readonly number: number | null;
+}
+
 export interface PracticeService {
   dailyUsage(
     examId: string,
   ): { readonly ok: true; readonly usage: DailyUsage } | PracticeServiceFailure;
-  /** Accessible questions of an exam, sorted by id (ids, domain and subtopic only). */
-  eligibleQuestions(
-    examId: string,
-  ):
-    | { readonly ok: true; readonly questions: readonly QuestionIndexEntry[] }
+  /**
+   * Accessible questions of an exam, sorted by id (ids, domain and subtopic only), with the ones
+   * left out because they are in the simulation in progress (D46) and that simulation.
+   */
+  eligibleQuestions(examId: string):
+    | {
+        readonly ok: true;
+        readonly questions: readonly QuestionIndexEntry[];
+        readonly excluded: ReadonlySet<string>;
+        readonly activeSimulation: ActiveSimulation | null;
+      }
     | PracticeServiceFailure;
   /** Times seen, times correct, last seen and last result, from the practice log and simulations. */
   questionStats(
@@ -120,7 +135,8 @@ export interface PracticeService {
   /**
    * A practice set in priority order (not seen in 7 days, then last wrong, then the rest; seeded),
    * no repeats, capped at what is left of today's free limit. 'daily_limit_reached' when nothing
-   * is left; 'not_found' when the scope has no question.
+   * is left; 'in_simulation' when the scope's only questions are in the simulation in progress;
+   * 'not_found' when the scope has no question.
    */
   buildSet(
     examId: string,
@@ -184,6 +200,7 @@ interface Eligibility {
   readonly free: ReadonlySet<string>;
   /** Questions of the simulation in progress (never offered in practice). */
   readonly inActiveSimulation: ReadonlySet<string>;
+  readonly activeSimulation: ActiveSimulation | null;
 }
 
 export function createPracticeService(deps: PracticeServiceDeps): PracticeService {
@@ -267,14 +284,20 @@ export function createPracticeService(deps: PracticeServiceDeps): PracticeServic
     }
 
     const inActiveSimulation = new Set<string>();
+    let activeSimulation: ActiveSimulation | null = null;
     const active = attempts.getActiveSummary(exam.id);
     if (!active.ok) return fail('invalid_stored_data', active.error.message);
-    if (active.attempt !== null && active.attempt.formId !== null) {
-      const form = content.getFormById(active.attempt.formId);
-      if (!form.ok) return fail('invalid_stored_data', form.error.message);
-      for (const item of form.form?.items ?? []) inActiveSimulation.add(item.questionId);
+    if (active.attempt !== null) {
+      let number: number | null = null;
+      if (active.attempt.formId !== null) {
+        const form = content.getFormById(active.attempt.formId);
+        if (!form.ok) return fail('invalid_stored_data', form.error.message);
+        for (const item of form.form?.items ?? []) inActiveSimulation.add(item.questionId);
+        number = form.form?.number ?? null;
+      }
+      activeSimulation = { attemptId: active.attempt.id, number };
     }
-    return { accessible, free, inActiveSimulation };
+    return { accessible, free, inActiveSimulation, activeSimulation };
   }
 
   function loadQuestions(ids: readonly string[]): Question[] | PracticeServiceFailure {
@@ -321,8 +344,11 @@ export function createPracticeService(deps: PracticeServiceDeps): PracticeServic
     exam: ExamConfig,
     scope: PracticeScope,
     found: Eligibility,
+    includeExcluded = false,
   ): string[] | PracticeServiceFailure {
-    const open = found.accessible.filter((q) => !found.inActiveSimulation.has(q.id));
+    const open = includeExcluded
+      ? found.accessible
+      : found.accessible.filter((q) => !found.inActiveSimulation.has(q.id));
     switch (scope.kind) {
       case 'mixed':
         return open.map((q) => q.id);
@@ -424,7 +450,16 @@ export function createPracticeService(deps: PracticeServiceDeps): PracticeServic
       const exam = loadExam(examId);
       if (isFailure(exam)) return exam;
       const found = eligibility(exam);
-      return isFailure(found) ? found : { ok: true, questions: found.accessible };
+      return isFailure(found)
+        ? found
+        : {
+            ok: true,
+            questions: found.accessible,
+            excluded: new Set(
+              found.accessible.filter((q) => found.inActiveSimulation.has(q.id)).map((q) => q.id),
+            ),
+            activeSimulation: found.activeSimulation,
+          };
     },
 
     questionStats(examId) {
@@ -453,8 +488,13 @@ export function createPracticeService(deps: PracticeServiceDeps): PracticeServic
       if (isFailure(found)) return found;
       const candidates = scopeCandidates(exam, scope, found);
       if (isFailure(candidates)) return candidates;
-      if (candidates.length === 0)
-        return fail('not_found', 'no question is available for this set');
+      if (candidates.length === 0) {
+        const withExcluded = scopeCandidates(exam, scope, found, true);
+        const blocked = !isFailure(withExcluded) && withExcluded.length > 0;
+        return blocked
+          ? fail('in_simulation', 'every question of this set is in the simulation in progress')
+          : fail('not_found', 'no question is available for this set');
+      }
       const history = stats(exam);
       if (isFailure(history)) return history;
       const cap = usage.remaining === null ? size : Math.min(size, usage.remaining);
