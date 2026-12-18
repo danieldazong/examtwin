@@ -7,6 +7,26 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Flashcards tab (PROMPT 016): a deck per domain and My cards, with new, learning, mastered and
+  due-today counts in text; locked cards counted with See plans (free limit
+  `freeTier.flashcardsPerDomain` per domain deck, D53).
+- Flashcard study sessions: up to 20 cards (due first, oldest due first, then new), Show answer or
+  tap to flip (no animation with Reduce Motion), Again, Good or Easy, progress, a summary; leaving
+  asks first and is not resumed.
+- Flashcard schema (D51), 90 draft development cards, migration 0005 (`flashcards`,
+  `flashcard_reviews`, `personal_cards`), Leitner scheduling derived from the review log (D52,
+  provisional) and the `flashcard.review`, `personal_card.add` and `personal_card.remove` outbox
+  events.
+- Add to flashcards in answer review and practice feedback (My cards, D54), with Already in My
+  cards and Remove.
+- The Practice empty state names the simulation in progress and opens it (PROMPT 016, step 1).
+
+### Changed (PROMPT 016)
+
+- `AccessPolicy` has an optional `flashcardsPerDomain`; the development content loader also loads
+  and removes draft flashcards. Icons `touch`, `card-add`, `card-added` and `done-all` added.
+- Merge process: one owner phone check per milestone instead of per prompt (CLAUDE.md).
+
 - Practice tab (PROMPT 015): Quick Drill with 5, 10 or 20 questions, free questions left today,
   practice by domain with accuracy and a Focus domain, and a domain screen with its subtopics
   (Provisional topics).

@@ -801,3 +801,110 @@ Compared with `design/practice` and the Question of the Day card in `design/home
   bundled content keeps its free practice questions separate from the premium forms, so the strict
   rule of D46 (a question also in a premium form the user cannot open is never offered) does not
   leave free users with too few practice questions.
+
+## D51. Flashcard content format
+
+- Date: 2026-12-18. Status: Proposed in PROMPT 016; awaiting the owner's review.
+- Decision: A flashcard is validated by `flashcardSchema` (`src/config/schemas/flashcard.ts`, zod,
+  strict):
+  - `id`: a content ID with the exam prefix (D22, for example `PTCE-FC-MED-D001`);
+  - `exam` and `domain` (slugs) and an optional `subtopic`;
+  - `front` (at most 200 characters) and `back` (at most 500): the same limits as a question's
+    flashcard fields;
+  - an optional `hint` (at most 200);
+  - `status`: `draft` or `approved`.
+- Text that is empty or only spaces is refused. `validateFlashcardsForExam` checks the exam, the
+  prefix, the domain, the subtopic (within that domain) and duplicate IDs. Messages name IDs only,
+  never card text.
+- Cards are stored in the `flashcards` table (migration 0005) with their place in the content
+  (`position`), which sets the deck order and the free limit (D53).
+- Development cards (`exams/ptce/dev/dev-flashcards.json`, 90 drafts) reach a build only through
+  the `@dev-content` alias and the `__DEV__` guard (D33). The loader refuses any card that is not
+  a draft. "Remove development content" deletes every draft card. Approved cards arrive with the
+  reviewed bank (M7).
+- Hints are stored but not shown yet: there is no design for them, and the development cards
+  have none.
+
+## D52. Flashcard scheduling: Leitner boxes from the review log (provisional)
+
+- Date: 2026-12-18. Status: Provisional, as the prompt asked; awaiting the owner's review.
+- Decision: Five boxes with intervals of 0, 1, 3, 7 and 14 days. "Again" puts a card in box 1,
+  "Good" moves it up one box and "Easy" up two (at most box 5).
+- A card never reviewed counts as box 1 before its first rating. So "Good" on a new card gives
+  box 2 (due tomorrow) and "Easy" box 3. Otherwise "Good" on a new card would leave it in box 1,
+  due again the same day. Open question for the owner.
+- A card is due on the local date of its last review plus its box's interval. Box 1 is due the
+  same day. Local dates come from the single clock (D29) and the user's calendar at read time.
+  After a time-zone change, past reviews fall on the local dates of the new zone.
+- Each review is one row in `flashcard_reviews` (card ID, exam, rating, `reviewed_at` in UTC,
+  source `deck` or `my-cards`), written with its outbox event in one transaction (D23). Rows are
+  only added. Boxes, due dates and states (New: never reviewed; Learning: boxes 1 to 3; Mastered:
+  boxes 4 and 5) are derived from the log by the pure engine (`src/engine/leitner.ts`), never
+  stored.
+- A session offers at most 20 cards: due cards first (oldest due date first, then the longest
+  since the last review, then deck order), then new cards in deck order. A card rated today is not
+  offered again today unless it was rated "Again".
+- Leaving mid-session asks first. Ratings already given stay saved, and the session is not resumed
+  (as D47). Flashcards do not keep the screen awake.
+- Measured (Jest on the development PC, sql.js): deriving 500 cards' state from 5,000 reviews takes
+  8 ms in the engine. The deck list and a session build, with the SQLite reads, take about 120 to
+  130 ms. Phone timing is not measured.
+
+## D53. Free flashcard limit per domain deck
+
+- Date: 2026-12-18. Status: Proposed in PROMPT 016; awaiting the owner's review.
+- Decision: Free users may study the first `freeTier.flashcardsPerDomain` cards (50 for the PTCE)
+  of each domain deck, in content order. The number comes from the exam config and is never hard
+  coded. The access policy may answer `flashcardsPerDomain` (null means all, for premium in M8).
+  Without that answer the configured number applies (deny by default).
+- The other cards are locked. The deck shows "10 more cards with Premium" and "See plans" (opens
+  `/paywall`). Locked cards are never in a session, and the service refuses to rate them. The deck
+  counts (new, learning, mastered, due) cover only the cards the user may study.
+- My cards (D54) are outside the limit.
+
+## D54. Personal flashcards ("Add to flashcards")
+
+- Date: 2026-12-18. Status: Proposed in PROMPT 016; awaiting the owner's review.
+- Decision: Answer review (after a simulation is submitted) and practice feedback (after Check
+  answer) offer "Add to flashcards". It makes a personal card linked to the question ID:
+  - front: the stem;
+  - back: the correct answer and the explanation ("No explanation available yet." if there is
+    none).
+- Only the link is stored (`personal_cards`: ID, exam, question ID, created at). The text is read
+  from the installed question, so no question text is copied. If the question is no longer
+  installed, the card is not shown. One card per question per exam: adding again changes nothing
+  and the control says "Already in My cards". "Remove from My cards" deletes it. Adds and removals
+  each write an outbox event with IDs only.
+- Personal cards form the "My cards" deck, with the same study rules (D52) and outside the free
+  limit (D53).
+- A question can become a card only if practice may show it: accessible (D25) and not in the
+  simulation in progress (D46). While a simulation is in progress, the control is hidden for its
+  questions, and existing cards of its questions are left out of My cards. The card never says
+  whether a question was scored.
+
+## PROMPT 016 design differences (awaiting the owner's review)
+
+Compared with `design/flashcards` (the study screen; there is no deck list design):
+
+- Three ratings (Again, Good, Easy: the prompt) instead of the design's two (Again, Got it).
+  - Again: outline button with the replay icon.
+  - Good: the yellow primary button with the check icon (the design's "Got it").
+  - Easy: a navy secondary button with a `done-all` icon.
+- No Undo button (not in the prompt; ratings are saved at once and the log is append-only).
+- The study screen opens as its own screen over the tabs (like a practice set), with a close
+  button and a leave confirmation. The design shows it inside the tab bar.
+- Header: the deck name, then a yellow progress bar showing "3 of 20" as visible text (D28), then
+  "Again: 1 · Good: 1 · Easy: 0". The design shows "Brand and Generic Names · 24 cards left" and
+  two counts.
+- Before the answer is shown, a "Show answer" button sits where the rating buttons go. Tapping
+  the card also reveals it, and a second tap turns it back.
+- The flip is a short horizontal turn (scale). It is skipped when Reduce Motion is on.
+- Personal cards (long stems) use a smaller heading style than the design's display text.
+  Personal cards show the answer, then the explanation.
+- New, not in any design:
+  - the deck list: a card per deck with name, card count, "New · Learning · Mastered", "x due
+    today", a Study button and the locked line with See plans;
+  - the session summary: cards studied and the count per rating;
+  - the "Add to flashcards" control.
+- New icons: `touch` (`touch-app`), `card-add` (`library-add`), `card-added`
+  (`library-add-check`) and `done-all`.

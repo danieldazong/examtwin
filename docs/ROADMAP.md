@@ -42,7 +42,8 @@ M4 is complete: PROMPT 014 was approved and merged at f4d7470 on 2026-12-18.
 | 017    | Progress tab and Home domain bars                                          |
 | 018    | Today's plan (F13)                                                         |
 
-PROMPT 015 was approved and merged at ab4a606 on 2026-12-18. The M5 owner phone check is done once,
+PROMPT 015 was approved and merged at ab4a606 on 2026-12-18. PROMPT 016 (flashcards) is built on
+its branch and awaits review. The M5 owner phone check is done once,
 at the end of the milestone (PROMPT 018), under the merge process of 2026-12-18 (CLAUDE.md). It
 also re-confirms keep-awake on the exam screen in production mode.
 

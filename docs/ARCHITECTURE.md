@@ -170,26 +170,29 @@ migrations. Only `src/data` touches it, and lint enforces that (D20).
 | `src/data/db/migrations.ts` | Typed access to the bundled migrations                                               |
 | `src/data/db/client.ts`     | `openAppDatabase()`: opens `examtwin.db`, WAL mode, foreign keys on, runs migrations |
 | `src/data/db/database.ts`   | `AppDatabase`: Drizzle's synchronous SQLite base type that repositories accept       |
-| `src/data/repositories/`    | Content, attempt, user exam, outbox and practice repositories                        |
-| `src/data/services/`        | Exam session service, practice service (PROMPT 015) and access policy                |
+| `src/data/repositories/`    | Content, attempt, user exam, outbox, practice and flashcard repositories             |
+| `src/data/services/`        | Exam session, practice (PROMPT 015) and flashcard (PROMPT 016) services; access      |
 | `src/data/diagnostics.ts`   | Developer-only database checks; `deviceDiagnostics.ts` runs them on the phone        |
 | `src/data/ids.ts`           | `uuidGenerator` (expo-crypto `randomUUID`); tests inject deterministic ids           |
 
-### Tables (migrations 0000_init to 0004_practice_answers)
+### Tables (migrations 0000_init to 0005_flashcards)
 
 Column names are snake_case, times are epoch-millisecond integers, structured fields are TEXT JSON
 and booleans are 0/1 integers with CHECK constraints.
 
-| Table              | Key                     | Notes                                                                                     |
-| ------------------ | ----------------------- | ----------------------------------------------------------------------------------------- |
-| `content_versions` | `exam_id`               | Installed bank version and tier (`free` or `premium`)                                     |
-| `questions`        | `id`                    | One row per question; options in `options_json`; indexes on exam and exam/domain/subtopic |
-| `exam_forms`       | `id`                    | Unique (`exam_id`, `number`)                                                              |
-| `exam_form_items`  | (`form_id`, `position`) | FK to forms (cascade delete) and questions; unique (`form_id`, `question_id`)             |
-| `attempts`         | `id` (UUID)             | `session_json` (engine session, D17) plus summary columns; score in tenths                |
-| `user_exams`       | `exam_id`               | Partial unique index: at most one row with `is_current = 1`                               |
-| `outbox`           | `id` (UUID)             | Pending changes for sync (D4); see "Outbox" below. No sending yet (M6)                    |
-| `practice_answers` | `id` (UUID)             | One row per checked practice or Question of the Day answer (D45); only ever added         |
+| Table               | Key                     | Notes                                                                                     |
+| ------------------- | ----------------------- | ----------------------------------------------------------------------------------------- |
+| `content_versions`  | `exam_id`               | Installed bank version and tier (`free` or `premium`)                                     |
+| `questions`         | `id`                    | One row per question; options in `options_json`; indexes on exam and exam/domain/subtopic |
+| `exam_forms`        | `id`                    | Unique (`exam_id`, `number`)                                                              |
+| `exam_form_items`   | (`form_id`, `position`) | FK to forms (cascade delete) and questions; unique (`form_id`, `question_id`)             |
+| `attempts`          | `id` (UUID)             | `session_json` (engine session, D17) plus summary columns; score in tenths                |
+| `user_exams`        | `exam_id`               | Partial unique index: at most one row with `is_current = 1`                               |
+| `outbox`            | `id` (UUID)             | Pending changes for sync (D4); see "Outbox" below. No sending yet (M6)                    |
+| `practice_answers`  | `id` (UUID)             | One row per checked practice or Question of the Day answer (D45); only ever added         |
+| `flashcards`        | `id`                    | Content flashcards (D51) with their content `position`; index on exam/domain/position     |
+| `flashcard_reviews` | `id` (UUID)             | One row per card rating (D52); only ever added; boxes and due dates are derived           |
+| `personal_cards`    | `id` (UUID)             | My cards (D54): a link to a question ID only; unique (`exam_id`, `question_id`)           |
 
 Migration 0001 added `dedupe_key`, `next_attempt_at` and `sent_at` to `outbox`, with a partial unique
 index on `dedupe_key` where `status = 'pending'`. Migration 0002 added `attempts.current_position`
@@ -200,6 +203,11 @@ submitted simulation (D42), validated by `attemptResultSchema` in
 table only, D45): `exam_id`, `question_id`, `selected_index`, `is_correct` (0/1), `answered_at` (UTC
 ms) and `source` (`practice`, `qotd`, `retake` or `domain`, CHECK constraint), with indexes on
 (`exam_id`, `answered_at`) and `question_id`.
+Migration 0005 added three new tables only: `flashcards` (`exam_id`, `domain`, `subtopic`
+(nullable), `front`, `back`, `hint` (nullable), `status` (`draft` or `approved`) and `position`),
+`flashcard_reviews` (`exam_id`, `card_id`, `rating` (`again`, `good` or `easy`), `reviewed_at` (UTC
+ms) and `source` (`deck` or `my-cards`), with indexes on (`exam_id`, `reviewed_at`) and `card_id`)
+and `personal_cards` (`exam_id`, `question_id`, `created_at`).
 
 `questions` also stores `reviewed_by`, so a stored question can be re-validated with the
 question schema (reviewed and live questions need a reviewer).
@@ -242,6 +250,10 @@ uses the network.
 answeredAt }]`. Ids, positions, indexes and times only: no question text, no personal data.
   PROMPT 015 adds `practice.answer` version 1 (entity `practice_answer`, operation `insert`, no
   dedupe key): answerId, examId, questionId, selectedIndex, isCorrect, answeredAt and source.
+  PROMPT 016 adds `flashcard.review` (entity `flashcard_review`, operation `insert`: reviewId,
+  examId, cardId, rating, reviewedAt, source), `personal_card.add` (entity `personal_card`,
+  operation `insert`: cardId, examId, questionId, createdAt) and `personal_card.remove` (operation
+  `delete`: cardId, examId, removedAt), all version 1 with no dedupe key and no card text.
 - `enqueue(event, { dedupeKey, now, id })`: if a PENDING row has the same dedupe key, its payload
   is replaced (coalescing) and it keeps its place in the queue; otherwise a new row is inserted.
   Sent and failed rows are never coalesced into. The partial unique index makes a second pending
@@ -414,7 +426,9 @@ which works on the injected clock's time in the user's time zone.
   /exams                 S3: every simulation of the current exam and its state (D34)
   /practice              Topic Practice (PROMPT 015): Quick Drill, free questions left or the
                          limit card, practice by domain (accuracy, Focus)
-  /flashcards /progress  placeholders
+  /flashcards            Flashcards (PROMPT 016): domain decks and My cards, counts, due today,
+                         locked cards with See plans (D53)
+  /progress              placeholder
 /simulation/[number]     S4 Exam Intro (provisional): config values, rules, Start or Resume
 /exam/[attemptId]        question screen and review grid (PROMPT 012); no iOS back swipe, Android
                          back asks "Leave the simulation?"
@@ -424,6 +438,8 @@ which works on the injected clock's time in the user's time zone.
 /practice/topic/[id]     one domain: Practise this domain, its subtopics (Provisional topics); ?size=N
 /practice/session        one practice set: ?kind=mixed|domain|subtopic|retake&id=..&size=5|10|20
                          &source=practice|domain|retake; no iOS back swipe, Android back and X ask
+/flashcards/study        one study session: ?domain=ID or ?deck=my-cards; no iOS back swipe,
+                         Android back and X ask (D52)
 /paywall                 S13 placeholder: purchases arrive in M8; no purchase code
 /settings                S14 (provisional): exam, date, about, Developer (dev builds only)
 /dev/diagnostics         developer only (redirects home in production)
@@ -440,7 +456,9 @@ restarts at first-run routing.
 development simulation, `PTCE-DEV-1` (`dev-form-1.json`). They exist to exercise the engine and,
 later, the screens with realistic text lengths. They are `draft` with no reviewer, are never
 imported directly by app code (a test scans `src/`), never ship and are replaced by the reviewed
-bank in M7. `test/content/devContent.test.ts` guards all of this.
+bank in M7. `test/content/devContent.test.ts` guards all of this. Since PROMPT 016 the folder also
+holds 90 draft flashcards (`dev-flashcards.json`: 60 Medications brand and generic pairs, 10 in
+each other domain), loaded and removed with the questions (D51).
 
 ### Loading it onto a development build (PROMPT 011, D33)
 
@@ -522,6 +540,27 @@ screens  src/screens/practice: practiceData.ts (pure), PracticeScreen (tab), Pra
 Home     homeData.ts reads the Question of the Day; QuestionOfTheDayCard answers it in place
 entry    /subtopics: Practise this domain, Practise weakest subtopic (Weakest rule on subtopics);
          /results: Retake wrong answers (hidden when every question was right)
+```
+
+### Flashcards (PROMPT 016)
+
+```
+content      flashcards table (migration 0005): validated by flashcardSchema (D51), stored with
+             their content position; development cards load with the dev content (D33)
+engine       src/engine/leitner.ts (pure): nextBox, deriveProgress (box and due date per card from
+             the log, local dates from an injected function), cardState, deckCounts, pickStudyCards
+             (due first, oldest due first, then new in deck order, at most 20) (D52)
+flashcardService (src/data/services/flashcardService.ts), in AppData as `flashcards`:
+  decks          one per domain (config order) and My cards: available, locked, new, learning,
+                 mastered, due today; limit from the policy or freeTier.flashcardsPerDomain (D53)
+  buildSession   the deck's studyable cards (locked ones never) through pickStudyCards
+  rate           review + outbox event in one transaction (D23); refuses locked cards and cards
+                 of another deck
+  personalCardStatus / addPersonalCard / removePersonalCard   My cards (D54): only questions
+                 practice may show (accessible, not in the simulation in progress); one per question
+screens  src/screens/flashcards: flashcardsData.ts (pure), FlashcardsScreen (tab), StudyScreen
+         (card, flip, ratings, summary, leave dialog), AddToFlashcards (review and practice)
+motion   src/screens/useReduceMotion.ts: no flip animation when Reduce Motion is on
 ```
 
 ### Results, answer review and Home cards (PROMPT 013)

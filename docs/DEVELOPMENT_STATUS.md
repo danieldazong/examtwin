@@ -1,7 +1,9 @@
 # Development status
 
-- Current milestone: M5 Study features (PROMPT 015 to 018). PROMPT 016 (flashcards) is in progress
-  on `prompt-016-flashcards`.
+- Current milestone: M5 Study features (PROMPT 015 to 018). PROMPT 016 (flashcards) is built on
+  `prompt-016-flashcards` and awaits the reviewer's approval and the owner's CI confirmation. D51
+  to D54 and the PROMPT 016 design differences await the owner's review. Open question in D52: a
+  new card counts as box 1 before its first rating, so "Good" gives box 2 (due tomorrow).
 - PROMPT 015 (practice mode, Question of the Day, free daily limit, entry points) was approved by
   the owner on 2026-12-18 and merged to `main` by fast-forward at ab4a606 (1,293 tests in 76
   suites; `npm run check` passed on main, exit 0, 178 s). The owner's merge instruction, recorded
@@ -167,8 +169,15 @@
 - Question rules (PROMPT 006): content id pattern `^[A-Z0-9][A-Z0-9_-]{0,63}$` for questions and
   forms, and text length limits (stem 1000, option 300, explanation 3000, source_ref 300, flashcard
   front 200 and back 500, reviewed_by 100).
+- PROMPT 016 (M5): the Flashcards tab (a deck per domain and My cards, counts in text, locked
+  cards with See plans, D53), study sessions `/flashcards/study` (up to 20 cards, reveal, Again,
+  Good or Easy, summary, leave confirmation, no resume, no keep-awake, no flip with Reduce Motion),
+  Leitner scheduling derived from the review log (D52, provisional), the flashcard schema (D51)
+  and Add to flashcards in answer review and practice feedback (D54). Migration 0005 adds three
+  tables. The Practice empty state names the simulation in progress.
 - Development content (PROMPT 006, D18): 90 AI-drafted, unreviewed PTCE questions and one
-  development form (`PTCE-DEV-1`) in `exams/ptce/dev/`, guarded by tests as draft-only and never
+  development form (`PTCE-DEV-1`) in `exams/ptce/dev/` (and, since PROMPT 016, 90 draft
+  flashcards), guarded by tests as draft-only and never
   imported directly by app code (only through the `@dev-content` alias, D33).
 - Config system (PROMPT 004): zod schemas for exam, field and question configs
   (`src/config/schemas`), the PTCE exam config, the Pharmacy field config, static registries and
@@ -387,6 +396,10 @@ Still open:
 
 ## Pending owner decisions
 
+- PROMPT 016: D51 (flashcard format), D52 (Leitner scheme, provisional; a new card starts as box
+  1), D53 (free limit per domain deck), D54 (personal cards, hidden for questions of a simulation
+  in progress) and the PROMPT 016 design differences (three ratings, no Undo, study screen over
+  the tabs, deck list and summary not in the designs). Hints are stored but not shown (no design).
 - "Step 1 of 2" in the exam picker design (PROMPT 010 report, section 9): decided on 2026-12-17:
   removed; the picker goes straight to Home (PROMPT 014).
 - D29 to D31 (PROMPT 010): approved on 2026-12-16 (recorded in the PROMPT 011 review).

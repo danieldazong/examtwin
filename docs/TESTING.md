@@ -518,7 +518,25 @@ output's JavaScript bundles. Expected: zero in `export-off`, at least one in `ex
 both folders afterwards; never commit an export (`dist/` is git-ignored; the proof writes outside
 the repository anyway). `--no-bytecode` keeps the bundle as searchable text.
 
-Last run (PROMPT 011, 2026-12-15, Android, one bundle each): without the variable,
+Since PROMPT 016 also count a development flashcard id (`PTCE-FC-MED-D001`) and flashcard text
+that is in no question (for example "What is the generic name of Zyrtec?").
+
+Last run (PROMPT 016, 2026-12-18, Android, one bundle each), after this PROMPT's flashcard commits:
+
+| Searched for                                  | Without the variable | With it |
+| --------------------------------------------- | -------------------- | ------- |
+| `PTCE-FC-MED-D001` (flashcard id)             | 0                    | 1       |
+| `PTCE-FC-FED-D010` (flashcard id)             | 0                    | 1       |
+| "What is the generic name of Zyrtec?" (front) | 0                    | 1       |
+| "Look-alike, sound-alike: drug names" (back)  | 0                    | 1       |
+| "How many milliliters are in one teaspoon?"   | 0                    | 1       |
+| `PTCE-MED-D001` (question id)                 | 0                    | 2       |
+| `PTCE-DEV-1` (form id)                        | 0                    | 1       |
+| "Practice Exams" (ordinary app text)          | 1                    | 1       |
+
+Both exports exited with code 0 and were deleted afterwards.
+
+Earlier run (PROMPT 011, 2026-12-15, Android, one bundle each): without the variable,
 `PTCE-MED-D001` 0, "What is the generic name of Lipitor?" 0, `PTCE-DEV-1` 0; with it, 2, 1 and 1.
 The bundle without the variable still contained ordinary app text ("Practice Exams"), so the
 search was over a complete bundle.
@@ -576,3 +594,43 @@ Exams completed rows and Home cards (`test/data`, `test/app`).
 M5: practice, the free daily limit and the Question of the Day (PROMPT 015: `test/engine`,
 `test/data`, `test/app`, `src/screens/__tests__`).
 Maestro (moved to M10) and SQL tests are not set up yet.
+
+## Flashcard tests (PROMPT 016)
+
+- **Schema:** `src/config/__tests__/flashcard.test.ts`: valid cards (with and without subtopic
+  and hint), unknown status and fields, empty text, the 200/500/200 limits, the exam prefix (D22),
+  another exam, an unknown domain or subtopic, duplicate ids, and messages that never contain card
+  text.
+- **Content:** `test/content/devContent.test.ts`: the 90 dev cards (60 Medications, 10 in each
+  other domain) pass the schema and the PTCE config, are all drafts, have unique ids and fronts,
+  and Medications has more cards than the free limit. The isolation scan also covers
+  `dev-flashcards`.
+- **Loader:** `test/data/devContentLoader.test.ts`: cards are written in content order, a card that
+  is not a draft or has a duplicate or foreign id stops the whole load, a bundle without cards
+  still loads, and remove deletes draft cards only.
+- **Migrations:** `migrations.test.ts`, `diagnostics.test.ts` (new tables and indexes) and
+  `migrationDataSafety.test.ts` (0004 to latest: the three tables are new and empty, and every old
+  row, table and index is unchanged; then dev cards load, a review is saved and a question of the
+  old simulation in progress cannot be added).
+- **Leitner engine:** `src/engine/__tests__/leitner.test.ts`: each rating's box change, the
+  maximum box, the intervals, reviews applied in time order, due dates in local days (a review at
+  23:59), an injected calendar, a time-zone change, states, deck counts, and session order (due
+  first, oldest due first, then new; at most 20).
+- **Service:** `test/data/flashcardService.test.ts`: deck counts, session order, ratings with their
+  id-only outbox events (and nothing written when the outbox refuses), refused ratings, due at
+  local midnight and after a time-zone change, the free limit (50 of 60; a locked card cannot be
+  rated; full access sees 60; a policy number), and My cards (add with event, stem, answer and
+  explanation, duplicate does nothing, remove, outside the limit, source `my-cards`, not while the
+  question is in a simulation in progress, not when the question cannot be opened).
+- **Screens:** `test/app/flashcards.test.tsx`: the deck list with counts in text, the empty state,
+  locked count and See plans, full access, a whole session (reveal, announcement, ratings saved
+  with outbox entries, progress, summary counts, counts after), tap to flip, due before new,
+  leave confirmation (X and Android back) with no resume, locked cards never shown, an empty
+  deck, Reduce Motion (no flip animation when on), no keep-awake, and Add to flashcards from
+  practice feedback and answer review ("Already in My cards", remove, My cards study), hidden
+  during a simulation in progress.
+- **Changed because the spec changed:** `tabsHomeSettings.test.tsx` (Flashcards is no longer a
+  placeholder). These tests now also expect the new flashcard count, tables or indexes:
+  `devContentLoader.test.ts`, `practiceService.test.ts` and `migrationDataSafety.test.ts` (the
+  `flashcardCount` field), and `migrations.test.ts` and `diagnostics.test.ts` (the lists). No test
+  was removed or weakened.
