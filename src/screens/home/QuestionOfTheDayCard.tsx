@@ -31,8 +31,11 @@ export function QuestionOfTheDayCard({
   today,
   onAnswer,
   saveFailed,
+  streak = 0,
 }: {
   readonly today: QuestionOfTheDay;
+  /** The study streak (D57): a "5-day streak" badge from 1 day (PROMPT 017, 4b). */
+  readonly streak?: number;
   /** Null when the card cannot be answered here (then the options are not buttons). */
   readonly onAnswer: ((questionId: string, index: number) => void) | null;
   readonly saveFailed: boolean;
@@ -57,9 +60,34 @@ export function QuestionOfTheDayCard({
             {q.title}
           </Text>
         </View>
-        {answer === null ? null : (
-          <Badge label={q.answeredToday} icon="check" tone="success" testID="home-qotd-answered" />
-        )}
+        <View
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end',
+            alignItems: 'center',
+            gap: theme.spacing.xs,
+            flexShrink: 1,
+          }}
+        >
+          {streak > 0 ? (
+            <View
+              accessible
+              accessibilityLabel={appStrings.progress.streakLabel(streak)}
+              testID="home-qotd-streak"
+            >
+              <Badge label={appStrings.progress.streak(streak)} tone="warning" icon="streak" />
+            </View>
+          ) : null}
+          {answer === null ? null : (
+            <Badge
+              label={q.answeredToday}
+              icon="check"
+              tone="success"
+              testID="home-qotd-answered"
+            />
+          )}
+        </View>
       </View>
       <Text variant="bodyLg" color="onSurface" testID="home-qotd-stem">
         {question.stem}

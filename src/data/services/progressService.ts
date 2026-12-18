@@ -92,6 +92,14 @@ export interface ProgressService {
   ): { readonly ok: true; readonly progress: ProgressData } | ProgressFailure;
   /** Only the streak (Home's Question of the Day card, 4b). */
   streak(examId: string): { readonly ok: true; readonly streak: number } | ProgressFailure;
+  /** What Home shows (PROMPT 017, 4): domain mastery and the streak, without the rest. */
+  homeSummary(examId: string):
+    | {
+        readonly ok: true;
+        readonly domains: readonly DomainMastery[];
+        readonly streak: number;
+      }
+    | ProgressFailure;
 }
 
 export interface ProgressServiceDeps {
@@ -338,6 +346,22 @@ export function createProgressService(deps: ProgressServiceDeps): ProgressServic
       const facts = readFacts(exam);
       if (isFailure(facts)) return facts;
       return { ok: true, streak: streakDays(activeDays(facts), today) };
+    },
+
+    homeSummary(examId) {
+      const exam = loadExam(examId);
+      if (isFailure(exam)) return exam;
+      const today = readToday();
+      if (isFailure(today)) return today;
+      const facts = readFacts(exam);
+      if (isFailure(facts)) return facts;
+      const mastered = mastery(exam, facts, today);
+      if (isFailure(mastered)) return mastered;
+      return {
+        ok: true,
+        domains: mastered.domains,
+        streak: streakDays(activeDays(facts), today),
+      };
     },
   };
 }

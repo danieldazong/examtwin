@@ -1,6 +1,7 @@
 import type { Services } from '@/bootstrap/services';
 import type { ExamConfig } from '@/config/schemas/examConfig';
 import type { QuestionOfTheDay } from '@/data/services/practiceService';
+import type { DomainMastery } from '@/data/services/progressService';
 import { readinessFor, type Readiness } from '@/engine';
 
 import { loadSimulationCatalog } from '../simulationCatalog';
@@ -65,12 +66,25 @@ export type HomeState =
       readonly canStartFirst: boolean;
       /** Today's Question of the Day (PROMPT 015), or null when none is eligible (hidden). */
       readonly qotd: QuestionOfTheDay | null;
+      /**
+       * Domain mastery for the readiness card's mini bars (PROMPT 017, 4a), in config order; null
+       * when it cannot be read (then the bars are hidden, Home still shows).
+       */
+      readonly domains: readonly DomainMastery[] | null;
+      /** The study streak (D57) for the Question of the Day card (4b); 0 when unknown. */
+      readonly streak: number;
     };
 
 type HomeServices = Pick<
   Services,
-  'sessions' | 'content' | 'attempts' | 'accessPolicy' | 'practice'
+  'sessions' | 'content' | 'attempts' | 'accessPolicy' | 'practice' | 'progress'
 >;
+
+/** Domain mastery and the streak; a failure only hides them (PROMPT 017, 4). */
+function readSummary(services: HomeServices, exam: ExamConfig) {
+  const read = services.progress.homeSummary(exam.id);
+  return read.ok ? { domains: read.domains, streak: read.streak } : { domains: null, streak: 0 };
+}
 
 /** Today's Question of the Day, or null when there is none or it cannot be read (then hidden). */
 function readQuestionOfTheDay(services: HomeServices, exam: ExamConfig): QuestionOfTheDay | null {
@@ -100,6 +114,7 @@ export function loadHome(services: HomeServices, exam: ExamConfig | null): HomeS
       readiness: homeReadiness(scores, exam),
       canStartFirst: first === 'available' || first === 'in_progress' || first === 'completed',
       qotd: readQuestionOfTheDay(services, exam),
+      ...readSummary(services, exam),
     };
   } catch {
     // A thrown storage error is shown as the error state, never as a crash.

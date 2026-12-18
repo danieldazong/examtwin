@@ -425,6 +425,23 @@ describe('streak (2e, D57)', () => {
   });
 });
 
+describe('Home summary (4)', () => {
+  it('gives the same domain mastery and streak as the full Progress data', async () => {
+    const t = await setup();
+    const log = logger(t);
+    simulateAt(t, NOW - DAY, 30);
+    log.answer(MED[0]!, true, NOW - HOUR, 'qotd');
+    const full = progressOf(t);
+    expect(t.app.progress.homeSummary('ptce')).toEqual({
+      ok: true,
+      domains: full.domains,
+      streak: full.streak,
+    });
+    expect(full.streak).toBe(2);
+    expect(t.app.progress.homeSummary('nope')).toMatchObject({ ok: false });
+  });
+});
+
 describe('flashcard totals (2f)', () => {
   it('adds new, learning and mastered across decks, without locked cards for free users', async () => {
     const free = await setup();

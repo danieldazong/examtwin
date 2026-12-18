@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 
+import { ptceExamConfig } from '@exams/ptce/exam.config';
 import { averageTenths, homeReadiness, READINESS_WINDOW } from '@/screens/home/homeData';
 import { HomeCards } from '@/screens/HomeScreen';
 import { appStrings, componentStrings } from '@/strings';
@@ -183,5 +184,86 @@ describe('Home readiness maths (D16, D41)', () => {
     expect(screen.getByText(h.loadErrorTitle)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: componentStrings.retry }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('domain mini bars on the readiness card (PROMPT 017, 4a)', () => {
+  it('shows the four domains with their mastery in text, from simulation answers', async () => {
+    const { clock, service } = await openHome();
+    // Every scored question wrong: each domain is 0% over its scored answers (D56).
+    seedSimulation(service, clock, { correct: 0 });
+    await refocusHome();
+    expect(screen.getByTestId('home-domains')).toBeTruthy();
+    for (const { id, name } of ptceExamConfig.domains) {
+      expect(screen.getByTestId(`home-domain-${id}-value`).props.children).toBe('0%');
+      expect(screen.getByTestId(`home-domain-${id}`).props.accessibilityLabel).toBe(`${name}: 0%`);
+    }
+  });
+
+  it('says "Not enough data" below 5 answers, and hides the bars when they cannot be read', async () => {
+    const domains = [
+      { domainId: 'medications', correct: 4, answered: 5, percent: 80 },
+      { domainId: 'patient_safety', correct: 1, answered: 2, percent: null },
+    ];
+    const ready = {
+      kind: 'ready' as const,
+      exam: ptceExamConfig,
+      active: null,
+      readiness: { tenths: 700, readiness: 'close' as const, count: 1 },
+      canStartFirst: true,
+      qotd: null,
+      domains,
+      streak: 0,
+    };
+    const props = { now: 0, onRetry: jest.fn(), onContinue: jest.fn(), onStartFirst: jest.fn() };
+    const view = await render(
+      <Themed>
+        <HomeCards {...props} state={ready} />
+      </Themed>,
+    );
+    expect(screen.getByTestId('home-domain-medications-value').props.children).toBe('80%');
+    expect(screen.getByTestId('home-domain-patient_safety-value').props.children).toBe(
+      appStrings.progress.notEnoughData,
+    );
+    expect(screen.getByTestId('home-domain-patient_safety').props.accessibilityLabel).toBe(
+      `${ptceExamConfig.domains[1]!.name}: Not enough data`,
+    );
+    await view.rerender(
+      <Themed>
+        <HomeCards {...props} state={{ ...ready, domains: null }} />
+      </Themed>,
+    );
+    expect(screen.getByTestId('home-readiness')).toBeTruthy();
+    expect(screen.queryByTestId('home-domains')).toBeNull();
+  });
+});
+
+describe('streak on the Question of the Day card (PROMPT 017, 4b)', () => {
+  it('has no streak badge before any activity, and shows "1-day streak" once answered', async () => {
+    await openHome();
+    expect(await screen.findByTestId('home-qotd')).toBeTruthy();
+    expect(screen.queryByTestId('home-qotd-streak')).toBeNull();
+    await fireEvent.press(screen.getByTestId('home-qotd-option-0'));
+    expect(await screen.findByTestId('home-qotd-answered')).toBeTruthy();
+    expect(screen.getByTestId('home-qotd-streak').props.accessibilityLabel).toBe(
+      'Study streak: 1 day',
+    );
+    expect(screen.getByText(appStrings.progress.streak(1))).toBeTruthy();
+  });
+
+  it('counts the days before today: a simulation yesterday and the day before makes 2', async () => {
+    const { clock, service } = await openHome();
+    const day = 24 * 60 * 60_000;
+    const start = clock.read();
+    clock.set(start - 2 * day);
+    seedSimulation(service, clock, { correct: 40 });
+    clock.set(start - day);
+    seedSimulation(service, clock, { correct: 40 });
+    clock.set(start);
+    await refocusHome();
+    expect(screen.getByTestId('home-qotd-streak').props.accessibilityLabel).toBe(
+      'Study streak: 2 days',
+    );
+    expect(screen.getByText('2-day streak')).toBeTruthy();
   });
 });

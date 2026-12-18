@@ -22,8 +22,12 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { QuestionOfTheDayCard } from './home/QuestionOfTheDayCard';
 import { InProgressCard } from './simulationCards';
+import type { DomainMastery } from '@/data/services/progressService';
+
 import { loadHome, type HomeReadiness, type HomeState } from './home/homeData';
+import { masteryText } from './progress/progressData';
 import { readinessLook } from './results/readinessView';
+import { domainName } from './results/resultsData';
 import { useCurrentExam } from './useCurrentExam';
 import { useNow } from './useNow';
 
@@ -132,13 +136,69 @@ function HomeHeader({
   );
 }
 
+/**
+ * design/home's row of small domain bars (PROMPT 017, 4a): each domain's mastery over the last 30
+ * days (D56) as a value in text over a bar, or "Not enough data".
+ */
+function DomainMiniBars({
+  exam,
+  domains,
+}: {
+  readonly exam: ExamConfig;
+  readonly domains: readonly DomainMastery[];
+}) {
+  const theme = useTheme();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        gap: theme.spacing.xs,
+        paddingTop: theme.spacing.sm,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        borderTopColor: theme.colors.outline,
+      }}
+      testID="home-domains"
+    >
+      {domains.map((domain) => {
+        const name = domainName(exam, domain.domainId);
+        const value = masteryText(domain);
+        return (
+          <View
+            key={domain.domainId}
+            accessible
+            accessibilityLabel={appStrings.progress.statLabel(value, name)}
+            style={{ flex: 1, justifyContent: 'space-between', gap: theme.spacing.sm }}
+            testID={`home-domain-${domain.domainId}`}
+          >
+            <View style={{ gap: theme.spacing.xs }}>
+              <Text
+                variant={domain.percent === null ? 'labelSm' : 'monoSm'}
+                color={domain.percent === null ? 'onSurfaceVariant' : 'primary'}
+                testID={`home-domain-${domain.domainId}-value`}
+              >
+                {value}
+              </Text>
+              <ProgressBar value={(domain.percent ?? 0) / 100} label={name} size="md" />
+            </View>
+            <Text variant="labelSm" color="onSurfaceVariant">
+              {name}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 /** design/home's readiness card (D41, provisional): the average of the last three scores. */
 function ReadinessCard({
   exam,
   readiness,
+  domains,
 }: {
   readonly exam: ExamConfig;
   readonly readiness: HomeReadiness;
+  readonly domains: readonly DomainMastery[] | null;
 }) {
   const theme = useTheme();
   const look = readinessLook(readiness.readiness);
@@ -198,6 +258,7 @@ function ReadinessCard({
           {h.basedOn(readiness.count)}
         </Text>
       </View>
+      {domains === null ? null : <DomainMiniBars exam={exam} domains={domains} />}
     </Card>
   );
 }
@@ -301,12 +362,13 @@ export function HomeCards({
               today={state.qotd}
               onAnswer={onAnswerQotd ?? null}
               saveFailed={qotdSaveFailed}
+              streak={state.streak}
             />
           )}
           {state.readiness === null ? (
             <NoReadinessCard onStart={state.canStartFirst ? onStartFirst : null} />
           ) : (
-            <ReadinessCard exam={state.exam} readiness={state.readiness} />
+            <ReadinessCard exam={state.exam} readiness={state.readiness} domains={state.domains} />
           )}
         </ScrollView>
       );
