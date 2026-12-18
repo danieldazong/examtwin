@@ -804,7 +804,7 @@ Compared with `design/practice` and the Question of the Day card in `design/home
 
 ## D51. Flashcard content format
 
-- Date: 2026-12-18. Status: Proposed in PROMPT 016; awaiting the owner's review.
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18; built in PROMPT 016.
 - Decision: A flashcard is validated by `flashcardSchema` (`src/config/schemas/flashcard.ts`, zod,
   strict):
   - `id`: a content ID with the exam prefix (D22, for example `PTCE-FC-MED-D001`);
@@ -827,12 +827,13 @@ Compared with `design/practice` and the Question of the Day card in `design/home
 
 ## D52. Flashcard scheduling: Leitner boxes from the review log (provisional)
 
-- Date: 2026-12-18. Status: Provisional, as the prompt asked; awaiting the owner's review.
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18, still provisional; built in
+  PROMPT 016. The starting box is confirmed: a new card counts as box 1.
 - Decision: Five boxes with intervals of 0, 1, 3, 7 and 14 days. "Again" puts a card in box 1,
   "Good" moves it up one box and "Easy" up two (at most box 5).
 - A card never reviewed counts as box 1 before its first rating. So "Good" on a new card gives
   box 2 (due tomorrow) and "Easy" box 3. Otherwise "Good" on a new card would leave it in box 1,
-  due again the same day. Open question for the owner.
+  due again the same day. Confirmed by the owner on 2026-12-18.
 - A card is due on the local date of its last review plus its box's interval. Box 1 is due the
   same day. Local dates come from the single clock (D29) and the user's calendar at read time.
   After a time-zone change, past reviews fall on the local dates of the new zone.
@@ -852,7 +853,7 @@ Compared with `design/practice` and the Question of the Day card in `design/home
 
 ## D53. Free flashcard limit per domain deck
 
-- Date: 2026-12-18. Status: Proposed in PROMPT 016; awaiting the owner's review.
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18; built in PROMPT 016.
 - Decision: Free users may study the first `freeTier.flashcardsPerDomain` cards (50 for the PTCE)
   of each domain deck, in content order. The number comes from the exam config and is never hard
   coded. The access policy may answer `flashcardsPerDomain` (null means all, for premium in M8).
@@ -864,7 +865,7 @@ Compared with `design/practice` and the Question of the Day card in `design/home
 
 ## D54. Personal flashcards ("Add to flashcards")
 
-- Date: 2026-12-18. Status: Proposed in PROMPT 016; awaiting the owner's review.
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18; built in PROMPT 016.
 - Decision: Answer review (after a simulation is submitted) and practice feedback (after Check
   answer) offer "Add to flashcards". It makes a personal card linked to the question ID:
   - front: the stem;
@@ -882,7 +883,7 @@ Compared with `design/practice` and the Question of the Day card in `design/home
   questions, and existing cards of its questions are left out of My cards. The card never says
   whether a question was scored.
 
-## PROMPT 016 design differences (awaiting the owner's review)
+## PROMPT 016 design differences (approved by the owner on 2026-12-18)
 
 Compared with `design/flashcards` (the study screen; there is no deck list design):
 
@@ -908,3 +909,11 @@ Compared with `design/flashcards` (the study screen; there is no deck list desig
   - the "Add to flashcards" control.
 - New icons: `touch` (`touch-app`), `card-add` (`library-add`), `card-added`
   (`library-add-check`) and `done-all`.
+
+## D55. Superseded question IDs carry user data over (content releases, M7)
+
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18; for the M7 content work.
+- Decision: Each content release records the question IDs it supersedes (old ID → new ID). When
+  the app installs the release, it moves personal cards (D54), and any other per-question user
+  data that should carry over, to the new ID automatically. A corrected question never deletes a
+  student's saved card.

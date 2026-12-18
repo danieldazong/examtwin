@@ -1,9 +1,23 @@
 # Development status
 
-- Current milestone: M5 Study features (PROMPT 015 to 018). PROMPT 016 (flashcards) is built on
-  `prompt-016-flashcards` and awaits the reviewer's approval and the owner's CI confirmation. D51
-  to D54 and the PROMPT 016 design differences await the owner's review. Open question in D52: a
-  new card counts as box 1 before its first rating, so "Good" gives box 2 (due tomorrow).
+- Current milestone: M5 Study features (PROMPT 015 to 018). PROMPT 017 (Progress tab, study
+  streak, Home domain bars) is in progress on `prompt-017-progress`.
+- PROMPT 016 (flashcards) was approved and merged to `main` by fast-forward at 96f97b1. The
+  owner's merge instruction, recorded exactly as written: "PROMPT 016 approved, CI green, merge
+  it".
+  - CI: green, as stated. The owner did not state the commit or the jobs.
+  - No per-prompt phone check (milestone process; the M5 check is in PROMPT 018).
+  - The reviewer checked all 90 development flashcards: accurate.
+  - D51 to D54 and the PROMPT 016 design differences approved (three rating buttons, no Undo,
+    study over the tabs, header progress, Show answer placement, new icons). D52's starting box
+    confirmed: a new card counts as box 1. D55 added (superseded question IDs, M7).
+- Process deviation at the PROMPT 016 merge: the first `npm run check` on `main` (96f97b1, the
+  same commit that passed on the branch) failed with 3 failing tests in 3 suites (exit 1, 238 s).
+  Claude deleted that log before reading it, so the failing tests and their errors are unknown.
+  Jest alone then passed (1,375 tests in 81 suites), and a second full check passed (exit 0,
+  243 s) before `main` was pushed. New rule in CLAUDE.md: never delete or overwrite a check's
+  output before reading it; keep failing logs in `.logs/` (git-ignored). PROMPT 017 runs the full
+  check three times before any code change to look for a repeat.
 - PROMPT 015 (practice mode, Question of the Day, free daily limit, entry points) was approved by
   the owner on 2026-12-18 and merged to `main` by fast-forward at ab4a606 (1,293 tests in 76
   suites; `npm run check` passed on main, exit 0, 178 s). The owner's merge instruction, recorded
@@ -114,7 +128,8 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next prompt: PROMPT 017 (Progress tab and Home domain bars), after the PROMPT 016 review.
+- Next prompt: PROMPT 018 (Today's plan, F13, and the M5 phone check), after the PROMPT 017
+  review.
 - Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
   move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
 - Last updated: 2026-12-18
@@ -396,10 +411,8 @@ Still open:
 
 ## Pending owner decisions
 
-- PROMPT 016: D51 (flashcard format), D52 (Leitner scheme, provisional; a new card starts as box
-  1), D53 (free limit per domain deck), D54 (personal cards, hidden for questions of a simulation
-  in progress) and the PROMPT 016 design differences (three ratings, no Undo, study screen over
-  the tabs, deck list and summary not in the designs). Hints are stored but not shown (no design).
+- PROMPT 016 decisions (D51 to D54, design differences): approved on 2026-12-18. Whether real
+  cards carry hints is decided in M7.
 - "Step 1 of 2" in the exam picker design (PROMPT 010 report, section 9): decided on 2026-12-17:
   removed; the picker goes straight to Home (PROMPT 014).
 - D29 to D31 (PROMPT 010): approved on 2026-12-16 (recorded in the PROMPT 011 review).

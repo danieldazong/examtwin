@@ -31,3 +31,6 @@ supabase/.temp/
 
 # TypeScript
 *.tsbuildinfo
+
+# Check logs (CLAUDE.md: kept, never committed)
+.logs/

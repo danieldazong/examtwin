@@ -478,6 +478,8 @@ missing icon looks fine in a test. These checks close the gaps:
   config and the development content. Run time (development PC): 9.4 s and 8.8 s alone (31 s
   for the file, mostly module loading), 10.8 s inside a full run. No step dominates: the 10
   answers take about 2 s, loading the content and the first launch about 1.3 s each.
+- **Phone checks of keep-awake or screen sleep** must run in production mode
+  (`npx.cmd expo start --no-dev --minify`): Expo's development mode keeps every screen awake.
 - **Keep-awake (D44):** `__mocks__/expo-keep-awake.ts` records every call, registered for every test
   by `test/setup/keepAwakeMock.ts`; `test/helpers/keepAwake.ts` reads it.
   `test/app/keepAwake.test.tsx` covers on during the exam and the grid, released after Leave,

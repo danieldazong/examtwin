@@ -42,6 +42,7 @@ Expo (latest stable SDK), React Native, TypeScript strict, Expo Router (src/app)
 - Never delete, skip or weaken an existing test to make new code pass.
 - Every commit must pass npm run check on its own, so any commit can be checked out and rolled back to safely.
 - Test unhappy paths: invalid input, unauthorized access, offline, duplicate requests, time running out.
+- Never delete or overwrite a check's output before reading it. When a check fails, keep the log in .logs/ and report the failing test names and errors.
 
 ## Git rules
 - Small, focused commits with conventional messages (feat:, fix:, chore:, docs:, test:, ci:).
