@@ -166,6 +166,13 @@ export interface AttemptRepository {
    * with its stored result (null for an attempt submitted before PROMPT 013 that was never read).
    * PROMPT 015: per-question practice stats.
    */
+  /**
+   * Every scored simulation of an exam, oldest submission first, with its stored score and result
+   * and which positions were unscored (PROMPT 017: Progress). Abandoned attempts never count.
+   */
+  listScoredSimulations(
+    examId: string,
+  ): { readonly ok: true; readonly simulations: readonly ScoredSimulation[] } | AttemptFailure;
   listScoredResults(examId: string):
     | {
         readonly ok: true;
@@ -176,6 +183,79 @@ export interface AttemptRepository {
         }[];
       }
     | AttemptFailure;
+}
+
+/**
+ * The part of a stored result Progress uses (PROMPT 017). The whole result was checked against
+ * attemptResultSchema when it was saved and is never changed, so only these fields are read back.
+ */
+export interface ProgressResult {
+  /** Questions answered, scored or not. */
+  readonly answered: number;
+  readonly items: readonly {
+    readonly position: number;
+    readonly domainId: string;
+    readonly subtopicId: string;
+    readonly selectedIndex: number | null;
+    readonly isCorrect: boolean;
+  }[];
+}
+
+const isCount = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isInteger(value) && value >= 0;
+
+/** The Progress fields of one stored result item, or null when one of them is not valid. */
+function progressItem(value: unknown): ProgressResult['items'][number] | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const item = value as Record<string, unknown>;
+  const { position, domainId, subtopicId, selectedIndex, isCorrect } = item;
+  const valid =
+    isCount(position) &&
+    position > 0 &&
+    typeof domainId === 'string' &&
+    typeof subtopicId === 'string' &&
+    (selectedIndex === null || isCount(selectedIndex)) &&
+    typeof isCorrect === 'boolean';
+  return valid ? { position, domainId, subtopicId, selectedIndex, isCorrect } : null;
+}
+
+/**
+ * A stored result's Progress fields: null when there is no result, undefined when it is not valid.
+ * Checked field by field (no zod object per item), as Progress reads every simulation (2g).
+ */
+function parseProgressResult(json: string | null): ProgressResult | null | undefined {
+  if (json === null) return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch {
+    return undefined;
+  }
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { answered, items } = value as Record<string, unknown>;
+  if (!isCount(answered) || !Array.isArray(items)) return undefined;
+  const checked: ProgressResult['items'][number][] = [];
+  for (const raw of items) {
+    const item = progressItem(raw);
+    if (item === null) return undefined;
+    checked.push(item);
+  }
+  return { answered, items: checked };
+}
+
+/** A scored simulation as Progress reads it (PROMPT 017). Ids, counts and positions only. */
+export interface ScoredSimulation {
+  readonly attemptId: string;
+  readonly submittedAt: number;
+  /** The stored score in tenths of a percent (D16). */
+  readonly scoreTenths: number;
+  /** The stored result, or null for an attempt submitted before PROMPT 013 never read since. */
+  readonly result: ProgressResult | null;
+  /**
+   * Positions of the unscored (pretest) questions. Used only to leave them out of mastery
+   * counts; never returned to the screens.
+   */
+  readonly unscoredPositions: ReadonlySet<number>;
 }
 
 export const MAX_LIST_LIMIT = 100;
@@ -235,6 +315,19 @@ function rowValues(
     updatedAt: options.now,
     resultJson: options.result == null ? null : JSON.stringify(options.result),
   };
+}
+
+/** Unscored positions as SQLite returns them: a JSON array of whole numbers above 0. */
+function parseUnscoredPositions(json: unknown): ReadonlySet<number> | null {
+  if (typeof json !== 'string') return null;
+  let value: unknown;
+  try {
+    value = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(value) || !value.every((p) => isCount(p) && p > 0)) return null;
+  return new Set(value as number[]);
 }
 
 /** Checks the session and options before anything is written. */
@@ -549,6 +642,63 @@ export function createAttemptRepository(deps: { readonly db: AppDatabase }): Att
         if (parsed.attempt !== null) summaries.push(parsed.attempt);
       }
       return { ok: true, attempts: summaries };
+    },
+
+    listScoredSimulations(examId) {
+      const query = db
+        .select({
+          id: attempts.id,
+          submittedAt: attempts.submittedAt,
+          scorePct: attempts.scorePct,
+          resultJson: attempts.resultJson,
+          // The unscored positions, read inside SQLite so the session JSON (with its option text)
+          // is never parsed in JavaScript (2g). A session without an items array gives null.
+          unscored: sql<
+            string | null
+          >`CASE WHEN json_type(${attempts.sessionJson}, '$.items') = 'array'
+            THEN (SELECT json_group_array(json_extract(item.value, '$.position'))
+                  FROM json_each(${attempts.sessionJson}, '$.items') AS item
+                  WHERE json_extract(item.value, '$.isPretest') = 1)
+            END`,
+        })
+        .from(attempts)
+        .where(
+          and(
+            eq(attempts.examId, examId),
+            eq(attempts.mode, 'simulation'),
+            inArray(attempts.status, ['submitted', 'expired_submitted']),
+            isNotNull(attempts.scorePct),
+          ),
+        )
+        .orderBy(asc(attempts.submittedAt), sql`rowid`);
+      let rows;
+      try {
+        rows = query.all();
+      } catch {
+        // SQLite refuses a session that is not JSON.
+        return failure('invalid_stored_data', 'a stored simulation is not valid');
+      }
+      const simulations: ScoredSimulation[] = [];
+      for (const row of rows) {
+        const result = parseProgressResult(row.resultJson ?? null);
+        const unscoredPositions = parseUnscoredPositions(row.unscored);
+        if (
+          result === undefined ||
+          unscoredPositions === null ||
+          !isEpochMs(row.submittedAt) ||
+          typeof row.scorePct !== 'number'
+        ) {
+          return failure('invalid_stored_data', 'a stored simulation is not valid');
+        }
+        simulations.push({
+          attemptId: row.id,
+          submittedAt: row.submittedAt,
+          scoreTenths: row.scorePct,
+          result,
+          unscoredPositions,
+        });
+      }
+      return { ok: true, simulations };
     },
 
     listScoredResults(examId) {

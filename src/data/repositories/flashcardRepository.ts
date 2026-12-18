@@ -1,13 +1,20 @@
 import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
-import { contentIdSchema, formatZodIssues, slugSchema } from '@/config/schemas/common';
+import {
+  CONTENT_ID_PATTERN,
+  contentIdSchema,
+  formatZodIssues,
+  slugSchema,
+} from '@/config/schemas/common';
 import type { ExamConfig } from '@/config/schemas/examConfig';
 import {
   flashcardSchema,
   validateFlashcardsForExam,
   type Flashcard,
 } from '@/config/schemas/flashcard';
+
+import type { CardReview } from '@/engine';
 
 import type { AppDatabase } from '../db/database';
 import {
@@ -57,6 +64,10 @@ export interface PersonalCard {
 
 const epochMs = z.number().refine(isEpochMs, 'must be epoch milliseconds');
 
+/** The same UUID rule as z.uuid() (listCardReviews checks without building a zod object). */
+const UUID_PATTERN = z.regexes.uuid();
+const RATINGS: ReadonlySet<string> = new Set(FLASHCARD_RATINGS);
+
 export const flashcardReviewSchema = z.strictObject({
   id: z.uuid('must be a UUID'),
   examId: slugSchema,
@@ -95,6 +106,18 @@ export interface FlashcardRepository {
   listReviews(
     examId: string,
   ): Ok<{ readonly reviews: readonly FlashcardReview[] }> | FlashcardRepoFailure;
+  /**
+   * The card, rating and time of every review of an exam, oldest first: what Leitner scheduling
+   * reads (D52). Checks just those fields, faster than listReviews (PROMPT 017, 2g).
+   */
+  listCardReviews(
+    examId: string,
+  ): Ok<{ readonly reviews: readonly CardReview[] }> | FlashcardRepoFailure;
+  /**
+   * When each review of an exam was given (epoch ms), oldest first (PROMPT 017: Progress
+   * activity and streak, which need nothing else).
+   */
+  listReviewTimes(examId: string): Ok<{ readonly times: readonly number[] }> | FlashcardRepoFailure;
   insertPersonalCard(card: PersonalCard): Ok<object> | FlashcardRepoFailure;
   /** Deletes one personal card of an exam; `deleted` is false when there was none. */
   deletePersonalCard(
@@ -266,6 +289,49 @@ export function createFlashcardRepository({ db }: { db: AppDatabase }): Flashcar
         reviews.push(parsed.data);
       }
       return { ok: true, reviews };
+    },
+
+    listCardReviews(examId) {
+      const read = guarded(() =>
+        db
+          .select({
+            cardId: flashcardReviews.cardId,
+            rating: flashcardReviews.rating,
+            reviewedAt: flashcardReviews.reviewedAt,
+          })
+          .from(flashcardReviews)
+          .where(eq(flashcardReviews.examId, examId))
+          .orderBy(asc(flashcardReviews.reviewedAt), sql`rowid`)
+          .all(),
+      );
+      if (!Array.isArray(read)) return read;
+      for (const row of read) {
+        const cardOk = CONTENT_ID_PATTERN.test(row.cardId) || UUID_PATTERN.test(row.cardId);
+        if (!cardOk || !RATINGS.has(row.rating) || !isEpochMs(row.reviewedAt)) {
+          return failure('invalid_stored_data', 'a stored flashcard review is not valid');
+        }
+      }
+      return { ok: true, reviews: read };
+    },
+
+    listReviewTimes(examId) {
+      const read = guarded(() =>
+        db
+          .select({ reviewedAt: flashcardReviews.reviewedAt })
+          .from(flashcardReviews)
+          .where(eq(flashcardReviews.examId, examId))
+          .orderBy(asc(flashcardReviews.reviewedAt), sql`rowid`)
+          .all(),
+      );
+      if (!Array.isArray(read)) return read;
+      const times: number[] = [];
+      for (const row of read) {
+        if (!isEpochMs(row.reviewedAt)) {
+          return failure('invalid_stored_data', 'a stored flashcard review is not valid');
+        }
+        times.push(row.reviewedAt);
+      }
+      return { ok: true, times };
     },
 
     insertPersonalCard(card) {

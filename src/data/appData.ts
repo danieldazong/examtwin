@@ -16,6 +16,7 @@ import type { AccessPolicy } from './services/accessPolicy';
 import { createExamSessionService, type ExamSessionService } from './services/examSessionService';
 import { createFlashcardService, type FlashcardService } from './services/flashcardService';
 import { createPracticeService, type PracticeService } from './services/practiceService';
+import { createProgressService, type ProgressService } from './services/progressService';
 
 /** What the data layer needs from the app to build its repositories and services. */
 export interface AppDataDeps {
@@ -49,6 +50,8 @@ export interface AppData {
   readonly practice: PracticeService;
   /** Flashcard decks, study sessions, the free card limit and My cards (PROMPT 016). */
   readonly flashcards: FlashcardService;
+  /** The Progress tab's data and the study streak, derived from stored activity (PROMPT 017). */
+  readonly progress: ProgressService;
   /** Load and remove development content (D33). Null outside development builds. */
   readonly devContent: DevContentService | null;
 }
@@ -76,6 +79,15 @@ export function createAppData(db: AppDatabase, deps: AppDataDeps): AppData {
     sessions,
     calendar: deps.calendar,
   });
+  const flashcards = createFlashcardService({
+    db,
+    clock: deps.clock,
+    newId: deps.newId,
+    getExamConfig: deps.getExamConfig,
+    accessPolicy: deps.accessPolicy,
+    practice,
+    calendar: deps.calendar,
+  });
   return {
     userExams: createUserExamRepository({ db }),
     attempts: createAttemptRepository({ db }),
@@ -87,13 +99,13 @@ export function createAppData(db: AppDatabase, deps: AppDataDeps): AppData {
     outbox: createOutboxRepository({ db }),
     sessions,
     practice,
-    flashcards: createFlashcardService({
+    flashcards,
+    progress: createProgressService({
       db,
       clock: deps.clock,
-      newId: deps.newId,
       getExamConfig: deps.getExamConfig,
-      accessPolicy: deps.accessPolicy,
-      practice,
+      sessions,
+      flashcards,
       calendar: deps.calendar,
     }),
     devContent:

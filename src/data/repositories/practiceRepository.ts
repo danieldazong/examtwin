@@ -70,6 +70,20 @@ export interface PracticeRepository {
     source: PracticeSource,
     window: TimeWindow,
   ): { readonly ok: true; readonly answer: PracticeAnswer | null } | PracticeFailure;
+  /**
+   * Every logged answer of an exam (question, correct or not, when), oldest first, every source
+   * (PROMPT 017: Progress mastery, activity and streak).
+   */
+  listAnswerFacts(examId: string):
+    | {
+        readonly ok: true;
+        readonly answers: readonly {
+          readonly questionId: string;
+          readonly isCorrect: boolean;
+          readonly answeredAt: number;
+        }[];
+      }
+    | PracticeFailure;
   /** Times seen, times correct, last seen and last result of every logged question of an exam. */
   statsByQuestion(
     examId: string,
@@ -153,6 +167,25 @@ export function createPracticeRepository({ db }: { db: AppDatabase }): PracticeR
       if (row === undefined) return { ok: true, answer: null };
       const parsed = parseRow(row);
       return isFailure(parsed) ? parsed : { ok: true, answer: parsed };
+    },
+
+    listAnswerFacts(examId) {
+      const rows = db
+        .select({
+          questionId: practiceAnswers.questionId,
+          isCorrect: practiceAnswers.isCorrect,
+          answeredAt: practiceAnswers.answeredAt,
+        })
+        .from(practiceAnswers)
+        .where(eq(practiceAnswers.examId, examId))
+        .orderBy(asc(practiceAnswers.answeredAt), sql`rowid`)
+        .all();
+      for (const row of rows) {
+        if (typeof row.isCorrect !== 'boolean' || !isEpochMs(row.answeredAt)) {
+          return failure('invalid_stored_data', 'a stored practice answer is not valid');
+        }
+      }
+      return { ok: true, answers: rows };
     },
 
     statsByQuestion(examId) {

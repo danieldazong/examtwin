@@ -105,3 +105,14 @@ export {
   type FlashcardRating,
   type LocalDateOf,
 } from './leitner';
+export {
+  ACTIVITY_DAYS,
+  lastDays,
+  MASTERY_MIN_ANSWERED,
+  MASTERY_WINDOW_DAYS,
+  masteryOf,
+  masteryWindowStart,
+  streakDays,
+  TREND_SIMULATIONS,
+  type Mastery,
+} from './progress';

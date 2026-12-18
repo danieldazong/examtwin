@@ -273,6 +273,23 @@ describe('free limit (D53)', () => {
   });
 });
 
+describe('stored reviews that are not valid (PROMPT 017: the lighter review read)', () => {
+  it('refuses a review with an impossible time or card id, as before', async () => {
+    const t = await setup();
+    const [card] = session(t, MEDS);
+    ok(t.app.flashcards.rate('ptce', MEDS, card!.id, 'good'));
+    t.raw.run('UPDATE flashcard_reviews SET reviewed_at = -1');
+    expect(t.app.flashcards.decks('ptce')).toMatchObject({
+      ok: false,
+      error: { code: 'invalid_stored_data' },
+    });
+    t.raw.run('UPDATE flashcard_reviews SET reviewed_at = ?, card_id = ?', [NOW, 'not an id']);
+    expect(t.app.flashcards.buildSession('ptce', MEDS)).toMatchObject({
+      error: { code: 'invalid_stored_data' },
+    });
+  });
+});
+
 describe('My cards (D54)', () => {
   const Q1 = 'PTCE-MED-D001';
   const Q2 = 'PTCE-SAF-D001';

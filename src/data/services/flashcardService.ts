@@ -270,7 +270,7 @@ export function createFlashcardService(deps: FlashcardServiceDeps): FlashcardSer
   }
 
   function progressOf(exam: ExamConfig): Map<string, CardProgress> | FlashcardFailure {
-    const logged = repo.listReviews(exam.id);
+    const logged = repo.listCardReviews(exam.id);
     if (!logged.ok) return fail('invalid_stored_data', logged.error.message);
     return deriveProgress(logged.reviews, calendar.isoDate);
   }
