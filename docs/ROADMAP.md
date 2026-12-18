@@ -44,7 +44,8 @@ M4 is complete: PROMPT 014 was approved and merged at f4d7470 on 2026-12-18.
 
 PROMPT 015 was approved and merged at ab4a606 on 2026-12-18. PROMPT 016 (flashcards) was approved and merged
 at 96f97b1 on 2026-12-18. PROMPT 017 (Progress, streak, Home domain bars) was approved and merged at 9d7c436 on 2026-12-18.
-PROMPT 018 (Today's plan, Avg pace, M5 close) is in progress. The M5 owner phone check is done once,
+PROMPT 018 (Today's plan, Avg pace, M5 close) is built on its branch and awaiting review. M5 is
+complete once the M5 owner phone check (TESTING.md) passes and PROMPT 018 is merged. The M5 owner phone check is done once,
 at the end of the milestone (PROMPT 018), under the merge process of 2026-12-18 (CLAUDE.md). It
 also re-confirms keep-awake on the exam screen in production mode.
 

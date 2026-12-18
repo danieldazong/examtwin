@@ -1005,3 +1005,96 @@ Flashcards (PROMPT 017, step 1):
 - New, not in any design: "See cards" on the My cards deck, the My cards list (each card's front
   with Remove and a confirmation), and "Remove card" in a My cards study session (with a
   confirmation; the next card shows).
+
+## D58. Avg pace on Progress (provisional)
+
+- Date: 2026-12-18. Status: Proposed in PROMPT 018 (provisional); built in PROMPT 018. Awaiting
+  the owner's review.
+- Decision: Avg pace is total time used ÷ total questions answered over the last 3 submitted
+  simulations, oldest to newest, skipping any with 0 answered (so the 3 counted all have answers).
+  Abandoned and in-progress attempts never count. Time used is the stored result's `timeUsedMs`
+  (submit time minus start time, never more than the limit). The value is whole seconds per
+  question, rounded half up with integer maths (as D16), shown as "1 min 20 s", "48 s" or "2 min".
+  "Not enough data" when no submitted simulation has answers.
+- The exam pace is the exam's `minutes` ÷ `totalQuestions` from config, the same rounding: the PTCE
+  dev config gives 73 s, "Exam pace: 1 min 13 s".
+- When the average is more than the exam pace (in whole seconds), "Slower than exam pace" shows in
+  words; there is no colour cue. At or under the exam pace nothing extra shows.
+- Why: a simulation-level average (owner, PROMPT 018 text) reflects real exam pacing; per-question
+  times are not stored. Total ÷ total weights each simulation by its answers, so a short attempt
+  with few answers cannot swing it.
+- Rules live in `src/engine/progress.ts` (`averagePaceSeconds`, `examPaceSeconds`,
+  `PACE_SIMULATIONS = 3`).
+
+## D59. Today's plan (F13, provisional)
+
+- Date: 2026-12-18. Status: Proposed in PROMPT 018 (provisional); built in PROMPT 018. Awaiting
+  the owner's review.
+- Decision: a Home card with up to 4 items, derived each time Home opens from what is stored;
+  nothing about the plan is saved, so its ticks reset at local midnight by themselves (D29). Items
+  tick automatically; the card shows "x of y done" and a ring with the same share. No
+  notifications.
+- Items, in order, shown only when they apply:
+  1. "Finish Simulation N": a simulation is in progress. Opens it. Never ticked: it disappears once
+     submitted.
+  2. "Take Simulation N": none in progress, one can be started (installed and allowed by the access
+     policy), and none was submitted in the last 7 local days, today included (3 days when the exam
+     is 14 days away or fewer, today counting as 0). The window is judged as it stood at the start
+     of today (submissions before today), so a submission today ticks the item rather than hiding
+     it. N is the lowest startable simulation not yet completed, otherwise the lowest startable.
+     When one was submitted today, N names that simulation. Opens its Intro.
+  3. "Practise N questions in {domain}": the focus domain is the weakest by D56 (lowest mastery
+     among domains with enough data, even if only one has data; ties go to the larger exam weight,
+     then config order). With no domain having enough data, the largest exam weight (the config's
+     `scored` count; ties in config order). N is the policy's daily practice limit for free users
+     (the config's `freeTier.dailyPracticeQuestions`, 10 for the PTCE); with no limit (full
+     access) 20, or 30 when the exam is 14 days away or fewer. Done when N practice answers were
+     checked today, any domain (the Question of the Day does not count, as for the free limit).
+     Opens a practice set of that domain: the smallest offered size (5, 10, 20) that covers what
+     is left today, 20 at most, or 10 once done.
+  4. "Review your due flashcards (x)": shown when any card the user may study was due at the start
+     of today (each card's box worked out from reviews before today). x is that count, capped at 20. Done when every one of them has been reviewed today, or 20 reviews were given today. A new
+     card first rated Again today is due now but was not due at the start of today, so it does not
+     show the item. Opens the Flashcards tab.
+- Since items 1 and 2 never show together, the card shows at most 3 items today; the cap of 4
+  stays as the rule.
+- When today's Question of the Day is unanswered, a small line under the items points to it ("Answer
+  today's Question of the Day above."); it is not an item.
+- Exam date: none set: the plan plus a "Set your exam date" text button to Settings. Passed: "Your
+  exam date has passed. Update it in Settings." and the plan continues (with the 7-day rule and
+  20 questions, as for no date). Upcoming: "Based on your exam date" (design/home).
+- A read that fails hides the card; the rest of Home still shows.
+- Rules: `src/engine/todayPlan.ts` (pure, constants `PLAN_*`); facts: `flashcards.dueToday`,
+  `progress.simulationDays` (the last 100 submissions are scanned for the latest day before
+  today), `practice.dailyUsage`, Home's mastery read and the simulation catalog.
+
+## PROMPT 018 design differences
+
+Status: awaiting the owner's review.
+
+Home (`design/home/code.html`, "Today's plan"):
+
+- As designed: the small accent ring with its value in text in the middle, "Today's plan" and a
+  count on the right, "Based on your exam date" under the title.
+- Different: the ring and count are items done ("1 of 3 done", ring "33%") instead of questions
+  ("12 of 25 questions"), following the PROMPT 018 text.
+- New, not in the design: the item rows under a hairline divider (an open circle, or a green tick
+  with "Done" in words, then the text and a chevron; each row opens where the item is done); the
+  "Set your exam date" text button and the passed-date note in place of "Based on your exam date";
+  the Question of the Day line.
+- Placement: after the Question of the Day card and before the readiness card, as in the design.
+  The design puts the plan above the Continue hero card; the Continue card stays first, as built
+  in PROMPT 013.
+
+Progress (`design/progress/code.html`):
+
+- The design's third stat returns: value "1 min 20 s" (the design shows "66 sec"; the format is
+  the PROMPT 018 text) with the label "Avg pace per question" (design: "Avg pace"), or "Not enough
+  data".
+- New: under the stats row, "Exam pace: 1 min 13 s", and "Slower than exam pace" when it applies.
+
+Exam picker (`design/exam_picker/code.html`): the hint "We'll set a daily study goal for you."
+returns after "N days away.", as designed.
+
+Diagnostics (developer only, no design): a new row "JSON functions (json_each) and SQLite version"
+with PASS or FAIL and the version ("SQLite 3.x.y").

@@ -585,8 +585,33 @@ progressService (src/data/services/progressService.ts), in AppData as `progress`
 screens   src/screens/progress: progressData.ts (pure helpers), ProgressScreen (tab),
           ProgressTopicsScreen (/progress/topics/DOMAIN); charts are plain Views with a text
           alternative. Home: domain mini bars on the readiness card, the streak on the QOTD card.
-timing    20 simulations, 2,000 answers and 5,000 reviews: about 70 ms alone in Jest on the
-          development PC, 86 to 279 ms during full parallel runs (limit 300 ms on the median of three, 2g).
+timing    20 simulations, 2,000 answers and 5,000 reviews: measured by `npm run bench` (PROMPT
+          018, outside check and CI); the suite keeps a 1,000 ms guard. Numbers in TESTING.md.
+```
+
+### Today's plan, Avg pace and the JSON check (PROMPT 018)
+
+```
+Avg pace  engine progress.ts: averagePaceSeconds (last 3 submitted simulations with answers,
+          total time ÷ total answered, whole seconds, D58), examPaceSeconds (config minutes ÷
+          totalQuestions). attempts.listScoredSimulations now also reads the stored timeUsedMs.
+          progress.progress returns pace { averageSeconds, examSeconds }; ProgressScreen shows it.
+Today's   engine todayPlan.ts (pure, D59): todayPlan(input) gives the items in order with done
+plan      flags; focusDomain, practiceGoal, simulationGapDays, PLAN_* constants.
+          facts   progress.simulationDays: today, latest submission day before today, latest
+                  attempt submitted today (injected calendar, D29)
+                  flashcards.dueToday: cards due at the start of today, how many are left,
+                  reviews today (Leitner over reviews before today)
+                  practice.dailyUsage: the free limit (null with full access) and answers today
+                  progress.homeSummary (mastery) and the simulation catalog (active, installed,
+                  allowed, completed)
+          screens src/screens/home/todayPlanData.ts (loadTodayPlan, texts, where each item
+                  opens), TodayPlanCard.tsx; loadHome adds plan (null hides the card).
+          Nothing is stored: Home derives the plan on every focus.
+JSON      Diagnostics (src/data/diagnostics.ts): the "json" check runs
+check     SELECT value FROM json_each('[1,2,3]') and sqlite_version(); PASS shows "SQLite x.y.z".
+bench     npm run bench (bench/progress.bench.ts, jest --runInBand, own --testMatch): median and
+          range of the Progress build and the Leitner reads; never part of npm run check or CI.
 ```
 
 ### Results, answer review and Home cards (PROMPT 013)

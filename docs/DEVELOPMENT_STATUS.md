@@ -1,8 +1,15 @@
 # Development status
 
 - Current milestone: M5 Study features (PROMPT 015 to 018). PROMPT 018 (Today's plan, Avg pace,
-  reliable performance testing, the Diagnostics JSON check, the M5 phone-check list) is in
-  progress on `prompt-018-todays-plan`.
+  reliable performance testing, the Diagnostics JSON check, the M5 phone-check list) is built on
+  `prompt-018-todays-plan` and pushed, awaiting the review. D58 (Avg pace) and D59 (Today's
+  plan) are provisional and awaiting the owner. M5 closes with the owner's M5 phone check
+  (TESTING.md, "M5 phone check") and the merge of PROMPT 018.
+- PROMPT 018 performance testing: precise timing moved to `npm run bench` (not in check or CI);
+  the suite keeps 1,000 ms guards. Bench on the development PC: 72 / 26 / 22 ms (Progress /
+  decks / session medians) at step 1; 164 / 56 / 43 ms on the branch head later the same day,
+  when the step 1 code re-measured at the same time gave 175 / 91 / 67 ms, so the difference is
+  the machine's state, not the code. Details in TESTING.md.
 - PROMPT 017 (Progress, streak, Home domain bars) was approved and merged to `main` by
   fast-forward at 9d7c436. The owner's merge instruction, recorded exactly as written: "PROMPT 017
   approved, CI green, merge it".
@@ -52,8 +59,10 @@
   strict premium rule confirmed (D25): a question in a premium form the user cannot open is never
   offered to a free user. New D50 (content plan, M7). Deferred: a 30-question premium practice set
   (M8) and the Question of the Day streak badge (PROMPT 017).
-- Keep-awake note: the owner will re-confirm in the M5 phone check (PROMPT 018) that the exam
-  screen stays on in production mode. If that check fails, the PROMPT 014 record is corrected then.
+- Keep-awake note: the owner will re-confirm in the M5 phone check (PROMPT 018, steps 19 to 22 of
+  the list in TESTING.md) that the exam screen stays on in production mode and that Practice,
+  Flashcards, Progress and Home dim and lock. If that check fails, the PROMPT 014 record is
+  corrected then.
 - New merge process (owner decision, 2026-12-18), in CLAUDE.md: a prompt branch merges when the
   reviewer has approved the report and the owner confirms green CI on the branch head. One
   thorough owner phone check happens at the end of each milestone (M5: PROMPT 018) instead of one
@@ -437,6 +446,8 @@ Still open:
 
 ## Pending owner decisions
 
+- PROMPT 018 (awaiting the owner): D58 (Avg pace), D59 (Today's plan) and the PROMPT 018 design
+  differences (plan card items and counts, Avg pace label and exam-pace line).
 - PROMPT 017 decisions (D56, D57, design differences, deviations): approved on 2026-12-18.
 
 - PROMPT 016 decisions (D51 to D54, design differences): approved on 2026-12-18. Whether real
@@ -457,4 +468,4 @@ Still open:
 - PROMPT 010 additions to confirm: the exam body line on each picker card (PRD 170), the back
   button in the picker's change mode, the exam `fullName` and field `brandIcon` config keys, and
   Settings' provisional layout.
-- The picker's "We'll set a daily study goal for you" sentence: resolved by the owner in PROMPT 011. It returns when F13 "Today's plan" ships (M5).
+- The picker's "We'll set a daily study goal for you" sentence: resolved by the owner in PROMPT 011. It returned with F13 "Today's plan" in PROMPT 018.

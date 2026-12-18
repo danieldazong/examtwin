@@ -5,6 +5,24 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added (PROMPT 018)
+
+- Today's plan on Home (F13, D59, provisional): up to 4 items derived each time Home opens
+  (finish or take a simulation, practise in the focus domain, review due flashcards), ticked
+  automatically with "x of y done"; a line to the unanswered Question of the Day; "Set your exam
+  date" when there is none, and a note when it has passed.
+- Avg pace on Progress (D58, provisional): seconds per question over the last 3 submitted
+  simulations next to the exam pace, with "Slower than exam pace" in words.
+- Diagnostics: a JSON functions check (`json_each`) with the SQLite version.
+- The exam picker's hint "We'll set a daily study goal for you." returns.
+- `npm run bench`: medians and ranges of the Progress build and the Leitner reads, outside
+  `npm run check` and CI.
+
+### Changed (PROMPT 018)
+
+- The Progress and Leitner timing assertions in the test suite are loose 1,000 ms guards; precise
+  timing moved to `npm run bench`.
+
 ### Added
 
 - Progress tab (PROMPT 017): readiness (D41) with a trend of up to 10 simulation scores, Questions

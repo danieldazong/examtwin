@@ -740,6 +740,125 @@ Maestro (moved to M10) and SQL tests are not set up yet.
   add the numbers to the table below.
 - **Results (development PC, i5-8250U, 7.9 GB RAM; median and range over 15 runs):**
 
-  | Date       | Commit             | Progress build   | Decks (Leitner)  | Session (Leitner) |
-  | ---------- | ------------------ | ---------------- | ---------------- | ----------------- |
-  | 2026-12-18 | PROMPT 018, step 1 | 72 ms (70 to 77) | 26 ms (25 to 28) | 22 ms (20 to 51)  |
+  | Date       | Commit                    | Progress build      | Decks (Leitner)  | Session (Leitner) |
+  | ---------- | ------------------------- | ------------------- | ---------------- | ----------------- |
+  | 2026-12-18 | PROMPT 018, step 1        | 72 ms (70 to 77)    | 26 ms (25 to 28) | 22 ms (20 to 51)  |
+  | 2026-12-18 | PROMPT 018 head (ebbdac4) | 164 ms (154 to 190) | 56 ms (52 to 84) | 43 ms (41 to 48)  |
+  | 2026-12-18 | step 1 code, re-run then  | 175 ms (156 to 246) | 91 ms (70 to 96) | 67 ms (42 to 75)  |
+
+  The two later rows were measured one after the other, a few hours after the first: the step 1
+  code itself was as slow then, so the rise is the machine's state (temperature or background
+  work), not the PROMPT 018 code. This is why the numbers are read as a range and only a 1,000 ms
+  guard runs in the suite. Logs: `.logs/bench-018-*.log` (not committed).
+
+## Today's plan, Avg pace and Diagnostics tests (PROMPT 018)
+
+- **Avg pace (D58):** `src/engine/__tests__/progress.test.ts`: null with no simulation or none
+  with answers, total ÷ total (not an average of averages), the last 3 only, 0-answered skipped,
+  rounding half up to whole seconds with integer maths, the exam pace from minutes and questions.
+  `test/data/progressService.test.ts`: config exam pace, the last 3 submitted with abandoned, in
+  progress and 0-answered left out, a partly answered simulation, a stored time used that is not
+  valid. `test/app/progress.test.tsx`: "Not enough data", "Exam pace: 1 min 13 s", a slower pace
+  in words, no cue at or under the exam pace.
+- **Today's plan (D59):** `src/engine/__tests__/todayPlan.test.ts`: the order; Finish replacing
+  Take; the 7-day window and its edge (6 and 7 days before); 3 days within 14 days of the exam (14,
+  15, today, a passed date); nothing startable; N's choice; done when submitted today naming that
+  simulation; the focus domain, its ties and the weight fallback; free 10 against full access 20
+  or 30; practice done at N answers; flashcards hidden, capped at 20, done when all reviewed or
+  after 20 reviews. `test/data/flashcardService.test.ts` ("today's plan: due cards") and
+  `test/data/progressService.test.ts` ("simulation days"): due at the start of today, Again
+  today, local midnight, locked cards, a time-zone shift, abandoned attempts, invalid exam and
+  clock. `test/app/todayPlan.test.tsx`: the card on the first day, opening the practice set and
+  the Intro, the QOTD line, ticks after 10 answers and a submission, the reset at local midnight
+  and the 7-day return, Finish opening the exam, full access 20 and 30 with the 3-day rule, due
+  flashcards ticking and opening Flashcards, no date with the Settings link, a passed date.
+- **Picker hint:** `test/app/routingAndPicker.test.tsx` checks the full hint text for today, 1
+  day and 23 days.
+- **Diagnostics JSON check:** `test/data/diagnostics.test.ts`: PASS with the real version, FAIL
+  when `json_each` is missing (the version still shown), FAIL with what it read for wrong values,
+  FAIL without a version when `sqlite_version()` fails; skipped when the database cannot open.
+  `test/app/diagnostics.test.tsx`: the row, its PASS and its FAIL with the reason and version.
+
+## M5 phone check (PROMPTs 015 to 018)
+
+One thorough check closes M5 (merge process of 2026-12-18). Use the iPhone with Expo Go and the
+`prompt-018-todays-plan` branch (or `main` after the merge). 📷 marks a screenshot to send back.
+Steps 1 to 18 run in development mode; steps 19 to 22 need production mode.
+
+Setup and Diagnostics
+
+1. On the PC: `git fetch`, check out the branch, `npx.cmd expo start`, open the app in Expo Go.
+   No new packages are needed.
+2. Settings > Developer > Reset local data, then Load development content: "Loaded 90 questions,
+   1 form and 90 flashcards".
+3. Settings > Developer > Diagnostics: all 8 checks PASS, including "JSON functions (json_each)
+   and SQLite version" with "SQLite 3.x.y" under it. 📷 Write down the version.
+
+Exam picker and Today's plan
+
+4. Tap the exam pill, pick PTCE, choose a date about 3 weeks away: the hint reads "N days away.
+   We'll set a daily study goal for you." 📷 Continue.
+5. Home: the Today's plan card shows "0 of 2 done", "Based on your exam date", "Take Simulation 1",
+   "Practise 10 questions in Medications" and "Answer today's Question of the Day above." 📷
+
+Question of the Day and streak
+
+6. Answer the Question of the Day: right or wrong with the explanation, "Answered today" and a
+   "1-day streak" badge. The plan's Question of the Day line is gone.
+
+Practice and the free limit
+
+7. Tap "Practise 10 questions in Medications": a Medications set of 10. Answer all 10 (Check
+   after each).
+8. Back on Home: the practice row shows a tick and "Done"; the card says "1 of 2 done". 📷
+9. Practice tab: the free daily limit card "You've used today's 10 free questions" with "More free
+   questions at midnight, in …".
+
+Flashcards
+
+10. Flashcards tab: four domain decks and My cards with counts in words; Medications shows "10
+    more cards with Premium". Study a Medications session: Show answer, rate Again, Good and Easy.
+11. Add a question to My cards (from a practice answer). Flashcards > My cards > See cards: the
+    card is listed; Remove asks first and removes it. Add one again, study My cards, and use Remove
+    card in the session (asks first; the next card shows).
+
+Simulation, Home and Progress
+
+12. On Home tap "Take Simulation 1": the Intro opens. Start, answer a few questions, leave with
+    the back control. Home shows the Continue card and the plan's first row "Finish Simulation 1".
+13. Tap "Finish Simulation 1", finish and submit. Back on Home: "Take Simulation 1" shows a tick
+    and "Done"; the readiness card shows four domain mini bars (values in text, "Not enough data"
+    under 5 answers). The practice row may now name the weakest domain. 📷
+14. Progress tab: readiness, the "Simulation scores" bar, Questions done, To exam, "Avg pace per
+    question" with a value like "1 min 20 s" (or "28 s"), "Exam pace: 1 min 13 s", and "Slower
+    than exam pace" only when slower. 📷
+15. Domain Mastery: values in text, "Weakest" in words when one domain is lowest; tap a domain:
+    its provisional topics; Back returns.
+16. "Last 7 days": today's bar with "questions · cards" in text and the streak badge; the
+    Flashcards card with New, Learning and Mastered.
+
+Exam date states
+
+17. Settings: clear the exam date. Home: the plan shows "Set your exam date" instead of "Based on
+    your exam date"; tapping it opens Settings. Set the date again. (A passed date cannot be chosen
+    in the app; that state is covered by tests.)
+18. Optional, the next morning: open Home before studying: the ticks have reset ("0 of N done").
+
+Keep-awake in production mode (settles the PROMPT 014 record)
+
+19. Stop Metro (Ctrl+C) and run `npx.cmd expo start --no-dev --minify`; reload the app. Make sure
+    the phone's Auto-Lock is set (for example 30 seconds).
+20. Start Simulation 1 again (or resume one) and leave the phone untouched past the Auto-Lock time:
+    the screen stays on.
+21. Leave the exam. On Home, wait past the Auto-Lock time: the screen dims and locks.
+22. Do the same on Practice, Flashcards and Progress: each dims and locks.
+
+Bench and report
+
+23. On the PC, close other heavy programs and run `npm run bench`. Copy the three lines
+    ("Progress build", "Flashcard decks", "Flashcard session build").
+24. Send back: PASS or FAIL for each step (with what was seen for any FAIL), the 📷 screenshots,
+    the SQLite version and the bench lines. They are recorded in DEVELOPMENT_STATUS.md and in the
+    bench table above.
+25. If keep-awake (steps 20 to 22) fails, say so: the PROMPT 014 keep-awake record is corrected
+    then.
