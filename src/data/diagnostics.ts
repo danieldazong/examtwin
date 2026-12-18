@@ -22,6 +22,7 @@ export const DIAGNOSTIC_CHECK_IDS = [
   'foreign_keys',
   'journal_mode',
   'tables',
+  'json',
   'round_trip',
 ] as const;
 
@@ -147,6 +148,36 @@ function checkTables(db: AppDatabase): DiagnosticResult {
   }
 }
 
+/** The JSON array the JSON check expands; its values, in order, are the expected result. */
+const JSON_CHECK_VALUES = [1, 2, 3] as const;
+
+/**
+ * PROMPT 018 (step 2): Progress reads unscored positions with SQLite's JSON functions
+ * (`json_each`, PROMPT 017). This runs a small `json_each` query on the phone's own SQLite and
+ * reports the SQLite version, so a phone without JSON support shows FAIL here first.
+ */
+function checkJson(db: AppDatabase): DiagnosticResult {
+  let version: string;
+  try {
+    const row = db.get<{ version: unknown }>(sql`SELECT sqlite_version() AS version`);
+    version = `SQLite ${String(row?.version ?? '')}`;
+  } catch {
+    return result('json', false, 'query_failed');
+  }
+  try {
+    const values = db
+      .all<{ value: unknown }>(
+        sql`SELECT value FROM json_each(${JSON.stringify(JSON_CHECK_VALUES)}) ORDER BY key`,
+      )
+      .map((row) => Number(row.value));
+    return sameRows(values, JSON_CHECK_VALUES)
+      ? result('json', true, 'ok', version)
+      : result('json', false, 'unexpected_value', `${values.join(', ')} (${version})`);
+  } catch {
+    return result('json', false, 'query_failed', version);
+  }
+}
+
 function sameRows(a: readonly unknown[], b: readonly unknown[]): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
@@ -189,6 +220,7 @@ const DATABASE_CHECKS: readonly DiagnosticCheckId[] = [
   'foreign_keys',
   'journal_mode',
   'tables',
+  'json',
   'round_trip',
 ];
 
@@ -212,6 +244,7 @@ export async function runDiagnostics(deps: DiagnosticsDeps): Promise<readonly Di
     checkPragma(db, 'foreign_keys', '1'),
     checkPragma(db, 'journal_mode', deps.expectedJournalMode),
     checkTables(db),
+    checkJson(db),
     config.examId === null
       ? result('round_trip', false, 'skipped')
       : checkRoundTrip(db, config.examId, deps.clock()),

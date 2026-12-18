@@ -37,6 +37,7 @@ const ALL_PASS: readonly DiagnosticResult[] = [
   { id: 'foreign_keys', passed: true, reason: 'ok', detail: '1' },
   { id: 'journal_mode', passed: true, reason: 'ok', detail: 'wal' },
   { id: 'tables', passed: true, reason: 'ok', detail: '8' },
+  { id: 'json', passed: true, reason: 'ok', detail: 'SQLite 3.45.0' },
   { id: 'round_trip', passed: true, reason: 'ok', detail: 'ptce' },
 ];
 
@@ -75,8 +76,10 @@ describe('diagnostics route', () => {
     mockRunDiagnostics.mockResolvedValue(ALL_PASS);
     await renderDiagnostics();
     expect(await screen.findByText('All checks passed.')).toBeTruthy();
-    expect(screen.getAllByText('PASS')).toHaveLength(7);
+    expect(screen.getAllByText('PASS')).toHaveLength(8);
     expect(screen.getByText('0000_init, 0001_outbox_dedupe')).toBeTruthy();
+    expect(screen.getByText('JSON functions (json_each) and SQLite version')).toBeTruthy();
+    expect(screen.getByText('SQLite 3.45.0')).toBeTruthy();
     expect(mockRunDiagnostics).toHaveBeenCalledTimes(1);
   });
 
@@ -85,7 +88,7 @@ describe('diagnostics route', () => {
     mockRunDiagnostics.mockResolvedValue([
       ...ALL_PASS.slice(0, 5),
       { id: 'tables', passed: false, reason: 'tables_missing', detail: 'outbox' },
-      ALL_PASS[6]!,
+      ...ALL_PASS.slice(6),
     ]);
     await renderDiagnostics();
     expect(await screen.findByText('1 check failed.')).toBeTruthy();
@@ -102,6 +105,19 @@ describe('diagnostics route', () => {
     mockRunDiagnostics.mockRejectedValue(new Error('boom'));
     await renderDiagnostics();
     expect(await screen.findByText('The checks could not run.')).toBeTruthy();
+  });
+
+  it('shows a failed JSON check with its reason and the SQLite version', async () => {
+    globals.__DEV__ = true;
+    mockRunDiagnostics.mockResolvedValue([
+      ...ALL_PASS.slice(0, 6),
+      { id: 'json', passed: false, reason: 'query_failed', detail: 'SQLite 3.8.0' },
+      ...ALL_PASS.slice(7),
+    ]);
+    await renderDiagnostics();
+    expect(await screen.findByText('1 check failed.')).toBeTruthy();
+    expect(screen.getByTestId('check-json')).toBeTruthy();
+    expect(screen.getByText('The database query failed. SQLite 3.8.0')).toBeTruthy();
   });
 });
 

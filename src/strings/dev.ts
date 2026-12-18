@@ -76,6 +76,7 @@ export const devStrings = {
     foreign_keys: 'PRAGMA foreign_keys = 1',
     journal_mode: 'PRAGMA journal_mode = wal',
     tables: 'Expected tables present',
+    json: 'JSON functions (json_each) and SQLite version',
     round_trip: 'Write and read round trip',
   } satisfies Record<DiagnosticCheckId, string>,
   reasons: {
