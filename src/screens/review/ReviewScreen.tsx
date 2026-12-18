@@ -24,6 +24,7 @@ import type { AttemptResultItem } from '@/data/services/attemptResult';
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { AddToFlashcards } from '../flashcards/AddToFlashcards';
 import { useResultsRedirect } from '../results/ResultsScreen';
 import {
   domainName,
@@ -306,6 +307,7 @@ function ReviewDetail({
           {explanationText(question)}
         </Text>
       </Card>
+      <AddToFlashcards examId={state.exam.id} questionId={question.id} testID="review-add-card" />
     </ScrollView>
   );
 }

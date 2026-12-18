@@ -35,16 +35,19 @@ describe('tabs', () => {
       expect(button.props.accessibilityLabel).toBe(appStrings.tabs[tab]);
       expect(screen.getByText(appStrings.tabs[tab])).toBeTruthy();
     }
-    // Exams (PROMPT 011) and Practice (PROMPT 015) are built; the other tabs are still placeholders.
+    // Exams (PROMPT 011), Practice (PROMPT 015) and Flashcards (PROMPT 016) are built; Progress is
+    // still a placeholder.
     await fireEvent.press(screen.getByTestId('tab-button-exams'));
     expect(await screen.findByText(appStrings.exams.title)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('tab-button-practice'));
     expect(await screen.findByText(appStrings.practice.title)).toBeTruthy();
     expect(screen.queryByText('Practice by topic will appear here')).toBeNull();
-    for (const tab of ['flashcards', 'progress'] as const) {
-      await fireEvent.press(screen.getByTestId(`tab-button-${tab}`));
-      expect(await screen.findByText(appStrings.placeholders[tab])).toBeTruthy();
-    }
+    await fireEvent.press(screen.getByTestId('tab-button-flashcards'));
+    // The fake exam has no flashcards: the built tab shows its empty state.
+    expect(await screen.findByTestId('flashcards-empty')).toBeTruthy();
+    expect(screen.queryByText(appStrings.placeholders.flashcards)).toBeNull();
+    await fireEvent.press(screen.getByTestId('tab-button-progress'));
+    expect(await screen.findByText(appStrings.placeholders.progress)).toBeTruthy();
     expect(screen.queryByText('ExamTwin')).toBeNull();
   });
 });

@@ -50,6 +50,10 @@ export const ICONS = {
   backspace: 'backspace',
   'trending-up': 'trending-up',
   lightbulb: 'lightbulb-outline',
+  touch: 'touch-app',
+  'card-add': 'library-add',
+  'card-added': 'library-add-check',
+  'done-all': 'done-all',
 } as const;
 
 export type IconName = keyof typeof ICONS;
