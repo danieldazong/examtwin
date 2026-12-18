@@ -1,6 +1,29 @@
 # Development status
 
-- Current milestone: M4 Exam experience (PROMPT 011 to 014). PROMPT 012 (question screen, timer,
+- Current milestone: M5 Study features (PROMPT 015 to 018). PROMPT 015 (practice mode, Question
+  of the Day, free daily limit) is in progress on `prompt-015-practice-qotd`.
+- M4 Exam experience is complete. PROMPT 014 (full-journey test, keep-awake, polish) was approved
+  by the owner on 2026-12-18 and merged to `main` by fast-forward at f4d7470 (1226 tests in 71
+  suites; `npm run check` passed on main). Owner verification of PROMPT 014 on main, recorded
+  exactly as written:
+  - CI on f4d7470 (Actions tab, both jobs): GREEN
+  - iPhone check of PROMPT 014: PASSED (footer fits; See plans, Not downloaded once, fonts, Weakest
+    tie rule, single dividers confirmed; keep-awake checked in production mode with npx expo start
+    --no-dev --minify: screen stayed on during the exam and dimmed and locked on Home)
+
+  Correction: these lines replace the owner's earlier message of 2026-12-18 that keep-awake "could
+  not be verified on the phone" (Expo development mode keeps every screen awake) and was moved to
+  the M11 test-build checklist. Keep-awake (D44) is verified on the phone in production mode
+  (`--no-dev --minify`); a development build cannot test it.
+
+- Commit `22f5b83` stays as recorded (owner decision, 2026-12-18): no amend, no force-push. See
+  "Process (PROMPT 014)" under Known issues.
+- Commit rule added to CLAUDE.md (PROMPT 015): commit only after seeing `npm run check` finish
+  with exit code 0 in the same session for exactly the changes being committed; never while a
+  check runs, after a failed check, or without reading its result. It follows `d937b1d` (PROMPT
+  011, committed after only a Prettier check) and `22f5b83` (PROMPT 014, committed while its
+  check was still running and had failed).
+- M4 Exam experience (PROMPT 011 to 014). PROMPT 012 (question screen, timer,
   flags, calculator, review grid), PROMPT 012.1 (exit button, unsaved-exit warning, test timing)
   and PROMPT 012.2 (exam footer fit, migration data safety) were approved by the owner on
   2026-12-17 and merged to `main` by fast-forward at 1d3e969 (CI green, confirmed by the owner in
@@ -18,9 +41,8 @@
   "PROMPT 013 design differences" approved, including "Getting close", Back to Exams, the review
   list, Review plus Retake on completed rows and "Take Simulation 1" opening Simulation 1. The
   items left out are scheduled in ROADMAP. New decision D43 (content integrity, M7).
-- PROMPT 014 (full-journey test, keep-awake, polish; closes M4) is implemented on
-  `prompt-014-journey-keepawake-polish` and awaits the owner's review (not merged). M4 is complete
-  once it is approved and merged. Owner decisions on 2026-12-17: keep-awake approved
+- PROMPT 014 (full-journey test, keep-awake, polish; closes M4) was approved and merged at
+  f4d7470 on 2026-12-18 (see the top of this file). Owner decisions on 2026-12-17: keep-awake approved
   (D44); Maestro moves from M4 to M10, and M4 closes with a full-journey Jest test; the "Step 1 of
   2" counter is removed and the picker goes straight to Home.
 - Owner's iPhone check of PROMPT 012.1 (2026-12-17, about 393 pt wide). Passed: the header fits on
@@ -70,7 +92,7 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next prompt: M5, after the PROMPT 014 review.
+- Next prompt: PROMPT 016 (flashcards), after the PROMPT 015 review.
 - Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
   move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
 - Last updated: 2026-12-17

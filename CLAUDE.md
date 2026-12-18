@@ -45,6 +45,7 @@ Expo (latest stable SDK), React Native, TypeScript strict, Expo Router (src/app)
 
 ## Git rules
 - Small, focused commits with conventional messages (feat:, fix:, chore:, docs:, test:, ci:).
+- Commit only after you have seen npm run check finish with exit code 0 in this session for exactly the changes being committed. Never commit while a check is running, after a failed check, or without reading its result.
 - Never commit .env files, keys or certificates. Check "git status" before every commit.
 - Never force-push, rewrite history or touch production without the owner's explicit approval.
 - Each prompt is done on its own branch named prompt-XXX-short-title, created from an up-to-date main.
