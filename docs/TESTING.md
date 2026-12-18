@@ -751,6 +751,9 @@ Maestro (moved to M10) and SQL tests are not set up yet.
   work), not the PROMPT 018 code. This is why the numbers are read as a range and only a 1,000 ms
   guard runs in the suite. Logs: `.logs/bench-018-*.log` (not committed).
 
+  M5 milestone check (2026-12-18): the owner reported "M5 phone check passed" without the bench
+  lines, so no row is recorded for it. Add one when the numbers are sent.
+
 ## Today's plan, Avg pace and Diagnostics tests (PROMPT 018)
 
 - **Avg pace (D58):** `src/engine/__tests__/progress.test.ts`: null with no simulation or none

@@ -1,10 +1,23 @@
 # Development status
 
-- Current milestone: M5 Study features (PROMPT 015 to 018). PROMPT 018 (Today's plan, Avg pace,
-  reliable performance testing, the Diagnostics JSON check, the M5 phone-check list) is built on
-  `prompt-018-todays-plan` and pushed, awaiting the review. D58 (Avg pace) and D59 (Today's
-  plan) are provisional and awaiting the owner. M5 closes with the owner's M5 phone check
-  (TESTING.md, "M5 phone check") and the merge of PROMPT 018.
+- M5 Study features (PROMPT 015 to 018) is complete: PROMPT 018 is merged and the owner's M5
+  phone check passed on 2026-12-18. The next milestone (M6) has not started; it starts with the
+  next numbered prompt.
+- M5 phone check (TESTING.md, "M5 phone check", 25 steps), recorded exactly as the owner wrote
+  it: "M5 phone check passed".
+  - Not stated, so not recorded as checked step by step: which steps were run, the screenshots,
+    the SQLite version from Diagnostics, and the `npm run bench` lines (step 23). The bench table
+    in TESTING.md has no phone-check row until the owner sends them.
+  - Keep-awake (steps 19 to 22, production mode): covered by "passed" as stated, so the PROMPT 014
+    keep-awake record stands and needs no correction.
+- PROMPT 018 (Today's plan, Avg pace, bench, Diagnostics JSON check) was approved and merged to
+  `main` by fast-forward at 328787a. The owner's merge instruction, recorded exactly as written:
+  "PROMPT 018 approved, CI green, merge it".
+  - CI: green, as stated. The owner did not state the commit or the jobs.
+  - `npm run check` on main before the push: exit 0, 201 s, 1,489 tests in 87 suites.
+  - D58 and D59 and the PROMPT 018 design differences approved with the report, still
+    provisional. Open from the report: whether the plan card moves above the Continue card (it
+    stays below until the owner decides).
 - PROMPT 018 performance testing: precise timing moved to `npm run bench` (not in check or CI);
   the suite keeps 1,000 ms guards. Bench on the development PC: 72 / 26 / 22 ms (Progress /
   decks / session medians) at step 1; 164 / 56 / 43 ms on the branch head later the same day,
@@ -59,10 +72,8 @@
   strict premium rule confirmed (D25): a question in a premium form the user cannot open is never
   offered to a free user. New D50 (content plan, M7). Deferred: a 30-question premium practice set
   (M8) and the Question of the Day streak badge (PROMPT 017).
-- Keep-awake note: the owner will re-confirm in the M5 phone check (PROMPT 018, steps 19 to 22 of
-  the list in TESTING.md) that the exam screen stays on in production mode and that Practice,
-  Flashcards, Progress and Home dim and lock. If that check fails, the PROMPT 014 record is
-  corrected then.
+- Keep-awake note: settled by the M5 phone check (passed on 2026-12-18, steps 19 to 22 included
+  in the list): the PROMPT 014 record stands.
 - New merge process (owner decision, 2026-12-18), in CLAUDE.md: a prompt branch merges when the
   reviewer has approved the report and the owner confirms green CI on the branch head. One
   thorough owner phone check happens at the end of each milestone (M5: PROMPT 018) instead of one
@@ -158,8 +169,7 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next: the M5 owner phone check (list in TESTING.md) after the PROMPT 018 review; M5 is
-  complete once that check passes and PROMPT 018 is merged.
+- Next: the first M6 prompt, when the owner sends it. M5 is complete (2026-12-18).
 - Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
   move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
 - Last updated: 2026-12-18
@@ -446,8 +456,8 @@ Still open:
 
 ## Pending owner decisions
 
-- PROMPT 018 (awaiting the owner): D58 (Avg pace), D59 (Today's plan) and the PROMPT 018 design
-  differences (plan card items and counts, Avg pace label and exam-pace line).
+- PROMPT 018 decisions (D58, D59, design differences): approved with the report on 2026-12-18.
+  Still open: whether Home's plan card moves above the Continue card, as in design/home.
 - PROMPT 017 decisions (D56, D57, design differences, deviations): approved on 2026-12-18.
 
 - PROMPT 016 decisions (D51 to D54, design differences): approved on 2026-12-18. Whether real

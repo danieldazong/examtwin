@@ -5,6 +5,9 @@ All notable changes to this project are recorded here. The format follows
 
 ## [Unreleased]
 
+M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
+2026-12-18).
+
 ### Added (PROMPT 018)
 
 - Today's plan on Home (F13, D59, provisional): up to 4 items derived each time Home opens

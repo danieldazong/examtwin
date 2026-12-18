@@ -1008,8 +1008,8 @@ Flashcards (PROMPT 017, step 1):
 
 ## D58. Avg pace on Progress (provisional)
 
-- Date: 2026-12-18. Status: Proposed in PROMPT 018 (provisional); built in PROMPT 018. Awaiting
-  the owner's review.
+- Date: 2026-12-18. Status: Approved with the PROMPT 018 report on 2026-12-18 (owner: "PROMPT
+  018 approved, CI green, merge it"), still provisional; built in PROMPT 018.
 - Decision: Avg pace is total time used ÷ total questions answered over the last 3 submitted
   simulations, oldest to newest, skipping any with 0 answered (so the 3 counted all have answers).
   Abandoned and in-progress attempts never count. Time used is the stored result's `timeUsedMs`
@@ -1028,8 +1028,8 @@ Flashcards (PROMPT 017, step 1):
 
 ## D59. Today's plan (F13, provisional)
 
-- Date: 2026-12-18. Status: Proposed in PROMPT 018 (provisional); built in PROMPT 018. Awaiting
-  the owner's review.
+- Date: 2026-12-18. Status: Approved with the PROMPT 018 report on 2026-12-18 (owner: "PROMPT
+  018 approved, CI green, merge it"), still provisional; built in PROMPT 018.
 - Decision: a Home card with up to 4 items, derived each time Home opens from what is stored;
   nothing about the plan is saved, so its ticks reset at local midnight by themselves (D29). Items
   tick automatically; the card shows "x of y done" and a ring with the same share. No
@@ -1070,7 +1070,8 @@ Flashcards (PROMPT 017, step 1):
 
 ## PROMPT 018 design differences
 
-Status: awaiting the owner's review.
+Status: approved with the PROMPT 018 report on 2026-12-18. Open: whether the plan card should move
+above the Continue card, as in the design (report question, not answered yet; it stays below).
 
 Home (`design/home/code.html`, "Today's plan"):
 
