@@ -1,13 +1,6 @@
-import { TabPlaceholder } from '@/screens/TabPlaceholder';
-import { appStrings } from '@/strings';
+import { ProgressScreen } from '@/screens/progress/ProgressScreen';
 
-/** Progress tab: placeholder until its feature is built. */
+/** Progress tab (PROMPT 017): readiness trend, domain mastery, activity, streak and card totals. */
 export default function ProgressTab() {
-  return (
-    <TabPlaceholder
-      title={appStrings.placeholders.progress}
-      icon="progress"
-      testID="tab-progress"
-    />
-  );
+  return <ProgressScreen />;
 }

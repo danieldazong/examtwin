@@ -545,6 +545,68 @@ export const appStrings = {
     removeCancel: 'Cancel',
   },
 
+  progress: {
+    examLine: (shortName: string) => `${shortName} Study Analytics`,
+    title: 'Your Progress',
+    loading: 'Loading your progress',
+    errorTitle: 'Your progress could not be loaded',
+    errorMessage: 'Nothing has been changed. Please try again.',
+    streak: (days: number) => `${days}-day streak`,
+    streakLabel: (days: number) =>
+      plural(days, 'Study streak: 1 day', `Study streak: ${days} days`),
+    // Readiness card and trend
+    questionsDone: 'Questions done',
+    toExam: 'To exam',
+    toExamDays: (days: number) => plural(days, '1 day', `${days} days`),
+    toExamToday: 'Today',
+    noExamDate: 'No date',
+    statLabel: (value: string, label: string) => `${label}: ${value}`,
+    trendTitle: 'Simulation scores',
+    trendLabel: (scores: readonly string[]) =>
+      `Simulation scores, oldest to newest: ${scores.join(', ')}`,
+    trendEmpty: 'Take Simulation 1 to see your trend',
+    // Domain mastery (D56)
+    masteryTitle: 'Domain Mastery',
+    masteryNote: 'Last 30 days: simulations and practice',
+    percent: (value: number) => `${value}%`,
+    notEnoughData: 'Not enough data',
+    weakest: 'Weakest',
+    masteryEmpty: 'Answer 5 questions in a domain to see its mastery',
+    masteryLabel: (name: string, value: string, correct: number, answered: number) =>
+      answered === 0
+        ? `${name}: ${value}`
+        : `${name}: ${value}, ${correct} of ${answered} correct in the last 30 days`,
+    weakestLabel: (label: string) => `${label}. Your weakest domain`,
+    domainHint: 'Shows its topics',
+    // Activity (last 7 days) and streak
+    activityTitle: 'Last 7 days',
+    activityLegend: 'Bars: questions answered and cards reviewed each day',
+    activityEmpty: 'Answer a question or review a card to start your streak',
+    activityLabel: (days: readonly string[]) =>
+      `Last 7 days, questions answered and cards reviewed: ${days.join('; ')}`,
+    activityDay: (day: string, questions: number, cards: number) =>
+      `${day} ${plural(questions, '1 question', `${questions} questions`)}, ${plural(cards, '1 card', `${cards} cards`)}`,
+    activityCounts: (questions: number, cards: number) => `${questions} · ${cards}`,
+    activityKey: 'Questions · Cards',
+    weekdays: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+    weekdaysLong: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+    today: 'Today',
+    noStreak: 'No streak yet',
+    // Flashcard totals
+    flashcardsTitle: 'Flashcards',
+    newCards: 'New',
+    learningCards: 'Learning',
+    masteredCards: 'Mastered',
+    flashcardsEmpty: 'Flashcards come with your exam content.',
+    // Subtopics of a domain
+    back: 'Back',
+    topicsTitle: 'Provisional topics',
+    topicsNote:
+      'These topics are provisional: they have not been checked against the official exam outline yet.',
+    domainNotFoundTitle: 'This domain was not found',
+    domainNotFoundMessage: 'Go back to your progress and pick a domain.',
+  },
+
   qotd: {
     title: 'Question of the Day',
     optionsLabel: 'Answer options',

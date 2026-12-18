@@ -35,8 +35,8 @@ describe('tabs', () => {
       expect(button.props.accessibilityLabel).toBe(appStrings.tabs[tab]);
       expect(screen.getByText(appStrings.tabs[tab])).toBeTruthy();
     }
-    // Exams (PROMPT 011), Practice (PROMPT 015) and Flashcards (PROMPT 016) are built; Progress is
-    // still a placeholder.
+    // Exams (PROMPT 011), Practice (PROMPT 015), Flashcards (PROMPT 016) and Progress (PROMPT 017)
+    // are built.
     await fireEvent.press(screen.getByTestId('tab-button-exams'));
     expect(await screen.findByText(appStrings.exams.title)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('tab-button-practice'));
@@ -47,7 +47,8 @@ describe('tabs', () => {
     expect(await screen.findByTestId('flashcards-empty')).toBeTruthy();
     expect(screen.queryByText(appStrings.placeholders.flashcards)).toBeNull();
     await fireEvent.press(screen.getByTestId('tab-button-progress'));
-    expect(await screen.findByText(appStrings.placeholders.progress)).toBeTruthy();
+    expect(await screen.findByTestId('progress-content')).toBeTruthy();
+    expect(screen.queryByText(appStrings.placeholders.progress)).toBeNull();
     expect(screen.queryByText('ExamTwin')).toBeNull();
   });
 });

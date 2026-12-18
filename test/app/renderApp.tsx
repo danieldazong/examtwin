@@ -18,6 +18,7 @@ import Index from '@/app/index';
 import PaywallRoute from '@/app/paywall';
 import PracticeSessionRoute from '@/app/practice/session';
 import PracticeTopicRoute from '@/app/practice/topic/[domainId]';
+import ProgressTopicsRoute from '@/app/progress/topics/[domainId]';
 import ResultsRoute from '@/app/results/[attemptId]';
 import ReviewRoute from '@/app/review/[attemptId]';
 import SettingsRoute from '@/app/settings';
@@ -59,6 +60,7 @@ export async function renderApp(options: TestDepsOptions & { readonly initialUrl
       'subtopics/[attemptId]': SubtopicsRoute,
       'review/[attemptId]': ReviewRoute,
       'practice/topic/[domainId]': PracticeTopicRoute,
+      'progress/topics/[domainId]': ProgressTopicsRoute,
       'practice/session': PracticeSessionRoute,
       'flashcards/study': FlashcardStudyRoute,
       'flashcards/my-cards': MyCardsRoute,
