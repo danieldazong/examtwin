@@ -3,6 +3,7 @@ import type { ExamConfig } from '@/config/schemas/examConfig';
 import type {
   ActivityDay,
   DomainMastery,
+  Pace,
   ProgressData,
   SubtopicMastery,
   TrendPoint,
@@ -46,6 +47,22 @@ export function loadProgress(
   } catch {
     return { kind: 'error' };
   }
+}
+
+/** Avg pace as shown (D58): the average or "Not enough data", the exam's pace, and the cue. */
+export interface PaceTexts {
+  readonly average: string;
+  readonly exam: string;
+  /** "Slower than exam pace" is shown in words (never colour alone) when this is true. */
+  readonly slower: boolean;
+}
+
+export function paceTexts(pace: Pace): PaceTexts {
+  return {
+    average: pace.averageSeconds === null ? p.notEnoughData : p.paceTime(pace.averageSeconds),
+    exam: p.examPace(p.paceTime(pace.examSeconds)),
+    slower: pace.averageSeconds !== null && pace.averageSeconds > pace.examSeconds,
+  };
 }
 
 /** A score as on Results: one decimal (D16). */

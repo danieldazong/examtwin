@@ -2,6 +2,8 @@ import { slugSchema } from '@/config/schemas/common';
 import { examConfigSchema, type ExamConfig } from '@/config/schemas/examConfig';
 import {
   ACTIVITY_DAYS,
+  averagePaceSeconds,
+  examPaceSeconds,
   lastDays,
   masteryOf,
   masteryWindowStart,
@@ -74,6 +76,16 @@ export interface ProgressData {
   readonly questionsAnswered: number;
   /** New, learning and mastered cards across every deck; locked cards excluded (2f). */
   readonly flashcards: FlashcardTotals;
+  /** Avg pace against the exam's own pace (PROMPT 018, D58). */
+  readonly pace: Pace;
+}
+
+/** Seconds per question (D58). */
+export interface Pace {
+  /** The last 3 submitted simulations with answers; null when there are none ("Not enough data"). */
+  readonly averageSeconds: number | null;
+  /** The exam's time limit ÷ its question count, from config. */
+  readonly examSeconds: number;
 }
 
 export type ProgressErrorCode =
@@ -334,6 +346,10 @@ export function createProgressService(deps: ProgressServiceDeps): ProgressServic
           streak: streakDays(activeDays(facts), today),
           questionsAnswered,
           flashcards: totals,
+          pace: {
+            averageSeconds: averagePaceSeconds(facts.simulations.map((sim) => sim.result)),
+            examSeconds: examPaceSeconds(exam.minutes, exam.totalQuestions),
+          },
         },
       };
     },

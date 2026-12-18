@@ -192,6 +192,8 @@ export interface AttemptRepository {
 export interface ProgressResult {
   /** Questions answered, scored or not. */
   readonly answered: number;
+  /** Submitted time minus start time, never more than the time limit (Avg pace, D58). */
+  readonly timeUsedMs: number;
   readonly items: readonly {
     readonly position: number;
     readonly domainId: string;
@@ -232,15 +234,15 @@ function parseProgressResult(json: string | null): ProgressResult | null | undef
     return undefined;
   }
   if (typeof value !== 'object' || value === null) return undefined;
-  const { answered, items } = value as Record<string, unknown>;
-  if (!isCount(answered) || !Array.isArray(items)) return undefined;
+  const { answered, timeUsedMs, items } = value as Record<string, unknown>;
+  if (!isCount(answered) || !isCount(timeUsedMs) || !Array.isArray(items)) return undefined;
   const checked: ProgressResult['items'][number][] = [];
   for (const raw of items) {
     const item = progressItem(raw);
     if (item === null) return undefined;
     checked.push(item);
   }
-  return { answered, items: checked };
+  return { answered, timeUsedMs, items: checked };
 }
 
 /** A scored simulation as Progress reads it (PROMPT 017). Ids, counts and positions only. */

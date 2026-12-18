@@ -268,3 +268,34 @@ describe('Progress and the screen (D44)', () => {
     expect(keepAwakeActive()).toEqual([]);
   });
 });
+
+describe('Avg pace (PROMPT 018, D58)', () => {
+  it('says "Not enough data" before any simulation, next to the exam pace', async () => {
+    const { app } = await openApp();
+    await openProgress(app);
+    expect(text('progress-avg-pace-value')).toBe(p.notEnoughData);
+    expect(screen.getByLabelText(`${p.avgPace}: ${p.notEnoughData}`)).toBeTruthy();
+    expect(text('progress-exam-pace')).toBe('Exam pace: 1 min 13 s');
+    expect(screen.queryByTestId('progress-pace-slower')).toBeNull();
+  });
+
+  it('shows a slower pace in words, never colour alone', async () => {
+    const { app, clock } = await openApp();
+    const service = seedingService(app.db, clock);
+    clock.set(localTime(2026, 12, 15, 7));
+    seedSimulation(service, clock, { correct: 40, minutes: 110, unanswered: 10 });
+    await openProgress(app);
+    expect(text('progress-avg-pace-value')).toBe('1 min 23 s');
+    expect(screen.getByText(p.avgPace)).toBeTruthy();
+    expect(text('progress-pace-slower')).toBe('Slower than exam pace');
+  });
+
+  it('shows no cue at or under the exam pace', async () => {
+    const { app, clock } = await openApp();
+    seedTwoSimulations(app, clock); // 42 minutes each for 90 answers: 28 s
+    await openProgress(app);
+    expect(text('progress-avg-pace-value')).toBe('28 s');
+    expect(text('progress-exam-pace')).toBe('Exam pace: 1 min 13 s');
+    expect(screen.queryByTestId('progress-pace-slower')).toBeNull();
+  });
+});

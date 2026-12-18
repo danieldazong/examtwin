@@ -29,7 +29,9 @@ import {
   domainRows,
   loadProgress,
   scoreText,
+  paceTexts,
   toExamText,
+  type PaceTexts,
   trendLabel,
   type DomainRow,
   type ProgressState,
@@ -125,12 +127,14 @@ function ReadinessSection({
   trend,
   questionsDone,
   toExam,
+  pace,
 }: {
   readonly exam: ExamConfig;
   readonly readiness: HomeReadiness | null;
   readonly trend: readonly TrendPoint[];
   readonly questionsDone: number;
   readonly toExam: string;
+  readonly pace: PaceTexts;
 }) {
   const theme = useTheme();
   const look = readiness === null ? null : readinessLook(readiness.readiness);
@@ -206,19 +210,36 @@ function ReadinessSection({
       )}
       <View
         style={{
-          flexDirection: 'row',
           gap: theme.spacing.sm,
           paddingTop: theme.spacing.sm,
           borderTopWidth: StyleSheet.hairlineWidth,
           borderTopColor: theme.colors.outline,
         }}
       >
-        <Stat
-          value={String(questionsDone)}
-          label={p.questionsDone}
-          testID="progress-questions-done"
-        />
-        <Stat value={toExam} label={p.toExam} testID="progress-to-exam" />
+        <View style={{ flexDirection: 'row', gap: theme.spacing.sm }}>
+          <Stat
+            value={String(questionsDone)}
+            label={p.questionsDone}
+            testID="progress-questions-done"
+          />
+          <Stat value={toExam} label={p.toExam} testID="progress-to-exam" />
+          <Stat value={pace.average} label={p.avgPace} testID="progress-avg-pace" />
+        </View>
+        <View style={{ alignItems: 'center', gap: theme.spacing.xs }}>
+          <Text
+            variant="bodySm"
+            color="onSurfaceVariant"
+            align="center"
+            testID="progress-exam-pace"
+          >
+            {pace.exam}
+          </Text>
+          {pace.slower ? (
+            <Text variant="labelMd" color="onSurface" align="center" testID="progress-pace-slower">
+              {p.slowerThanExam}
+            </Text>
+          ) : null}
+        </View>
       </View>
       <View
         style={{
@@ -487,6 +508,7 @@ export function ProgressView({
         trend={data.trend}
         questionsDone={data.questionsAnswered}
         toExam={toExamText(examDate, now)}
+        pace={paceTexts(data.pace)}
       />
       <Card testID="progress-mastery">
         <View style={{ gap: theme.spacing.xs }}>

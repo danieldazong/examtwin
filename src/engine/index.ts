@@ -107,12 +107,16 @@ export {
 } from './leitner';
 export {
   ACTIVITY_DAYS,
+  averagePaceSeconds,
+  examPaceSeconds,
   lastDays,
   MASTERY_MIN_ANSWERED,
   MASTERY_WINDOW_DAYS,
   masteryOf,
   masteryWindowStart,
+  PACE_SIMULATIONS,
   streakDays,
   TREND_SIMULATIONS,
   type Mastery,
+  type PaceInput,
 } from './progress';

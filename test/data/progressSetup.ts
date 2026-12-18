@@ -125,7 +125,16 @@ const seeders = new WeakMap<
 >();
 
 /** Submits Simulation 1 (as planned) so that it is submitted at `submitAt`. */
-export function simulateAt(t: Setup, submitAt: number, correct: number): string {
+export function simulateAt(
+  t: Setup,
+  submitAt: number,
+  correct: number,
+  plan: {
+    readonly minutes?: number;
+    readonly unanswered?: number;
+    readonly flags?: readonly number[];
+  } = {},
+): string {
   let seeder = seeders.get(t);
   if (seeder === undefined) {
     const clock: SeedClock = {
@@ -137,8 +146,9 @@ export function simulateAt(t: Setup, submitAt: number, correct: number): string 
     seeder = { service: seedingService(t.db, clock), clock };
     seeders.set(t, seeder);
   }
-  t.clock.now = submitAt - 42 * MINUTE;
-  const id = seedSimulation(seeder.service, seeder.clock, { correct });
+  const minutes = plan.minutes ?? 42;
+  t.clock.now = submitAt - minutes * MINUTE;
+  const id = seedSimulation(seeder.service, seeder.clock, { correct, ...plan, minutes });
   t.clock.now = NOW;
   return id;
 }

@@ -406,6 +406,58 @@ describe('stored data that is not valid', () => {
   });
 });
 
+describe('Avg pace (PROMPT 018, D58)', () => {
+  it('is "not enough data" with no simulation; the exam pace comes from config', async () => {
+    const t = await setup();
+    const config = getExamConfig('ptce') as { minutes: number; totalQuestions: number };
+    expect(progressOf(t).pace).toEqual({
+      averageSeconds: null,
+      examSeconds: Math.round((config.minutes * 60) / config.totalQuestions),
+    });
+  });
+
+  it('averages the last 3 submitted simulations; abandoned, in progress and 0-answered ones never count', async () => {
+    const t = await setup();
+    simulateAt(t, NOW - 5 * DAY, 40, { minutes: 10 }); // the 4th latest with answers: left out
+    simulateAt(t, NOW - 4 * DAY, 40, { minutes: 60 });
+    simulateAt(t, NOW - 3 * DAY, 40, { minutes: 90 });
+    // 0 answered (one flag, so the seed saves an action): skipped.
+    simulateAt(t, NOW - 2 * DAY, 0, { minutes: 110, unanswered: 90, flags: [1] });
+    simulateAt(t, NOW - DAY, 40, { minutes: 100 });
+    // An abandoned attempt after them all.
+    t.clock.now = NOW - HOUR;
+    const started = t.app.sessions.startSimulation('ptce', 1);
+    if (!started.ok) throw new Error('start');
+    expect(t.app.sessions.abandon(started.attemptId).ok).toBe(true);
+    t.clock.now = NOW;
+    // (60 + 90 + 100) min ÷ 270 answered = 55.6 s, shown as 56.
+    expect(progressOf(t).pace.averageSeconds).toBe(56);
+    // A simulation in progress does not count either.
+    const progress = t.app.sessions.startSimulation('ptce', 1);
+    expect(progress.ok).toBe(true);
+    expect(progressOf(t).pace.averageSeconds).toBe(56);
+  });
+
+  it('counts only answered questions in a partly answered simulation', async () => {
+    const t = await setup();
+    simulateAt(t, NOW - DAY, 40, { minutes: 110, unanswered: 10 });
+    // 6,600 s ÷ 80 answered = 82.5 s, rounded half up to 83.
+    expect(progressOf(t).pace.averageSeconds).toBe(83);
+  });
+
+  it('reports a stored result whose time used is not valid', async () => {
+    const t = await setup();
+    const id = simulateAt(t, NOW - DAY, 40);
+    t.raw.run(
+      "UPDATE attempts SET result_json = json_set(result_json, '$.timeUsedMs', -5) WHERE id = ?",
+      [id],
+    );
+    expect(t.app.progress.progress('ptce')).toMatchObject({
+      error: { code: 'invalid_stored_data' },
+    });
+  });
+});
+
 /*
  * PROMPT 018 (step 1b): a loose regression guard only. The precise timing (medians and ranges) is in
  * `npm run bench` (bench/progress.bench.ts), outside `npm run check` and CI, because tight timing

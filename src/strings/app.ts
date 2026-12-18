@@ -560,6 +560,16 @@ export const appStrings = {
     toExamDays: (days: number) => plural(days, '1 day', `${days} days`),
     toExamToday: 'Today',
     noExamDate: 'No date',
+    // Avg pace (D58): seconds per question as "1 min 20 s", "48 s" or "2 min"
+    avgPace: 'Avg pace per question',
+    paceTime: (seconds: number) => {
+      const minutes = Math.floor(seconds / 60);
+      const rest = seconds % 60;
+      if (minutes === 0) return `${rest} s`;
+      return rest === 0 ? `${minutes} min` : `${minutes} min ${rest} s`;
+    },
+    examPace: (time: string) => `Exam pace: ${time}`,
+    slowerThanExam: 'Slower than exam pace',
     statLabel: (value: string, label: string) => `${label}: ${value}`,
     trendTitle: 'Simulation scores',
     trendLabel: (scores: readonly string[]) =>

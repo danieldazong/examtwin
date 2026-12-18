@@ -1,10 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
 import {
+  averagePaceSeconds,
+  examPaceSeconds,
   lastDays,
   MASTERY_MIN_ANSWERED,
   masteryOf,
   masteryWindowStart,
+  PACE_SIMULATIONS,
   streakDays,
 } from '../progress';
 
@@ -64,5 +67,48 @@ describe('streakDays (D57)', () => {
 
   it('runs across a month and a year end', () => {
     expect(streakDays(days('2026-12-30', '2026-12-31', '2027-01-01'), '2027-01-01')).toBe(3);
+  });
+});
+
+describe('Avg pace (D58, PROMPT 018)', () => {
+  const MIN = 60_000;
+  const sim = (minutes: number, answered: number) => ({ timeUsedMs: minutes * MIN, answered });
+
+  it('is null ("Not enough data") with no simulation, or none with answers', () => {
+    expect(averagePaceSeconds([])).toBeNull();
+    expect(averagePaceSeconds([sim(20, 0), sim(5, 0)])).toBeNull();
+  });
+
+  it('is total time used ÷ total answered, not an average of averages', () => {
+    expect(averagePaceSeconds([sim(120, 90)])).toBe(80);
+    // 10 min for 10 answers and 50 min for 90: 3,600 s ÷ 100 = 36 s (averages would give 46.7).
+    expect(averagePaceSeconds([sim(10, 10), sim(50, 90)])).toBe(36);
+  });
+
+  it('uses only the last 3 simulations, oldest to newest in the input', () => {
+    expect(PACE_SIMULATIONS).toBe(3);
+    // The first (100 min for 10 answers) is left out: (30 + 60 + 90) min ÷ 270 = 40 s.
+    expect(averagePaceSeconds([sim(100, 10), sim(30, 90), sim(60, 90), sim(90, 90)])).toBe(40);
+  });
+
+  it('skips simulations with 0 answered, so the 3 counted all have answers', () => {
+    // The 0-answered one is skipped and the oldest takes its place: (30 + 60 + 90) ÷ 270 = 40 s.
+    expect(averagePaceSeconds([sim(30, 90), sim(60, 90), sim(110, 0), sim(90, 90)])).toBe(40);
+  });
+
+  it('rounds to whole seconds, half up, with integer maths', () => {
+    const ms = (timeUsedMs: number, answered: number) => ({ timeUsedMs, answered });
+    expect(averagePaceSeconds([ms(1499, 1)])).toBe(1);
+    expect(averagePaceSeconds([ms(1500, 1)])).toBe(2);
+    expect(averagePaceSeconds([ms(2500, 1)])).toBe(3); // half up, not to even
+    expect(averagePaceSeconds([ms(250, 1)])).toBe(0);
+    expect(averagePaceSeconds([ms(5_000, 3)])).toBe(2); // 1.67
+  });
+
+  it("gives the exam's pace from its minutes and question count", () => {
+    expect(examPaceSeconds(110, 90)).toBe(73); // 73.3
+    expect(examPaceSeconds(90, 90)).toBe(60);
+    expect(examPaceSeconds(1, 120)).toBe(1); // 0.5 rounds up
+    expect(examPaceSeconds(1, 121)).toBe(0); // 0.496
   });
 });

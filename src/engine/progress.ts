@@ -13,6 +13,8 @@ export const MASTERY_WINDOW_DAYS = 30;
 export const MASTERY_MIN_ANSWERED = 5;
 /** The activity row covers the last 7 local days, today included (2d). */
 export const ACTIVITY_DAYS = 7;
+/** Avg pace looks at the last 3 submitted simulations that have answers (D58). */
+export const PACE_SIMULATIONS = 3;
 
 /** Correct and answered counts, with the accuracy once there are enough answers. */
 export interface Mastery {
@@ -53,4 +55,35 @@ export function streakDays(activeDays: ReadonlySet<string>, today: string): numb
     day = addDays(day, -1);
   }
   return streak;
+}
+
+/** One submitted simulation as Avg pace reads it (D58). */
+export interface PaceInput {
+  /** Submitted time minus start time, never more than the time limit. */
+  readonly timeUsedMs: number;
+  /** Questions answered, scored or not. */
+  readonly answered: number;
+}
+
+/** `ms` ÷ `count` in whole seconds, rounded half up with integer maths (as D16). */
+function wholeSecondsPer(ms: number, count: number): number {
+  return Math.floor((ms * 2 + count * 1000) / (count * 2000));
+}
+
+/**
+ * Avg pace (D58): total time used ÷ total questions answered over the last 3 submitted
+ * simulations, oldest to newest in `simulations`, skipping any with 0 answered. Whole seconds per
+ * question, or null when no simulation has answers. Abandoned attempts are never passed in.
+ */
+export function averagePaceSeconds(simulations: readonly PaceInput[]): number | null {
+  const counted = simulations.filter((s) => s.answered > 0).slice(-PACE_SIMULATIONS);
+  if (counted.length === 0) return null;
+  const time = counted.reduce((sum, s) => sum + s.timeUsedMs, 0);
+  const answered = counted.reduce((sum, s) => sum + s.answered, 0);
+  return wholeSecondsPer(time, answered);
+}
+
+/** The exam's own pace (D58): its time limit ÷ its question count, in whole seconds. */
+export function examPaceSeconds(minutes: number, questions: number): number {
+  return wholeSecondsPer(minutes * 60_000, questions);
 }
