@@ -10,7 +10,7 @@ import {
   parseStoredResult,
   type AttemptResult,
 } from '@/data/services/attemptResult';
-import { createExamSessionService } from '@/data/services/examSessionService';
+import { createExamSessionService, type ExamAction } from '@/data/services/examSessionService';
 import { pctTenths, scoreSession } from '@/engine';
 
 import {
@@ -95,18 +95,24 @@ type Setup = Awaited<ReturnType<typeof setup>>;
 /**
  * Answers the simulation: every Medications question right, every other question wrong, except
  * the last `skip` positions (left unanswered); flags the given positions.
+ *
+ * All answers and flags are saved in ONE applyActions batch (one transaction), as the question
+ * screen saves them (D37). Answering one by one wrote 90 transactions with outbox coalescing and
+ * made these tests slow (PROMPT 015, step 0c); the stored session is the same either way.
  */
 function answerKnown(t: Setup, attemptId: string, skip: number, flags: readonly number[]) {
   const items = t.form.items;
+  const actions: ExamAction[] = [];
   for (const item of items.slice(0, items.length - skip)) {
     const question = t.byId.get(item.questionId)!;
     const right = question.domain === 'medications';
     const choice = right
       ? question.correct_index
       : (question.correct_index + 1) % question.options.length;
-    expect(t.service.answer(attemptId, item.position, choice).ok).toBe(true);
+    actions.push({ type: 'select', position: item.position, optionIndex: choice });
   }
-  for (const position of flags) expect(t.service.toggleFlag(attemptId, position).ok).toBe(true);
+  for (const position of flags) actions.push({ type: 'flag', position, flagged: true });
+  expect(t.service.applyActions(attemptId, actions).ok).toBe(true);
 }
 
 /** What answerKnown gives, worked out from the content directly. */
