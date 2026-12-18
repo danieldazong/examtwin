@@ -1,13 +1,27 @@
 # Development status
 
-- Current milestone: M5 Study features (PROMPT 015 to 018). PROMPT 015 (practice mode, Question
-  of the Day, free daily limit, entry points) is built on `prompt-015-practice-qotd` and waits for
-  the owner's review, CI and the iPhone check. New decisions D45 to D49 and "PROMPT 015 design
-  differences" are pending review. Not merged.
-- PROMPT 015 open points for the review: questions of a simulation in progress are left out of
-  practice and the Question of the Day (D46, D49). With the development content (one form of 90
-  questions) that means nothing can be practised while Simulation 1 is in progress. The free
-  limit trusts the device clock (D48, to revisit in M6 or M8).
+- Current milestone: M5 Study features (PROMPT 015 to 018). PROMPT 016 (flashcards) is in progress
+  on `prompt-016-flashcards`.
+- PROMPT 015 (practice mode, Question of the Day, free daily limit, entry points) was approved by
+  the owner on 2026-12-18 and merged to `main` by fast-forward at ab4a606 (1,293 tests in 76
+  suites; `npm run check` passed on main, exit 0, 178 s). The owner's merge instruction, recorded
+  exactly as written: "PROMPT 015 approved, CI green, iPhone check passed, merge it".
+  - CI: green, as stated. The owner did not state the commit or the jobs.
+  - iPhone check: passed, as stated. The owner did not list which of the report's steps were
+    checked; no single step is recorded as checked beyond that statement.
+- PROMPT 015 review answers (owner, 2026-12-18): D45 to D49 and the PROMPT 015 design differences
+  approved. D46 confirmed as built: only the questions of simulations in progress are left out of
+  practice and the Question of the Day (PROMPT 016 improves the Practice empty-state wording). The
+  strict premium rule confirmed (D25): a question in a premium form the user cannot open is never
+  offered to a free user. New D50 (content plan, M7). Deferred: a 30-question premium practice set
+  (M8) and the Question of the Day streak badge (PROMPT 017).
+- Keep-awake note: the owner will re-confirm in the M5 phone check (PROMPT 018) that the exam
+  screen stays on in production mode. If that check fails, the PROMPT 014 record is corrected then.
+- New merge process (owner decision, 2026-12-18), in CLAUDE.md: a prompt branch merges when the
+  reviewer has approved the report and the owner confirms green CI on the branch head. One
+  thorough owner phone check happens at the end of each milestone (M5: PROMPT 018) instead of one
+  per prompt. The safeguard stays: without the CI result in the merge instruction, stop and ask.
+  Every report still lists phone-check steps, for the milestone check.
 - M4 Exam experience is complete. PROMPT 014 (full-journey test, keep-awake, polish) was approved
   by the owner on 2026-12-18 and merged to `main` by fast-forward at f4d7470 (1226 tests in 71
   suites; `npm run check` passed on main). Owner verification of PROMPT 014 on main, recorded
@@ -98,10 +112,10 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next prompt: PROMPT 016 (flashcards), after the PROMPT 015 review.
+- Next prompt: PROMPT 017 (Progress tab and Home domain bars), after the PROMPT 016 review.
 - Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
   move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
-- Last updated: 2026-12-17
+- Last updated: 2026-12-18
 
 ## State
 

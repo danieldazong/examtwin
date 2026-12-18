@@ -42,6 +42,15 @@ M4 is complete: PROMPT 014 was approved and merged at f4d7470 on 2026-12-18.
 | 017    | Progress tab and Home domain bars                                          |
 | 018    | Today's plan (F13)                                                         |
 
+PROMPT 015 was approved and merged at ab4a606 on 2026-12-18. The M5 owner phone check is done once,
+at the end of the milestone (PROMPT 018), under the merge process of 2026-12-18 (CLAUDE.md). It
+also re-confirms keep-awake on the exam screen in production mode.
+
+Deferred from the PROMPT 015 review (owner, 2026-12-18): a 30-question practice set for premium
+users (M8); the Question of the Day streak badge (PROMPT 017, with Progress). D50 (practice-only
+questions in the real bank, free practice content kept apart from premium forms) is an M7 content
+plan item.
+
 "Today's plan" (F13, the daily study goal on Home) is M5. Maestro end-to-end tests moved from M4 to
 M10 (owner decision, 2026-12-17); M4 closes with a full-journey Jest test.
 

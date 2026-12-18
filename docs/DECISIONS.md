@@ -697,7 +697,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D45. Practice answers are logged; per-question stats are derived, not stored
 
-- Date: 2026-12-18. Status: Built in PROMPT 015; pending review.
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18; built in PROMPT 015.
 - Decision: Migration 0004 adds `practice_answers` (additive, a new table only): one row per
   checked practice answer or Question of the Day answer, with the question ID, exam ID, selected
   option, correct or not, answered-at (UTC epoch ms) and source (`practice`, `qotd`, `retake` or
@@ -716,7 +716,9 @@ them; if one looks wrong, raise it and ask.
 
 ## D46. Practice offers only accessible questions, in a seeded priority order
 
-- Date: 2026-12-18. Status: Built in PROMPT 015; pending review.
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18; built in PROMPT 015. Confirmed as built: only the
+  questions of simulations in progress are left out; a question in a premium form the user cannot
+  open is never offered to a free user (D25).
 - Decision: A question can be practised when it is in at least one form the access policy lets
   the user start and in no form it refuses. So a question that is also in a premium form a free
   user cannot open is never offered. A question in no form counts only when the installed content
@@ -730,7 +732,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D47. Unfinished practice sets are not resumed
 
-- Date: 2026-12-18. Status: Built in PROMPT 015; pending review.
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18; built in PROMPT 015.
 - Decision: Leaving a set before its summary asks first ("Leave practice?"; the iOS back swipe is
   off and Android back asks). Each checked answer is already saved and counted. The set itself is
   not saved, so it is not resumed: the next set starts from question 1 in a new order. Practice
@@ -738,7 +740,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D48. The free daily practice limit
 
-- Date: 2026-12-18. Status: Built in PROMPT 015; pending review.
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18; built in PROMPT 015.
 - Decision: Each checked practice answer (`practice`, `retake` or `domain`) counts once toward
   `freeTier.dailyPracticeQuestions` (10 for the PTCE) per exam per local day. Question of the Day
   answers do not count. The day runs from local midnight to the next one, worked out from the
@@ -756,7 +758,7 @@ them; if one looks wrong, raise it and ask.
 
 ## D49. The Question of the Day
 
-- Date: 2026-12-18. Status: Built in PROMPT 015; pending review.
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18; built in PROMPT 015.
 - Decision: One question per exam per local date, picked from the free, accessible questions
   (in a free form, or in no form with free content) by a stable hash of the exam ID and the date.
   So it is the same all day and changes at local midnight. The card is the
@@ -766,7 +768,7 @@ them; if one looks wrong, raise it and ask.
   free limit. The card is hidden when no question is eligible, and while today's question is part
   of a simulation in progress and not yet answered.
 
-## PROMPT 015 design differences (pending review)
+## PROMPT 015 design differences (approved by the owner on 2026-12-18)
 
 Compared with `design/practice` and the Question of the Day card in `design/home`:
 
@@ -791,3 +793,11 @@ Compared with `design/practice` and the Question of the Day card in `design/home
   each domain card on the subtopic screen; a "Practise weakest subtopic" button at the top of that
   screen; an outline "Retake wrong answers" button below the summary card on Results. It is in the
   scrolling content, not the footer, which already holds three buttons.
+
+## D50. Practice-only questions and separate free practice content (content plan, M7)
+
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18; for the M7 content work.
+- Decision: The real bank includes practice-only questions that are in no simulation form. The free
+  bundled content keeps its free practice questions separate from the premium forms, so the strict
+  rule of D46 (a question also in a premium form the user cannot open is never offered) does not
+  leave free users with too few practice questions.
