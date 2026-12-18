@@ -14,7 +14,11 @@ import {
 import { deviceCalendar, type LocalCalendar } from '@/lib/dates';
 
 import type { AppDatabase } from '../db/database';
-import { createAttemptRepository, type ProgressResult } from '../repositories/attemptRepository';
+import {
+  createAttemptRepository,
+  MAX_LIST_LIMIT,
+  type ProgressResult,
+} from '../repositories/attemptRepository';
 import { createContentRepository } from '../repositories/contentRepository';
 import { createFlashcardRepository } from '../repositories/flashcardRepository';
 import { createPracticeRepository } from '../repositories/practiceRepository';
@@ -104,6 +108,13 @@ export interface ProgressService {
   ): { readonly ok: true; readonly progress: ProgressData } | ProgressFailure;
   /** Only the streak (Home's Question of the Day card, 4b). */
   streak(examId: string): { readonly ok: true; readonly streak: number } | ProgressFailure;
+  /**
+   * Today's plan (PROMPT 018, D59): today's local date, the local date of the latest simulation
+   * submitted before today, and the latest one submitted today. Reads only.
+   */
+  simulationDays(
+    examId: string,
+  ): { readonly ok: true; readonly days: SimulationDays } | ProgressFailure;
   /** What Home shows (PROMPT 017, 4): domain mastery and the streak, without the rest. */
   homeSummary(examId: string):
     | {
@@ -112,6 +123,16 @@ export interface ProgressService {
         readonly streak: number;
       }
     | ProgressFailure;
+}
+
+/** Submission days for today's plan (D59). */
+export interface SimulationDays {
+  /** Today's local date, YYYY-MM-DD. */
+  readonly today: string;
+  /** The local date of the latest submission before today, or null. */
+  readonly latestBeforeToday: string | null;
+  /** The latest simulation attempt submitted today, or null. */
+  readonly submittedTodayAttemptId: string | null;
 }
 
 export interface ProgressServiceDeps {
@@ -362,6 +383,27 @@ export function createProgressService(deps: ProgressServiceDeps): ProgressServic
       const facts = readFacts(exam);
       if (isFailure(facts)) return facts;
       return { ok: true, streak: streakDays(activeDays(facts), today) };
+    },
+
+    simulationDays(examId) {
+      const exam = loadExam(examId);
+      if (isFailure(exam)) return exam;
+      const today = readToday();
+      if (isFailure(today)) return today;
+      // Latest first. The last MAX_LIST_LIMIT submissions are plenty to find one before today.
+      const listed = attempts.recentScored(exam.id, { limit: MAX_LIST_LIMIT });
+      if (!listed.ok) return fail('invalid_stored_data', listed.error.message);
+      let latestBeforeToday: string | null = null;
+      let submittedTodayAttemptId: string | null = null;
+      for (const attempt of listed.attempts) {
+        if (attempt.submittedAt === null) continue;
+        const day = calendar.isoDate(attempt.submittedAt);
+        if (day === today) submittedTodayAttemptId ??= attempt.id;
+        else if (day < today && (latestBeforeToday === null || day > latestBeforeToday)) {
+          latestBeforeToday = day;
+        }
+      }
+      return { ok: true, days: { today, latestBeforeToday, submittedTodayAttemptId } };
     },
 
     homeSummary(examId) {

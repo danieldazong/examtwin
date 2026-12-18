@@ -6,6 +6,7 @@ import devQuestions from '@exams/ptce/dev/dev-questions.json';
 import type { Question } from '@/config/schemas/question';
 import { createAppData, type AppData } from '@/data/appData';
 import { createDevContentService } from '@/data/devContent';
+import { createFlashcardRepository } from '@/data/repositories/flashcardRepository';
 import type { AccessPolicy } from '@/data/services/accessPolicy';
 import type { DeckRef, StudyCard } from '@/data/services/flashcardService';
 
@@ -443,5 +444,77 @@ describe('My cards (D54)', () => {
       error: { code: 'not_eligible' },
     });
     expect(count(t.raw, 'personal_cards')).toBe(0);
+  });
+});
+
+describe("today's plan: due cards (PROMPT 018, D59)", () => {
+  const due = (t: Setup) => ok(t.app.flashcards.dueToday('ptce')).due;
+  // NOW is 2027-01-15 08:00 UTC; at offset 0 today is 2027-01-15.
+  const yesterday = NOW - DAY;
+
+  it('is all zeros with no reviews', async () => {
+    const t = await setup();
+    expect(due(t)).toEqual({ dueAtStart: 0, dueAtStartLeft: 0, reviewsToday: 0 });
+  });
+
+  it('counts the cards due at the start of today, and how many are left after reviewing', async () => {
+    const t = await setup();
+    const [a, b, c] = MED_IDS;
+    t.clock.now = yesterday;
+    ok(t.app.flashcards.rate('ptce', MEDS, a!, 'good')); // box 2: due today
+    ok(t.app.flashcards.rate('ptce', MEDS, b!, 'again')); // box 1: due yesterday, still due
+    ok(t.app.flashcards.rate('ptce', MEDS, c!, 'easy')); // box 3: due in 3 days
+    t.clock.now = NOW;
+    expect(due(t)).toEqual({ dueAtStart: 2, dueAtStartLeft: 2, reviewsToday: 0 });
+    // Again keeps the card due today, but it was reviewed: it no longer counts as left.
+    ok(t.app.flashcards.rate('ptce', MEDS, a!, 'again'));
+    expect(due(t)).toEqual({ dueAtStart: 2, dueAtStartLeft: 1, reviewsToday: 1 });
+    ok(t.app.flashcards.rate('ptce', MEDS, b!, 'good'));
+    expect(due(t)).toEqual({ dueAtStart: 2, dueAtStartLeft: 0, reviewsToday: 2 });
+  });
+
+  it('a new card first rated Again today is due now, but was not due at the start of today', async () => {
+    const t = await setup();
+    ok(t.app.flashcards.rate('ptce', MEDS, MED_IDS[0]!, 'again'));
+    expect(deckOf(t, MEDS).counts.due).toBe(1);
+    expect(due(t)).toEqual({ dueAtStart: 0, dueAtStartLeft: 0, reviewsToday: 1 });
+  });
+
+  it('starts again at local midnight', async () => {
+    const t = await setup({ now: Date.UTC(2027, 0, 15, 21) }); // 23:00 at UTC+2
+    t.zone.minutes = 120;
+    ok(t.app.flashcards.rate('ptce', MEDS, MED_IDS[0]!, 'good')); // due from 2027-01-16 local
+    t.clock.now = Date.UTC(2027, 0, 15, 21, 59); // 23:59 local
+    expect(due(t)).toEqual({ dueAtStart: 0, dueAtStartLeft: 0, reviewsToday: 1 });
+    t.clock.now = Date.UTC(2027, 0, 15, 22, 1); // 00:01 local, the next day
+    expect(due(t)).toEqual({ dueAtStart: 1, dueAtStartLeft: 1, reviewsToday: 0 });
+  });
+
+  it('leaves out locked cards for free users, and counts them with full access', async () => {
+    for (const [policy, expected] of [
+      [freePolicy, 0],
+      [fullAccess, 1],
+    ] as const) {
+      const t = await setup({ policy });
+      const saved = createFlashcardRepository({ db: t.db }).insertReview({
+        id: '00000000-0000-4000-a000-000000000001',
+        examId: 'ptce',
+        cardId: MED_IDS[50]!, // the 51st Medications card: locked for free users
+        rating: 'good',
+        reviewedAt: yesterday,
+        source: 'deck',
+      });
+      expect(saved.ok).toBe(true);
+      expect(due(t).dueAtStart).toBe(expected);
+    }
+  });
+
+  it('refuses an unknown exam and a clock that is not valid', async () => {
+    const t = await setup();
+    expect(t.app.flashcards.dueToday('nope')).toMatchObject({ ok: false });
+    t.clock.now = Number.NaN;
+    expect(t.app.flashcards.dueToday('ptce')).toMatchObject({
+      error: { code: 'invalid_clock' },
+    });
   });
 });

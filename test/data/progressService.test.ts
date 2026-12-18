@@ -458,6 +458,68 @@ describe('Avg pace (PROMPT 018, D58)', () => {
   });
 });
 
+describe("simulation days for today's plan (PROMPT 018, D59)", () => {
+  const days = async (t: Awaited<ReturnType<typeof setup>>) => {
+    const read = t.app.progress.simulationDays('ptce');
+    if (!read.ok) throw new Error(JSON.stringify(read));
+    return read.days;
+  };
+
+  it('is empty before any submission', async () => {
+    const t = await setup();
+    expect(await days(t)).toEqual({
+      today: '2027-01-15',
+      latestBeforeToday: null,
+      submittedTodayAttemptId: null,
+    });
+  });
+
+  it('gives the latest local day before today and the latest attempt submitted today', async () => {
+    const t = await setup();
+    simulateAt(t, NOW - 9 * DAY, 40);
+    simulateAt(t, NOW - 3 * DAY, 40);
+    expect(await days(t)).toMatchObject({
+      latestBeforeToday: '2027-01-12',
+      submittedTodayAttemptId: null,
+    });
+    simulateAt(t, TODAY_START + HOUR, 40);
+    const latest = simulateAt(t, TODAY_START + 2 * HOUR, 40);
+    expect(await days(t)).toEqual({
+      today: '2027-01-15',
+      latestBeforeToday: '2027-01-12',
+      submittedTodayAttemptId: latest,
+    });
+  });
+
+  it('follows local midnight and ignores abandoned attempts', async () => {
+    const t = await setup();
+    const late = simulateAt(t, TODAY_START - MINUTE, 40); // 23:59 yesterday
+    t.clock.now = NOW;
+    const started = t.app.sessions.startSimulation('ptce', 1);
+    if (!started.ok) throw new Error('start');
+    expect(t.app.sessions.abandon(started.attemptId).ok).toBe(true);
+    expect(await days(t)).toMatchObject({
+      latestBeforeToday: '2027-01-14',
+      submittedTodayAttemptId: null,
+    });
+    // One hour east, 23:59 UTC is 00:59 on today's date: it was submitted today.
+    t.zone.minutes = 60;
+    expect(await days(t)).toMatchObject({
+      latestBeforeToday: null,
+      submittedTodayAttemptId: late,
+    });
+  });
+
+  it('refuses an unknown exam and a clock that is not valid', async () => {
+    const t = await setup();
+    expect(t.app.progress.simulationDays('nope')).toMatchObject({ ok: false });
+    t.clock.now = Number.NaN;
+    expect(t.app.progress.simulationDays('ptce')).toMatchObject({
+      error: { code: 'invalid_clock' },
+    });
+  });
+});
+
 /*
  * PROMPT 018 (step 1b): a loose regression guard only. The precise timing (medians and ranges) is in
  * `npm run bench` (bench/progress.bench.ts), outside `npm run check` and CI, because tight timing

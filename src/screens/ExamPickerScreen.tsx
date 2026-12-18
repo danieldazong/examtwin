@@ -195,7 +195,7 @@ export function ExamPickerScreen({ mode, onDone, onBack }: ExamPickerScreenProps
         <ExamDateField value={examDate} onChange={setExamDate} clock={clock} testID="picker-date" />
         {days === null || days < 0 ? null : (
           <Text variant="bodySm" color="onSurfaceVariant" testID="picker-days-away">
-            {p.daysAway(days)}
+            {`${p.daysAway(days)} ${p.studyGoal}`}
           </Text>
         )}
       </Card>

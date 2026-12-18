@@ -55,6 +55,29 @@ export const appStrings = {
     startSimulation: (n: number) => `Start Simulation ${n}`,
     loadErrorTitle: 'Your progress could not be loaded',
     loadErrorMessage: 'Nothing has been changed. Please try again.',
+    // Today's plan (PROMPT 018, F13, D59)
+    plan: {
+      title: "Today's plan",
+      doneCount: (done: number, total: number) => `${done} of ${total} done`,
+      ringLabel: (done: number, total: number) => `Today's plan: ${done} of ${total} done`,
+      ringValue: (percent: number) => `${percent}%`,
+      basedOnDate: 'Based on your exam date',
+      setDate: 'Set your exam date',
+      datePassed: 'Your exam date has passed. Update it in Settings.',
+      finish: (n: number) => `Finish Simulation ${n}`,
+      take: (n: number) => `Take Simulation ${n}`,
+      practice: (count: number, domain: string) =>
+        plural(
+          count,
+          `Practise 1 question in ${domain}`,
+          `Practise ${count} questions in ${domain}`,
+        ),
+      review: (count: number) => `Review your due flashcards (${count})`,
+      done: 'Done',
+      itemLabel: (text: string, done: boolean) =>
+        done ? `${text}. Done` : `${text}. Not done yet`,
+      qotdWaiting: "Answer today's Question of the Day above.",
+    },
   },
 
   picker: {
@@ -74,6 +97,8 @@ export const appStrings = {
     clearDate: 'Clear date',
     daysAway: (days: number) =>
       days === 0 ? 'Your exam is today.' : plural(days, '1 day away.', `${days} days away.`),
+    /** After "N days away." (PROMPT 018: returns with Today's plan, F13). */
+    studyGoal: "We'll set a daily study goal for you.",
     pastDate: 'Choose today or a later date.',
     continue: 'Continue',
     back: 'Back',

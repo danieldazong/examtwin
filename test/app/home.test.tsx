@@ -214,6 +214,7 @@ describe('domain mini bars on the readiness card (PROMPT 017, 4a)', () => {
       qotd: null,
       domains,
       streak: 0,
+      plan: null,
     };
     const props = { now: 0, onRetry: jest.fn(), onContinue: jest.fn(), onStartFirst: jest.fn() };
     const view = await render(

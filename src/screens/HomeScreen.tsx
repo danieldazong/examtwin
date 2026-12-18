@@ -21,6 +21,9 @@ import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { QuestionOfTheDayCard } from './home/QuestionOfTheDayCard';
+import { TodayPlanCard } from './home/TodayPlanCard';
+import { planItemHref } from './home/todayPlanData';
+import type { PlanItem } from '@/engine';
 import { InProgressCard } from './simulationCards';
 import type { DomainMastery } from '@/data/services/progressService';
 
@@ -304,12 +307,17 @@ export function HomeCards({
   onStartFirst,
   onAnswerQotd,
   qotdSaveFailed = false,
+  onOpenPlanItem,
+  onOpenSettings,
 }: {
   readonly state: HomeState;
   readonly now: number;
   readonly onRetry: () => void;
   readonly onContinue: (attemptId: string) => void;
   readonly onStartFirst: () => void;
+  /** Opens where a plan item is done. Without it the plan card is not shown. */
+  readonly onOpenPlanItem?: (item: PlanItem) => void;
+  readonly onOpenSettings?: () => void;
   /** Answers today's Question of the Day. Without it the card cannot be answered. */
   readonly onAnswerQotd?: (questionId: string, index: number) => void;
   readonly qotdSaveFailed?: boolean;
@@ -365,6 +373,14 @@ export function HomeCards({
               streak={state.streak}
             />
           )}
+          {state.plan === null || onOpenPlanItem === undefined ? null : (
+            <TodayPlanCard
+              exam={state.exam}
+              plan={state.plan}
+              onOpen={onOpenPlanItem}
+              onOpenSettings={onOpenSettings ?? (() => undefined)}
+            />
+          )}
           {state.readiness === null ? (
             <NoReadinessCard onStart={state.canStartFirst ? onStartFirst : null} />
           ) : (
@@ -392,10 +408,11 @@ export function HomeScreen() {
   const exam = current?.config ?? null;
   const [state, setState] = useState<HomeState>({ kind: 'loading' });
   const [qotdSaveFailed, setQotdSaveFailed] = useState(false);
+  const examDate = current?.examDate ?? null;
   const reload = useCallback(() => {
     setQotdSaveFailed(false);
-    setState(loadHome(services, exam));
-  }, [services, exam]);
+    setState(loadHome(services, exam, { examDate, now: clock() }));
+  }, [services, exam, examDate, clock]);
   useFocusEffect(reload);
   const answerQotd = useCallback(
     (questionId: string, index: number) => {
@@ -407,12 +424,12 @@ export function HomeScreen() {
         saved = false;
       }
       // Re-read either way: an answer saved meanwhile shows as it is, without an error.
-      const next = loadHome(services, exam);
+      const next = loadHome(services, exam, { examDate, now: clock() });
       setState(next);
       const answered = next.kind === 'ready' && next.qotd !== null && next.qotd.answer !== null;
       setQotdSaveFailed(!saved && !answered);
     },
-    [services, exam],
+    [services, exam, examDate, clock],
   );
   return (
     <SafeAreaView
@@ -434,6 +451,8 @@ export function HomeScreen() {
         onStartFirst={() => router.push('/simulation/1')}
         onAnswerQotd={answerQotd}
         qotdSaveFailed={qotdSaveFailed}
+        onOpenPlanItem={(item) => router.push(planItemHref(item))}
+        onOpenSettings={() => router.push('/settings')}
       />
     </SafeAreaView>
   );

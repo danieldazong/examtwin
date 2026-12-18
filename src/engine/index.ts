@@ -120,3 +120,21 @@ export {
   type Mastery,
   type PaceInput,
 } from './progress';
+export {
+  examIsNear,
+  focusDomain,
+  PLAN_MAX_ITEMS,
+  PLAN_PRACTICE_FULL,
+  PLAN_PRACTICE_FULL_SOON,
+  PLAN_REVIEW_CAP,
+  PLAN_SIMULATION_GAP_DAYS,
+  PLAN_SIMULATION_GAP_DAYS_SOON,
+  PLAN_SOON_DAYS,
+  practiceGoal,
+  simulationGapDays,
+  todayPlan,
+  type PlanDomain,
+  type PlanExamDate,
+  type PlanInput,
+  type PlanItem,
+} from './todayPlan';

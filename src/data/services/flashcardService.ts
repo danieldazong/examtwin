@@ -6,8 +6,10 @@ import {
   deckCounts,
   deriveProgress,
   FLASHCARD_RATINGS,
+  isDue,
   pickStudyCards,
   type CardProgress,
+  type CardReview,
   type DeckCounts,
   type FlashcardRating,
 } from '@/engine';
@@ -65,6 +67,16 @@ export interface DeckSummary {
   readonly locked: number;
   /** New, learning, mastered and due today, over the available cards. */
   readonly counts: DeckCounts;
+}
+
+/** Today's plan (PROMPT 018, D59): the cards due at the start of today and today's reviews. */
+export interface DueToday {
+  /** Cards the user may study that were due at the start of today (before today's reviews). */
+  readonly dueAtStart: number;
+  /** How many of those have not been reviewed today. */
+  readonly dueAtStartLeft: number;
+  /** Reviews given today, any card of the exam. */
+  readonly reviewsToday: number;
 }
 
 export type StudyCard =
@@ -143,6 +155,8 @@ export interface FlashcardService {
   personalCards(
     examId: string,
   ): { readonly ok: true; readonly cards: readonly PersonalStudyCard[] } | FlashcardFailure;
+  /** Today's plan (PROMPT 018): due cards at the start of today, and today's reviews. Reads only. */
+  dueToday(examId: string): { readonly ok: true; readonly due: DueToday } | FlashcardFailure;
 }
 
 export interface FlashcardServiceDeps {
@@ -320,6 +334,49 @@ export function createFlashcardService(deps: FlashcardServiceDeps): FlashcardSer
       if (isFailure(mine)) return mine;
       decks.push(summary({ kind: 'my-cards' }, mine));
       return { ok: true, decks, limit };
+    },
+
+    dueToday(examId) {
+      const exam = loadExam(examId);
+      if (isFailure(exam)) return exam;
+      const now = readClock();
+      if (isFailure(now)) return now;
+      const logged = repo.listCardReviews(exam.id);
+      if (!logged.ok) return fail('invalid_stored_data', logged.error.message);
+      const stored = repo.listCards(exam.id);
+      if (!stored.ok) return fail('invalid_stored_data', stored.error.message);
+      const mine = myCards(exam);
+      if (isFailure(mine)) return mine;
+      const today = calendar.isoDate(now);
+      const before: CardReview[] = [];
+      const reviewedToday = new Set<string>();
+      let reviewsToday = 0;
+      for (const review of logged.reviews) {
+        const day = calendar.isoDate(review.reviewedAt);
+        if (day < today) before.push(review);
+        else if (day === today) {
+          reviewedToday.add(review.cardId);
+          reviewsToday += 1;
+        }
+      }
+      // Each card's state as it stood at the start of today.
+      const atStart = deriveProgress(before, calendar.isoDate);
+      const limit = limitOf(exam);
+      const ids = [
+        ...exam.domains.flatMap((d) =>
+          domainCards(stored.cards, d.id, limit).available.map((c) => c.id),
+        ),
+        ...mine.available.map((c) => c.id),
+      ];
+      const due = ids.filter((id) => isDue(atStart.get(id), today));
+      return {
+        ok: true,
+        due: {
+          dueAtStart: due.length,
+          dueAtStartLeft: due.filter((id) => !reviewedToday.has(id)).length,
+          reviewsToday,
+        },
+      };
     },
 
     buildSession(examId, deck) {

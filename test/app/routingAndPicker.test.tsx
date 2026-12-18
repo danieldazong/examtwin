@@ -85,7 +85,9 @@ describe('exam picker (S16)', () => {
     await fireEvent.press(screen.getByTestId('picker-date-open'));
     await chooseDate('picker-date', day(2026, 12, 15));
     expect(screen.queryByTestId('picker-date-error')).toBeNull();
-    expect(screen.getByTestId('picker-days-away')).toHaveTextContent('Your exam is today.');
+    expect(screen.getByTestId('picker-days-away')).toHaveTextContent(
+      "Your exam is today. We'll set a daily study goal for you.",
+    );
 
     // Thirty-one seconds later it is the 16th: the 15th is now in the past.
     clock.set(localTime(2026, 12, 16, 0, 0, 1));
@@ -101,15 +103,21 @@ describe('exam picker (S16)', () => {
 
     await fireEvent.press(screen.getByTestId('picker-date-open'));
     await chooseDate('picker-date', day(2026, 12, 16));
-    expect(screen.getByTestId('picker-days-away')).toHaveTextContent('1 day away.');
+    expect(screen.getByTestId('picker-days-away')).toHaveTextContent(
+      "1 day away. We'll set a daily study goal for you.",
+    );
 
     await fireEvent.press(screen.getByTestId('picker-date-open'));
     await dismissDatePicker('picker-date');
-    expect(screen.getByTestId('picker-days-away')).toHaveTextContent('1 day away.');
+    expect(screen.getByTestId('picker-days-away')).toHaveTextContent(
+      "1 day away. We'll set a daily study goal for you.",
+    );
 
     await fireEvent.press(screen.getByTestId('picker-date-open'));
     await chooseDate('picker-date', day(2027, 1, 7));
-    expect(screen.getByTestId('picker-days-away')).toHaveTextContent('23 days away.');
+    expect(screen.getByTestId('picker-days-away')).toHaveTextContent(
+      "23 days away. We'll set a daily study goal for you.",
+    );
 
     await fireEvent.press(screen.getByRole('button', { name: p.continue }));
     expect((await screen.findByTestId('home-countdown')).props.accessibilityLabel).toBe(

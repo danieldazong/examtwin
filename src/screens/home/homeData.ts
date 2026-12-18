@@ -6,6 +6,7 @@ import { readinessFor, type Readiness } from '@/engine';
 
 import { loadSimulationCatalog } from '../simulationCatalog';
 import { simulationRowState, type SimulationRow } from '../simulationRows';
+import { loadTodayPlan, type TodayPlan } from './todayPlanData';
 
 /*
  * Home's content cards (PROMPT 013, step 5): Continue, only while a simulation is in progress,
@@ -73,11 +74,13 @@ export type HomeState =
       readonly domains: readonly DomainMastery[] | null;
       /** The study streak (D57) for the Question of the Day card (4b); 0 when unknown. */
       readonly streak: number;
+      /** Today's plan (PROMPT 018, F13, D59); null when it cannot be read (then hidden). */
+      readonly plan: TodayPlan | null;
     };
 
 type HomeServices = Pick<
   Services,
-  'sessions' | 'content' | 'attempts' | 'accessPolicy' | 'practice' | 'progress'
+  'sessions' | 'content' | 'attempts' | 'accessPolicy' | 'practice' | 'progress' | 'flashcards'
 >;
 
 /** Domain mastery and the streak; a failure only hides them (PROMPT 017, 4). */
@@ -96,7 +99,12 @@ function readQuestionOfTheDay(services: HomeServices, exam: ExamConfig): Questio
  * Reads Home's cards. An expired simulation is submitted first (through the catalog), so it counts
  * in the readiness and has no Continue card. Abandoned attempts never count.
  */
-export function loadHome(services: HomeServices, exam: ExamConfig | null): HomeState {
+export function loadHome(
+  services: HomeServices,
+  exam: ExamConfig | null,
+  /** The exam date (for today's plan) and the time Home was opened, from the clock (D29). */
+  when: { readonly examDate: string | null; readonly now: number } | null = null,
+): HomeState {
   if (exam === null) return { kind: 'no_exam' };
   try {
     const catalog = loadSimulationCatalog(services, exam);
@@ -107,14 +115,27 @@ export function loadHome(services: HomeServices, exam: ExamConfig | null): HomeS
     const row = inputs.active === null ? null : simulationRowState(inputs.active.number, inputs);
     const scores = recent.attempts.flatMap((a) => (a.scorePct === null ? [] : [a.scorePct]));
     const first = simulationRowState(1, inputs).kind;
+    const qotd = readQuestionOfTheDay(services, exam);
+    const summary = readSummary(services, exam);
     return {
       kind: 'ready',
       exam,
       active: row !== null && row.kind === 'in_progress' ? row : null,
       readiness: homeReadiness(scores, exam),
       canStartFirst: first === 'available' || first === 'in_progress' || first === 'completed',
-      qotd: readQuestionOfTheDay(services, exam),
-      ...readSummary(services, exam),
+      qotd,
+      ...summary,
+      plan:
+        when === null
+          ? null
+          : loadTodayPlan(services, {
+              exam,
+              inputs,
+              domains: summary.domains,
+              qotd,
+              examDate: when.examDate,
+              now: when.now,
+            }),
     };
   } catch {
     // A thrown storage error is shown as the error state, never as a crash.
