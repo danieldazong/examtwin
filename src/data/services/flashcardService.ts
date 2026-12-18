@@ -80,6 +80,9 @@ export type StudyCard =
       readonly explanation: string;
     };
 
+/** A personal card as My cards shows and studies it. */
+export type PersonalStudyCard = Extract<StudyCard, { readonly kind: 'personal' }>;
+
 export type PersonalCardStatus =
   | { readonly kind: 'available' }
   | { readonly kind: 'added'; readonly cardId: string }
@@ -133,6 +136,13 @@ export interface FlashcardService {
   ): { readonly ok: true; readonly card: PersonalCard } | FlashcardFailure;
   /** Removes a personal card. 'not_found' when there is none. */
   removePersonalCard(examId: string, cardId: string): { readonly ok: true } | FlashcardFailure;
+  /**
+   * The My cards list (PROMPT 017, 1b): the personal cards the user may study now, oldest first,
+   * the same cards the My cards deck counts.
+   */
+  personalCards(
+    examId: string,
+  ): { readonly ok: true; readonly cards: readonly PersonalStudyCard[] } | FlashcardFailure;
 }
 
 export interface FlashcardServiceDeps {
@@ -455,6 +465,17 @@ export function createFlashcardService(deps: FlashcardServiceDeps): FlashcardSer
         return null;
       });
       return isFailure(saved) ? saved : { ok: true };
+    },
+
+    personalCards(examId) {
+      const exam = loadExam(examId);
+      if (isFailure(exam)) return exam;
+      const mine = myCards(exam);
+      if (isFailure(mine)) return mine;
+      const cards = mine.available.filter(
+        (card): card is PersonalStudyCard => card.kind === 'personal',
+      );
+      return { ok: true, cards };
     },
   };
 }

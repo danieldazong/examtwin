@@ -346,6 +346,39 @@ describe('My cards (D54)', () => {
     ok(t.app.flashcards.addPersonalCard('ptce', Q1));
   });
 
+  it('lists My cards oldest first with front, answer and explanation (PROMPT 017, 1b)', async () => {
+    const t = await setup({ policy: { ...freePolicy, flashcardsPerDomain: () => 0 } });
+    expect(ok(t.app.flashcards.personalCards('ptce')).cards).toEqual([]);
+    const first = ok(t.app.flashcards.addPersonalCard('ptce', Q1)).card;
+    t.clock.now += MINUTE;
+    const second = ok(t.app.flashcards.addPersonalCard('ptce', Q2)).card;
+    const listed = ok(t.app.flashcards.personalCards('ptce')).cards;
+    expect(listed.map((c) => c.id)).toEqual([first.id, second.id]);
+    const question = QUESTIONS.find((q) => q.id === Q1)!;
+    expect(listed[0]).toEqual({
+      kind: 'personal',
+      id: first.id,
+      questionId: Q1,
+      front: question.stem,
+      answer: question.options[question.correct_index],
+      explanation: question.explanation,
+    });
+    // Removing one leaves the other; the list matches the deck count.
+    ok(t.app.flashcards.removePersonalCard('ptce', first.id));
+    expect(ok(t.app.flashcards.personalCards('ptce')).cards.map((c) => c.id)).toEqual([second.id]);
+    expect(deckOf(t, MINE).available).toBe(1);
+  });
+
+  it('the My cards list hides cards of a simulation in progress and refuses an unknown exam', async () => {
+    const t = await setup();
+    ok(t.app.flashcards.addPersonalCard('ptce', Q1));
+    const started = ok(t.app.sessions.startSimulation('ptce', 1));
+    expect(ok(t.app.flashcards.personalCards('ptce')).cards).toEqual([]);
+    ok(t.app.sessions.submit(started.attemptId));
+    expect(ok(t.app.flashcards.personalCards('ptce')).cards).toHaveLength(1);
+    expect(t.app.flashcards.personalCards('nope')).toMatchObject({ ok: false });
+  });
+
   it('My cards are outside the free limit and rated with source my-cards', async () => {
     const t = await setup({ policy: { ...freePolicy, flashcardsPerDomain: () => 0 } });
     ok(t.app.flashcards.addPersonalCard('ptce', Q1));

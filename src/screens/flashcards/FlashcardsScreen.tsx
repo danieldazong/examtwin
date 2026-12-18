@@ -26,10 +26,13 @@ function DeckCard({
   row,
   onStudy,
   onSeePlans,
+  onSeeCards,
 }: {
   readonly row: DeckRow;
   readonly onStudy: () => void;
   readonly onSeePlans: () => void;
+  /** My cards only: opens the list with Remove (PROMPT 017, 1b). */
+  readonly onSeeCards?: () => void;
 }) {
   const theme = useTheme();
   const { summary } = row;
@@ -85,6 +88,17 @@ function DeckCard({
           testID={`${testID}-study`}
         />
       )}
+      {mine && summary.available > 0 && onSeeCards !== undefined ? (
+        <Button
+          label={f.seeCards}
+          accessibilityHint={f.seeCardsHint}
+          variant="outline"
+          size="sm"
+          fullWidth
+          onPress={onSeeCards}
+          testID={`${testID}-list`}
+        />
+      ) : null}
       {summary.locked === 0 ? null : (
         <View
           style={{
@@ -125,11 +139,13 @@ export function FlashcardsHomeView({
   onRetry,
   onStudy,
   onSeePlans,
+  onSeeCards,
 }: {
   readonly state: FlashcardsHomeState;
   readonly onRetry: () => void;
   readonly onStudy: (row: DeckRow) => void;
   readonly onSeePlans: () => void;
+  readonly onSeeCards: () => void;
 }) {
   const theme = useTheme();
   switch (state.kind) {
@@ -179,7 +195,13 @@ export function FlashcardsHomeView({
         {f.decksTitle}
       </Text>
       {[...state.decks, state.myCards].map((row) => (
-        <DeckCard key={row.key} row={row} onStudy={() => onStudy(row)} onSeePlans={onSeePlans} />
+        <DeckCard
+          key={row.key}
+          row={row}
+          onStudy={() => onStudy(row)}
+          onSeePlans={onSeePlans}
+          {...(row.deck.kind === 'my-cards' ? { onSeeCards } : {})}
+        />
       ))}
     </ScrollView>
   );
@@ -215,6 +237,7 @@ export function FlashcardsScreen() {
         onRetry={reload}
         onStudy={(row) => router.push(studyHref(row.deck))}
         onSeePlans={() => router.push('/paywall')}
+        onSeeCards={() => router.push('/flashcards/my-cards')}
       />
     </SafeAreaView>
   );

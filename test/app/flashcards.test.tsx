@@ -4,6 +4,8 @@ import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import { AccessibilityInfo, Animated } from 'react-native';
 
+import { ptceExamConfig } from '@exams/ptce/exam.config';
+import { createAppData } from '@/data/appData';
 import type { AccessPolicy } from '@/data/services/accessPolicy';
 import { freeFormsOnlyPolicy } from '@/data/services/accessPolicy';
 import { appStrings } from '@/strings';
@@ -60,6 +62,152 @@ async function rateShown(rating: 'again' | 'good' | 'easy') {
 
 afterEach(() => {
   jest.restoreAllMocks();
+});
+
+/** Adds questions to My cards through the real service, one minute apart (oldest first). */
+function addMyCards(app: App, clock: ReturnType<typeof testClock>, questionIds: readonly string[]) {
+  let next = 0;
+  const data = createAppData(app.db, {
+    clock: clock.read,
+    // A sequence of its own, so ids never collide with the app's.
+    newId: () => {
+      next += 1;
+      return `00000000-0000-4000-a000-${String(next).padStart(12, '0')}`;
+    },
+    getExamConfig: (examId) => (examId === ptceExamConfig.id ? ptceExamConfig : undefined),
+    accessPolicy: freeFormsOnlyPolicy,
+  });
+  for (const questionId of questionIds) {
+    const added = data.flashcards.addPersonalCard('ptce', questionId);
+    if (!added.ok) throw new Error(`test set-up: ${added.error.code}`);
+    clock.set(clock.read() + 60_000);
+  }
+}
+
+const stemOf = (questionId: string) => PTCE_QUESTIONS.get(questionId)!.stem;
+const Q1 = 'PTCE-MED-D001';
+const Q2 = 'PTCE-SAF-D001';
+const Q3 = 'PTCE-MED-D002';
+
+describe('My cards list (PROMPT 017, 1b)', () => {
+  it('opens from the My cards deck and lists each card front, oldest first', async () => {
+    const { app, clock } = await openApp('/home');
+    addMyCards(app, clock, [Q1, Q2]);
+    await act(() => router.push('/flashcards'));
+    await fireEvent.press(await screen.findByTestId('flashcards-deck-my-cards-list'));
+    await waitFor(() => expect(app.getPathname()).toBe('/flashcards/my-cards'));
+    expect(await screen.findByTestId('my-cards-list')).toBeTruthy();
+    expect(text('my-cards-count')).toBe('2 cards');
+    expect(text('my-cards-item-0-front')).toBe(stemOf(Q1));
+    expect(text('my-cards-item-1-front')).toBe(stemOf(Q2));
+    expect(screen.getAllByRole('button', { name: f.removeCard })).toHaveLength(2);
+  });
+
+  it('Remove asks first: Cancel keeps the card, Remove deletes it with its outbox event', async () => {
+    const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility');
+    const { app, clock } = await openApp('/home');
+    addMyCards(app, clock, [Q1, Q2]);
+    await act(() => router.push('/flashcards'));
+    await fireEvent.press(await screen.findByTestId('flashcards-deck-my-cards-list'));
+    await fireEvent.press(await screen.findByTestId('my-cards-item-0-remove'));
+    expect(screen.getByText(f.removeTitle)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('my-cards-remove-dialog-cancel'));
+    expect(screen.queryByText(f.removeTitle)).toBeNull();
+    expect(count(app, 'personal_cards')).toBe(2);
+
+    await fireEvent.press(screen.getByTestId('my-cards-item-0-remove'));
+    await fireEvent.press(screen.getByTestId('my-cards-remove-dialog-remove'));
+    expect(count(app, 'personal_cards')).toBe(1);
+    expect(rows(app.raw, 'SELECT entity, operation FROM outbox ORDER BY rowid').pop()).toEqual({
+      entity: 'personal_card',
+      operation: 'delete',
+    });
+    expect(announce).toHaveBeenCalledWith(f.removed);
+    expect(text('my-cards-count')).toBe('1 card');
+    expect(text('my-cards-item-0-front')).toBe(stemOf(Q2));
+
+    // Removing the last card shows the empty state; back returns to the decks.
+    await fireEvent.press(screen.getByTestId('my-cards-item-0-remove'));
+    await fireEvent.press(screen.getByTestId('my-cards-remove-dialog-remove'));
+    expect(screen.getByTestId('my-cards-empty')).toBeTruthy();
+    expect(count(app, 'personal_cards')).toBe(0);
+    await fireEvent.press(screen.getByTestId('my-cards-back'));
+    await waitFor(() => expect(app.getPathname()).toBe('/flashcards'));
+    expect(await screen.findByTestId('flashcards-deck-my-cards-empty')).toBeTruthy();
+  });
+
+  it('shows an error and keeps the list when the card cannot be removed', async () => {
+    const { app, clock } = await openApp('/home');
+    addMyCards(app, clock, [Q1]);
+    await act(() => router.push('/flashcards/my-cards'));
+    await fireEvent.press(await screen.findByTestId('my-cards-item-0-remove'));
+    // The card disappears behind the screen's back: the service answers not_found.
+    app.raw.run('DELETE FROM personal_cards');
+    await fireEvent.press(screen.getByTestId('my-cards-remove-dialog-remove'));
+    expect(text('my-cards-error-message')).toBe(f.addError);
+    expect(screen.getByTestId('my-cards-item-0')).toBeTruthy();
+  });
+
+  it('See cards is not offered while My cards is empty', async () => {
+    await openApp();
+    expect(await screen.findByTestId('flashcards-deck-my-cards-empty')).toBeTruthy();
+    expect(screen.queryByTestId('flashcards-deck-my-cards-list')).toBeNull();
+    expect(screen.queryByText(f.seeCards)).toBeNull();
+  });
+});
+
+describe('Remove in a My cards session (PROMPT 017, 1c)', () => {
+  it('removes the current card after confirming and shows the next one', async () => {
+    const { app, clock } = await openApp('/home');
+    addMyCards(app, clock, [Q1, Q2, Q3]);
+    await act(() => router.push('/flashcards/study?deck=my-cards'));
+    expect(await screen.findByTestId('flashcards-study')).toBeTruthy();
+    expect(text('flashcards-front')).toBe(stemOf(Q1));
+    expect(screen.getByText('1 of 3')).toBeTruthy();
+
+    await fireEvent.press(screen.getByTestId('flashcards-remove'));
+    expect(screen.getByText(f.removeTitle)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('flashcards-remove-dialog-cancel'));
+    expect(count(app, 'personal_cards')).toBe(3);
+    expect(text('flashcards-front')).toBe(stemOf(Q1));
+
+    await fireEvent.press(screen.getByTestId('flashcards-remove'));
+    await fireEvent.press(screen.getByTestId('flashcards-remove-dialog-remove'));
+    expect(count(app, 'personal_cards')).toBe(2);
+    expect(text('flashcards-front')).toBe(stemOf(Q2));
+    expect(screen.getByText('1 of 2')).toBeTruthy();
+
+    // Rate the next card, then remove the last one: the session ends with its summary.
+    await rateShown('good');
+    expect(text('flashcards-front')).toBe(stemOf(Q3));
+    await fireEvent.press(screen.getByTestId('flashcards-show-answer'));
+    await fireEvent.press(screen.getByTestId('flashcards-remove'));
+    await fireEvent.press(screen.getByTestId('flashcards-remove-dialog-remove'));
+    expect(await screen.findByTestId('flashcards-summary')).toBeTruthy();
+    expect(text('flashcards-summary-studied')).toBe(f.summaryStudied(1));
+    expect(count(app, 'personal_cards')).toBe(1);
+    expect(count(app, 'flashcard_reviews')).toBe(1);
+  });
+
+  it('keeps the card with an error when it cannot be removed', async () => {
+    const { app, clock } = await openApp('/home');
+    addMyCards(app, clock, [Q1, Q2]);
+    await act(() => router.push('/flashcards/study?deck=my-cards'));
+    expect(await screen.findByTestId('flashcards-study')).toBeTruthy();
+    app.raw.run('DELETE FROM personal_cards');
+    await fireEvent.press(screen.getByTestId('flashcards-remove'));
+    await fireEvent.press(screen.getByTestId('flashcards-remove-dialog-remove'));
+    expect(text('flashcards-remove-error')).toBe(f.addError);
+    expect(text('flashcards-front')).toBe(stemOf(Q1));
+    expect(screen.getByText('1 of 2')).toBeTruthy();
+  });
+
+  it('is not offered in a domain deck session', async () => {
+    const { app } = await openApp();
+    await startMedications(app);
+    expect(screen.queryByTestId('flashcards-remove')).toBeNull();
+    expect(screen.queryByText(f.removeCurrent)).toBeNull();
+  });
 });
 
 describe('Flashcards tab (4a)', () => {

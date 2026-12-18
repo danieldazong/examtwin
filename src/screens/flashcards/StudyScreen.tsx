@@ -50,6 +50,8 @@ export type StudyState =
       readonly revealed: boolean;
       readonly tally: Tally;
       readonly rateFailed: boolean;
+      /** My cards: the last Remove failed (1c). */
+      readonly removeFailed?: boolean;
     }
   | { readonly kind: 'summary'; readonly tally: Tally };
 
@@ -77,6 +79,16 @@ export function startStudy(
   } catch {
     return { kind: 'error' };
   }
+}
+
+/**
+ * The session after the current card was removed from My cards (PROMPT 017, 1c): the next card
+ * shows, front up; removing the last card ends the session with its summary.
+ */
+export function withoutCurrent(state: Extract<StudyState, { kind: 'card' }>): StudyState {
+  const cards = state.cards.filter((_, i) => i !== state.index);
+  if (state.index >= cards.length) return { kind: 'summary', tally: state.tally };
+  return { ...state, cards, revealed: false, rateFailed: false, removeFailed: false };
 }
 
 /** What the back of a card says, for display and for the screen-reader announcement. */
@@ -273,6 +285,7 @@ export function StudyScreen({ params }: { readonly params: Record<string, unknow
   const [deck] = useState(() => parseDeckParams(exam, params));
   const [state, setState] = useState<StudyState>(() => startStudy(services, exam, deck));
   const [leaving, setLeaving] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const name = exam === null || deck === null ? f.title : deckName(exam, deck);
 
   const exit = useCallback(
@@ -313,6 +326,24 @@ export function StudyScreen({ params }: { readonly params: Record<string, unknow
         ? { kind: 'summary', tally }
         : { ...state, index: state.index + 1, revealed: false, tally, rateFailed: false },
     );
+  };
+
+  const removeCurrent = () => {
+    setRemoving(false);
+    if (state.kind !== 'card' || exam === null) return;
+    const card = state.cards[state.index]!;
+    let removed = false;
+    try {
+      removed = services.flashcards.removePersonalCard(exam.id, card.id).ok;
+    } catch {
+      removed = false;
+    }
+    if (!removed) {
+      setState({ ...state, removeFailed: true });
+      return;
+    }
+    AccessibilityInfo.announceForAccessibility(f.removed);
+    setState(withoutCurrent(state));
   };
 
   let body: React.ReactNode = null;
@@ -367,6 +398,16 @@ export function StudyScreen({ params }: { readonly params: Record<string, unknow
                 testID="flashcards-rate-error"
               >
                 {f.rateError}
+              </Text>
+            ) : null}
+            {state.removeFailed === true ? (
+              <Text
+                variant="bodyMd"
+                color="error"
+                accessibilityRole="alert"
+                testID="flashcards-remove-error"
+              >
+                {f.addError}
               </Text>
             ) : null}
           </ScrollView>
@@ -439,6 +480,19 @@ export function StudyScreen({ params }: { readonly params: Record<string, unknow
           >
             {state.kind === 'summary' ? f.summaryTitle : name}
           </Text>
+          {state.kind === 'card' && deck?.kind === 'my-cards' ? (
+            <View style={{ marginLeft: 'auto' }}>
+              <Button
+                label={f.removeCurrent}
+                icon="delete"
+                variant="text"
+                size="sm"
+                accessibilityHint={f.removeCurrentHint}
+                onPress={() => setRemoving(true)}
+                testID="flashcards-remove"
+              />
+            </View>
+          ) : null}
         </View>
         {state.kind === 'card' ? (
           <>
@@ -480,6 +534,22 @@ export function StudyScreen({ params }: { readonly params: Record<string, unknow
           },
         ]}
         testID="flashcards-leave-dialog"
+      />
+      <ExamDialog
+        visible={removing}
+        title={f.removeTitle}
+        message={f.removeMessage}
+        onDismiss={() => setRemoving(false)}
+        buttons={[
+          {
+            id: 'cancel',
+            label: f.removeCancel,
+            variant: 'outline',
+            onPress: () => setRemoving(false),
+          },
+          { id: 'remove', label: f.removeConfirm, variant: 'destructive', onPress: removeCurrent },
+        ]}
+        testID="flashcards-remove-dialog"
       />
     </SafeAreaView>
   );

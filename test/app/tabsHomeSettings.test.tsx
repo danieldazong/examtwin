@@ -262,10 +262,10 @@ describe('Settings > Developer: development content (PROMPT 011, D33)', () => {
   it('loads the bundled development content and says how much', async () => {
     await openSettings({ seed: { examId: 'fake' }, devContent: fakeDevContent() });
     await fireEvent.press(screen.getByRole('button', { name: st.loadDevContent }));
-    expect(result().props.children).toBe('Loaded 20 questions and 1 form');
+    expect(result().props.children).toBe('Loaded 20 questions, 1 form and 0 flashcards');
     // Loading again gives the same result (no duplicates).
     await fireEvent.press(screen.getByRole('button', { name: st.loadDevContent }));
-    expect(result().props.children).toBe('Loaded 20 questions and 1 form');
+    expect(result().props.children).toBe('Loaded 20 questions, 1 form and 0 flashcards');
   });
 
   it('explains how to enable it when this build only has the stub (the default in Jest)', async () => {

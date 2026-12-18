@@ -216,7 +216,7 @@ describe('Exams tab after the real Settings > Developer button (PROMPT 011 revie
     );
     await waitFor(() =>
       expect(screen.getByTestId('settings-dev-result').props.children).toBe(
-        'Loaded 90 questions and 1 form',
+        'Loaded 90 questions, 1 form and 90 flashcards',
       ),
     );
     expect(rows(app.raw, 'SELECT status, count(*) AS n FROM questions GROUP BY status')).toEqual([

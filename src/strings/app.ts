@@ -529,6 +529,20 @@ export const appStrings = {
     remove: 'Remove from My cards',
     removed: 'Removed from My cards',
     addError: 'My cards could not be changed. Please try again.',
+    // My cards list and removing a card (PROMPT 017, 1b and 1c)
+    seeCards: 'See cards',
+    seeCardsHint: 'Lists your cards, where you can remove one',
+    back: 'Back',
+    listLoading: 'Loading My cards',
+    listCount: (n: number) => plural(n, '1 card', `${n} cards`),
+    removeCard: 'Remove',
+    removeCardHint: (front: string) => `Removes this card from My cards: ${front}`,
+    removeCurrent: 'Remove card',
+    removeCurrentHint: 'Removes this card from My cards and shows the next one',
+    removeTitle: 'Remove this card?',
+    removeMessage: 'It leaves My cards. The question stays in practice, and you can add it again.',
+    removeConfirm: 'Remove',
+    removeCancel: 'Cancel',
   },
 
   qotd: {
@@ -573,8 +587,8 @@ export const appStrings = {
     resetFailed: 'Local data could not be deleted. Please try again.',
     loadDevContent: 'Load development content',
     removeDevContent: 'Remove development content',
-    devContentLoaded: (questions: number, forms: number) =>
-      `Loaded ${plural(questions, '1 question', `${questions} questions`)} and ${plural(forms, '1 form', `${forms} forms`)}`,
+    devContentLoaded: (questions: number, forms: number, flashcards: number) =>
+      `Loaded ${plural(questions, '1 question', `${questions} questions`)}, ${plural(forms, '1 form', `${forms} forms`)} and ${plural(flashcards, '1 flashcard', `${flashcards} flashcards`)}`,
     devContentRemoved: (questions: number, forms: number, attempts: number) =>
       `Removed ${plural(questions, '1 question', `${questions} questions`)}, ${plural(forms, '1 form', `${forms} forms`)} and ${plural(attempts, '1 attempt', `${attempts} attempts`)}`,
     removeDevTitle: 'Remove development content?',

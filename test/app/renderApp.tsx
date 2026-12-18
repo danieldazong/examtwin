@@ -12,6 +12,7 @@ import GalleryRoute from '@/app/dev/components';
 import DiagnosticsRoute from '@/app/dev/diagnostics';
 import ExamPickerRoute from '@/app/exam-picker';
 import ExamRoute from '@/app/exam/[attemptId]';
+import MyCardsRoute from '@/app/flashcards/my-cards';
 import FlashcardStudyRoute from '@/app/flashcards/study';
 import Index from '@/app/index';
 import PaywallRoute from '@/app/paywall';
@@ -60,6 +61,7 @@ export async function renderApp(options: TestDepsOptions & { readonly initialUrl
       'practice/topic/[domainId]': PracticeTopicRoute,
       'practice/session': PracticeSessionRoute,
       'flashcards/study': FlashcardStudyRoute,
+      'flashcards/my-cards': MyCardsRoute,
       '(tabs)/_layout': TabsLayout,
       '(tabs)/home': HomeTab,
       '(tabs)/exams': ExamsTab,

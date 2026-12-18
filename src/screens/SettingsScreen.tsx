@@ -129,7 +129,10 @@ export function SettingsScreen() {
     if (devContent === null) return;
     try {
       const loaded = devContent.load();
-      setDevResult({ ok: true, text: st.devContentLoaded(loaded.questionCount, loaded.formCount) });
+      setDevResult({
+        ok: true,
+        text: st.devContentLoaded(loaded.questionCount, loaded.formCount, loaded.flashcardCount),
+      });
     } catch (error) {
       setDevResult({ ok: false, text: devContentFailure(error) });
     }
