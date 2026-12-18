@@ -1,7 +1,13 @@
 # Development status
 
 - Current milestone: M5 Study features (PROMPT 015 to 018). PROMPT 015 (practice mode, Question
-  of the Day, free daily limit) is in progress on `prompt-015-practice-qotd`.
+  of the Day, free daily limit, entry points) is built on `prompt-015-practice-qotd` and waits for
+  the owner's review, CI and the iPhone check. New decisions D45 to D49 and "PROMPT 015 design
+  differences" are pending review. Not merged.
+- PROMPT 015 open points for the review: questions of a simulation in progress are left out of
+  practice and the Question of the Day (D46, D49). With the development content (one form of 90
+  questions) that means nothing can be practised while Simulation 1 is in progress. The free
+  limit trusts the device clock (D48, to revisit in M6 or M8).
 - M4 Exam experience is complete. PROMPT 014 (full-journey test, keep-awake, polish) was approved
   by the owner on 2026-12-18 and merged to `main` by fast-forward at f4d7470 (1226 tests in 71
   suites; `npm run check` passed on main). Owner verification of PROMPT 014 on main, recorded
@@ -194,10 +200,11 @@
   workers ("Jest worker ran out of memory") at Jest's default worker count. The checks for PROMPT
   014 ran the same four steps (typecheck, lint, format check, tests) with
   `npx jest --maxWorkers=3`. Nothing failed for a code reason. CI is unaffected.
-- Slow synchronous tests (seen in PROMPT 014's full runs): three tests in
-  `test/data/attemptResult.test.ts` (PROMPT 013) took 15 to 27 s each under a loaded full run.
-  They pass because Jest's timeout does not stop a synchronous test. Find what makes them slow
-  (likely many sql.js writes) before they hide a real hang.
+- Slow synchronous tests: fixed in PROMPT 015. Three tests in `test/data/attemptResult.test.ts`
+  (PROMPT 013) took 15 to 27 s each in PROMPT 014's full runs because they answered 90 questions
+  with 90 separate saves. They now save all answers with one `applyActions` call (assertions
+  unchanged): 2.2 s, 1.6 s and 0.7 s in a full run (0.4 s or less alone; the file 8.9 s alone, was
+  44.5 s).
 - The full-journey test (PROMPT 014) takes about 9 s alone and 11 s in a full run, under the
   20 s limit but the longest app test.
 

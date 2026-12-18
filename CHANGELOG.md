@@ -7,6 +7,24 @@ All notable changes to this project are recorded here. The format follows
 
 ### Added
 
+- Practice tab (PROMPT 015): Quick Drill with 5, 10 or 20 questions, free questions left today,
+  practice by domain with accuracy and a Focus domain, and a domain screen with its subtopics
+  (Provisional topics).
+- Practice sets: Check answer, Correct or Incorrect with an icon and text, labelled answers, the
+  explanation, Next, a summary with Practise again and Done; leaving asks first (D47).
+- Practice answer log (migration 0004 `practice_answers`, D45) with its `practice.answer` outbox
+  event; per-question stats from practice and simulations; a seeded priority order (D46).
+- Free daily limit of `freeTier.dailyPracticeQuestions` per exam per local day, with a limit card
+  and See plans (D48).
+- Question of the Day card on Home, answered in place once a day (D49).
+- Practise this domain and Practise weakest subtopic on the subtopic screen; Retake wrong answers
+  on Results.
+
+### Changed (PROMPT 015)
+
+- The attemptResult tests are faster (one `applyActions` call instead of 90 answers).
+- `AccessPolicy` has an optional `dailyPracticeLimit`; icon `lightbulb` added.
+
 - The screen stays on during a simulation, and only then (D44, `expo-keep-awake`, PROMPT 014).
 - Full-journey test from first launch to a second simulation, across an app restart (closes M4).
 - Back to Exams on the Intro of a simulation that is not on the device (PROMPT 014).

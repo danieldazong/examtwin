@@ -170,12 +170,12 @@ migrations. Only `src/data` touches it, and lint enforces that (D20).
 | `src/data/db/migrations.ts` | Typed access to the bundled migrations                                               |
 | `src/data/db/client.ts`     | `openAppDatabase()`: opens `examtwin.db`, WAL mode, foreign keys on, runs migrations |
 | `src/data/db/database.ts`   | `AppDatabase`: Drizzle's synchronous SQLite base type that repositories accept       |
-| `src/data/repositories/`    | Content, attempt, user exam and outbox repositories                                  |
-| `src/data/services/`        | Exam session service and access policy (PROMPT 008)                                  |
+| `src/data/repositories/`    | Content, attempt, user exam, outbox and practice repositories                        |
+| `src/data/services/`        | Exam session service, practice service (PROMPT 015) and access policy                |
 | `src/data/diagnostics.ts`   | Developer-only database checks; `deviceDiagnostics.ts` runs them on the phone        |
 | `src/data/ids.ts`           | `uuidGenerator` (expo-crypto `randomUUID`); tests inject deterministic ids           |
 
-### Tables (migrations 0000_init, 0001_outbox_dedupe, 0002_current_position and 0003_attempt_result)
+### Tables (migrations 0000_init to 0004_practice_answers)
 
 Column names are snake_case, times are epoch-millisecond integers, structured fields are TEXT JSON
 and booleans are 0/1 integers with CHECK constraints.
@@ -189,13 +189,17 @@ and booleans are 0/1 integers with CHECK constraints.
 | `attempts`         | `id` (UUID)             | `session_json` (engine session, D17) plus summary columns; score in tenths                |
 | `user_exams`       | `exam_id`               | Partial unique index: at most one row with `is_current = 1`                               |
 | `outbox`           | `id` (UUID)             | Pending changes for sync (D4); see "Outbox" below. No sending yet (M6)                    |
+| `practice_answers` | `id` (UUID)             | One row per checked practice or Question of the Day answer (D45); only ever added         |
 
 Migration 0001 added `dedupe_key`, `next_attempt_at` and `sent_at` to `outbox`, with a partial unique
 index on `dedupe_key` where `status = 'pending'`. Migration 0002 added `attempts.current_position`
 (nullable integer): the question the exam screen shows, so the app reopens on it (D37).
 Migration 0003 added `attempts.result_json` (nullable TEXT): the immutable result summary of a
 submitted simulation (D42), validated by `attemptResultSchema` in
-`src/data/services/attemptResult.ts`.
+`src/data/services/attemptResult.ts`. Migration 0004 added the `practice_answers` table (a new
+table only, D45): `exam_id`, `question_id`, `selected_index`, `is_correct` (0/1), `answered_at` (UTC
+ms) and `source` (`practice`, `qotd`, `retake` or `domain`, CHECK constraint), with indexes on
+(`exam_id`, `answered_at`) and `question_id`.
 
 `questions` also stores `reviewed_by`, so a stored question can be re-validated with the
 question schema (reviewed and live questions need a reviewer).
@@ -236,6 +240,8 @@ uses the network.
   event is `attempt.snapshot` version 1: attemptId, examId, formId, status, startedAt, endsAt,
   submittedAt, abandonedAt, scorePct and `answers[{ position, questionId, selectedIndex, flagged,
 answeredAt }]`. Ids, positions, indexes and times only: no question text, no personal data.
+  PROMPT 015 adds `practice.answer` version 1 (entity `practice_answer`, operation `insert`, no
+  dedupe key): answerId, examId, questionId, selectedIndex, isCorrect, answeredAt and source.
 - `enqueue(event, { dedupeKey, now, id })`: if a PENDING row has the same dedupe key, its payload
   is replaced (coalescing) and it keeps its place in the queue; otherwise a new row is inserted.
   Sent and failed rows are never coalesced into. The partial unique index makes a second pending
@@ -406,13 +412,18 @@ which works on the injected clock's time in the user's time zone.
   /home                  S2: header (exam pill, countdown, Settings gear), Continue and readiness
                          cards (D41)
   /exams                 S3: every simulation of the current exam and its state (D34)
-  /practice /flashcards /progress   placeholders
+  /practice              Topic Practice (PROMPT 015): Quick Drill, free questions left or the
+                         limit card, practice by domain (accuracy, Focus)
+  /flashcards /progress  placeholders
 /simulation/[number]     S4 Exam Intro (provisional): config values, rules, Start or Resume
 /exam/[attemptId]        question screen and review grid (PROMPT 012); no iOS back swipe, Android
                          back asks "Leave the simulation?"
 /results/[attemptId]     results (PROMPT 013): score, readiness, domains, summary, Review, Retake
 /subtopics/[attemptId]   subtopic breakdown; ?domain=ID puts the tapped domain first
 /review/[attemptId]      read-only answer review: list with filters, then question detail
+/practice/topic/[id]     one domain: Practise this domain, its subtopics (Provisional topics); ?size=N
+/practice/session        one practice set: ?kind=mixed|domain|subtopic|retake&id=..&size=5|10|20
+                         &source=practice|domain|retake; no iOS back swipe, Android back and X ask
 /paywall                 S13 placeholder: purchases arrive in M8; no purchase code
 /settings                S14 (provisional): exam, date, about, Developer (dev builds only)
 /dev/diagnostics         developer only (redirects home in production)
@@ -489,6 +500,29 @@ leave:  Android back -> "Leave the simulation?" Stay | Leave (saves waiting chan
 Only the timer components re-render each second; the question view is memoised. The calculator
 (S5, provisional) is a bottom sheet over the screen; its value is kept in memory per attempt.
 Since PROMPT 013 `/results/id` is the results screen (below); the placeholder is gone.
+
+### Practice, free daily limit and Question of the Day (PROMPT 015)
+
+```
+practiceService (src/data/services/practiceService.ts), in AppData as `practice`:
+  eligibility   forms the access policy allows and no refused form; no-form questions only with
+                free content; minus the questions of a simulation in progress (D46)
+  questionStats practice_answers + stored results of submitted simulations, folded per question
+  buildSet      scope (mixed, domain, subtopic, retake of an attempt's wrong and unanswered),
+                engine order (src/engine/practice.ts: not seen in 7 days, last wrong, rest;
+                seeded), capped by size and today's free questions left
+  checkAnswer   correctness from the stored question; answer + outbox in one transaction (D23);
+                refused at the limit (D48)
+  dailyUsage    checked non-QOTD answers in the local day (LocalCalendar from src/lib/dates.ts,
+                device time zone; tests inject a fixed-offset calendar)
+  questionOfTheDay / answerQuestionOfTheDay   hash of exam ID and local date over the free pool;
+                once a day, source qotd (D49)
+screens  src/screens/practice: practiceData.ts (pure), PracticeScreen (tab), PracticeTopicScreen,
+         PracticeSessionScreen (question, feedback, limit card, summary, leave dialog), LimitCard
+Home     homeData.ts reads the Question of the Day; QuestionOfTheDayCard answers it in place
+entry    /subtopics: Practise this domain, Practise weakest subtopic (Weakest rule on subtopics);
+         /results: Retake wrong answers (hidden when every question was right)
+```
 
 ### Results, answer review and Home cards (PROMPT 013)
 

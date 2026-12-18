@@ -523,6 +523,42 @@ Last run (PROMPT 011, 2026-12-15, Android, one bundle each): without the variabl
 The bundle without the variable still contained ordinary app text ("Practice Exams"), so the
 search was over a complete bundle.
 
+## Practice, free limit and Question of the Day tests (PROMPT 015)
+
+- **Engine:** `test/engine/practice.test.ts`: the hash and seeded generator repeat exactly, the
+  shuffle is a permutation, the 7-day, last-wrong and rest groups, a fixed order for a fixed seed
+  (whatever the candidate order), no repeats, the size cap, and the Question of the Day pick.
+- **Data:** `test/data/practiceRepository.test.ts` (the log's checks and constraints, windows,
+  stats with ties, the `practice.answer` event, the question index, scored results) and
+  `test/data/practiceService.test.ts` (access respected, including a question also in a premium
+  form; no questions from a simulation in progress; priority order with a fixed seed; domain,
+  subtopic and retake sets; correctness decided by the service; answer and outbox in one
+  transaction; the limit at 10, QOTD not counted, sets capped, reset at local midnight and a
+  time-zone change; QOTD the same all day, saved once, refused for another question, hidden when
+  none is eligible; stats from the log and simulations).
+- **Time zones:** Jest gives each test file its own `process.env`, so setting `TZ` in a test does
+  not change how `Date` reads local time. The service takes a `LocalCalendar`; tests inject a
+  fixed-offset calendar (`test/helpers/calendar.ts`) and change its offset to fly between zones.
+  The device calendar (`localDayBounds`) is tested in the machine's own zone.
+- **Migration 0004:** `migrationDataSafety.test.ts` upgrades a database on 0003 holding real data
+  (a submitted and an in-progress attempt, the outbox, the dev content): every old row, value,
+  table and index is unchanged; only `practice_answers` and its two indexes are added, empty; the
+  practice service then counts the old simulation in its stats. The 0001 and 0002 upgrades now
+  expect the added table too. `migrations.test.ts` and `diagnostics.test.ts` list it.
+- **Screens:** `test/app/practice.test.tsx` drives the app: the Practice tab, a domain with
+  Provisional topics and a subtopic set, a 5-question set with icon and text feedback, answer
+  captions, the explanation and the summary, Practise again, leaving with confirmation (X and
+  Android back), no keep-awake, the limit countdown, a capped set, the limit card with the reset
+  time and See plans, the limit running out mid-set, a refused check, the reset at midnight, the
+  Question of the Day (answer in place, once, not counted, the same all day, new at midnight,
+  hidden without content), and the three entry points (Retake hidden when all right; the weakest
+  subtopic button only for a single weakest). Pure helpers: `src/screens/__tests__/practiceData.test.ts`.
+- **Changed because the spec changed:** `tabsHomeSettings.test.tsx` (Practice is no longer a
+  placeholder: it now checks that the tab opens Topic Practice), `migrationDataSafety.test.ts`,
+  `migrations.test.ts` and `diagnostics.test.ts` (the new table, index and migration tag added
+  to their exact lists). `attemptResult.test.ts` was made faster with one `applyActions` call
+  instead of 90 `answer` calls; its assertions are unchanged. No test was removed or weakened.
+
 ## Current status
 
 M1: unit tests for the config schemas, `validateQuestionForExam` and the loader
@@ -537,4 +573,6 @@ M4 (closed by the full-journey test in PROMPT 014): development content (`test/d
 (`test/app`, `src/screens/__tests__`), the question screen, timer, review grid and calculator
 (`test/app`, `test/exam`, `test/engine`, `test/data`), the stored result, results, answer review,
 Exams completed rows and Home cards (`test/data`, `test/app`).
+M5: practice, the free daily limit and the Question of the Day (PROMPT 015: `test/engine`,
+`test/data`, `test/app`, `src/screens/__tests__`).
 Maestro (moved to M10) and SQL tests are not set up yet.

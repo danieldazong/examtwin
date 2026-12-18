@@ -694,3 +694,100 @@ them; if one looks wrong, raise it and ask.
 - Instrument Sans (400 and 600) has the OpenType `tnum` feature, checked in the bundled font
   files; its default digits are proportional (advance widths 391 to 666 units), so the feature
   matters. Whether iOS applies it is checked on the phone (Jest cannot draw text).
+
+## D45. Practice answers are logged; per-question stats are derived, not stored
+
+- Date: 2026-12-18. Status: Built in PROMPT 015; pending review.
+- Decision: Migration 0004 adds `practice_answers` (additive, a new table only): one row per
+  checked practice answer or Question of the Day answer, with the question ID, exam ID, selected
+  option, correct or not, answered-at (UTC epoch ms) and source (`practice`, `qotd`, `retake` or
+  `domain`). Rows are only added. Each answer and its outbox event (`practice.answer` v1, ids and
+  numbers only, no question text) are written in one transaction (D23). The service decides
+  correctness from the stored question, never from the screen.
+- Per-question stats (times seen, times correct, last seen, last result) are a repository query
+  over the log plus the stored results of submitted simulations (D42). Nothing new is stored.
+  "Seen" means answered: unanswered simulation questions do not count. A simulation answer's time
+  is its attempt's submit time; when a practice answer has the same time, the practice answer
+  counts as the later one.
+- Timing on the full development bank (90 questions) with 2,000 practice answers and 20 submitted
+  simulations, sql.js in Jest on the development PC, median of 10 runs: stats 62 ms, building a set
+  66 ms, the Question of the Day 10 ms. Not measured on a phone. If it gets slow with a large bank,
+  a stats table can be added later as a cache, with its own additive migration.
+
+## D46. Practice offers only accessible questions, in a seeded priority order
+
+- Date: 2026-12-18. Status: Built in PROMPT 015; pending review.
+- Decision: A question can be practised when it is in at least one form the access policy lets
+  the user start and in no form it refuses. So a question that is also in a premium form a free
+  user cannot open is never offered. A question in no form counts only when the installed content
+  is free (`content_versions.tier`). Questions of a simulation in progress are left out, so
+  practice never shows the answer and explanation of a question in an open exam.
+- Order: questions not seen in the last 7 days (or never) first, then questions last answered
+  wrong, then the rest. Each group is shuffled with a seeded generator (FNV-1a hash and mulberry32
+  in `src/engine/practice.ts`, no `Math.random`), and the seed is the hash of a new ID per set.
+  There are no repeats within a set. The set is capped by the chosen size (5, 10 or 20; entry
+  points use 10) and by the free questions left today.
+
+## D47. Unfinished practice sets are not resumed
+
+- Date: 2026-12-18. Status: Built in PROMPT 015; pending review.
+- Decision: Leaving a set before its summary asks first ("Leave practice?"; the iOS back swipe is
+  off and Android back asks). Each checked answer is already saved and counted. The set itself is
+  not saved, so it is not resumed: the next set starts from question 1 in a new order. Practice
+  does not keep the screen awake (D44 stays exam-only).
+
+## D48. The free daily practice limit
+
+- Date: 2026-12-18. Status: Built in PROMPT 015; pending review.
+- Decision: Each checked practice answer (`practice`, `retake` or `domain`) counts once toward
+  `freeTier.dailyPracticeQuestions` (10 for the PTCE) per exam per local day. Question of the Day
+  answers do not count. The day runs from local midnight to the next one, worked out from the
+  single clock (D29) at the time of each check. Answers stay stored in UTC, so a time-zone change
+  only changes which local day they fall in. The access policy may answer `dailyPracticeLimit` (null
+  means no limit, for premium in M8). Without that answer the configured free limit applies (deny
+  by default).
+- At the limit, the Practice tab shows "You've used today's 10 free questions" with the time to
+  midnight and "See plans" (opens `/paywall`). A set is capped at what is left when it starts. If
+  the limit runs out during a set (another set used it), the question being checked is finished
+  (result and explanation shown), then the set ends with the same card. A check made after
+  nothing is left is refused and nothing is saved.
+- Risk (to revisit in M6 or M8): the count trusts the device clock. Moving the clock forward a
+  day gives 10 more free questions. Server-side counting needs sync (M6) and real access (M8).
+
+## D49. The Question of the Day
+
+- Date: 2026-12-18. Status: Built in PROMPT 015; pending review.
+- Decision: One question per exam per local date, picked from the free, accessible questions
+  (in a free form, or in no form with free content) by a stable hash of the exam ID and the date.
+  So it is the same all day and changes at local midnight. The card is the
+  first content card on Home after the Continue card. Tapping an option answers it. The result
+  (icon and text) and the explanation then show in place, and the card says "Answered today" for
+  the rest of the day. It is saved once per day with source `qotd` and never counts toward the
+  free limit. The card is hidden when no question is eligible, and while today's question is part
+  of a simulation in progress and not yet answered.
+
+## PROMPT 015 design differences (pending review)
+
+Compared with `design/practice` and the Question of the Day card in `design/home`:
+
+- Set sizes are 5, 10 and 20 (the prompt; the design shows 10, 20 and 30).
+- The share of the exam and accuracy use tenths of a percent (D16): "35.0% of exam" and "78.0%"
+  (the design shows "35%", "23.75%" and "78%"). A domain with no answers shows "–".
+- The exam line reads "PTCE · Instant explanations" (sentence case). The countdown pill reuses
+  Home's text ("23 days to your exam", not "23 days left").
+- The Focus badge uses the bundled warning icon in the streak colour (the design's `priority_high`
+  is not in the icon set). It follows the Weakest rule on practice accuracy: exactly one lowest,
+  among at least two domains with answers.
+- New, not in the design: the "x of 10 free questions left today" line in the Quick Drill card,
+  and the limit card that replaces Quick Drill at the limit.
+- No design exists for the domain screen, the question and feedback screen or the summary. They
+  use the existing components and the answer review's layout (option captions "Your answer",
+  "Correct answer", "Your answer, correct"; an Explanation card).
+- Question of the Day: the options are a vertical list (the design has a 2 by 2 grid, which does
+  not fit long options); there is no streak badge (streaks are not in this prompt); the card comes
+  after the Continue card (which is not in the design). A `lightbulb` icon was added
+  (`lightbulb-outline`).
+- Entry points (not in the designs): an outline "Practise this domain" button at the bottom of
+  each domain card on the subtopic screen; a "Practise weakest subtopic" button at the top of that
+  screen; an outline "Retake wrong answers" button below the summary card on Results. It is in the
+  scrolling content, not the footer, which already holds three buttons.
