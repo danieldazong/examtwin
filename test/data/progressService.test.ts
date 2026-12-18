@@ -1,23 +1,25 @@
 import { describe, expect, it } from '@jest/globals';
 
-import devFlashcards from '@exams/ptce/dev/dev-flashcards.json';
-import devForm from '@exams/ptce/dev/dev-form-1.json';
-import devQuestions from '@exams/ptce/dev/dev-questions.json';
-import type { Question } from '@/config/schemas/question';
-import { createAppData, type AppData } from '@/data/appData';
-import { createDevContentService } from '@/data/devContent';
-import { createFlashcardRepository } from '@/data/repositories/flashcardRepository';
-import {
-  createPracticeRepository,
-  type PracticeSource,
-} from '@/data/repositories/practiceRepository';
-import type { AccessPolicy } from '@/data/services/accessPolicy';
 import type { ProgressData } from '@/data/services/progressService';
 
-import { seedingService, seedSimulation, type SeedClock } from '../app/resultsFlow';
-import { offsetCalendar } from '../helpers/calendar';
-import { getExamConfig, NOW } from './fixtures';
-import { createTestDatabase, type TestDatabase } from './testDb';
+import { getExamConfig } from './fixtures';
+import {
+  DAY,
+  fullAccess,
+  HOUR,
+  logger,
+  MED,
+  MINUTE,
+  NOW,
+  progressOf,
+  QUESTIONS,
+  SAF,
+  seedLargeProgressData,
+  setup,
+  simulateAt,
+  timeRuns,
+  TODAY_START,
+} from './progressSetup';
 
 /*
  * Progress data (PROMPT 017, step 2): the readiness trend, domain and subtopic mastery (D56), the
@@ -25,132 +27,6 @@ import { createTestDatabase, type TestDatabase } from './testDb';
  * NOW is 2027-01-15 08:00 UTC; with the calendar at offset 0, "today" is 2027-01-15.
  */
 
-const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
-const DAY = 24 * HOUR;
-const TODAY_START = Date.UTC(2027, 0, 15); // local midnight at offset 0
-const REAL_BUNDLE = {
-  ptce: { questions: devQuestions, forms: [devForm], flashcards: devFlashcards },
-};
-const QUESTIONS = devQuestions as Question[];
-const inDomain = (domain: string) => QUESTIONS.filter((q) => q.domain === domain);
-const MED = inDomain('medications');
-const SAF = inDomain('patient_safety');
-
-const freePolicy: AccessPolicy = {
-  canStartForm: (_e, form) =>
-    form.isFree ? { allowed: true } : { allowed: false, reason: 'premium_required' },
-  canAccessSimulation: () => ({ allowed: true }),
-};
-const fullAccess: AccessPolicy = { ...freePolicy, flashcardsPerDomain: () => null };
-
-interface Setup extends TestDatabase {
-  readonly app: AppData;
-  readonly clock: { now: number };
-  readonly zone: { minutes: number };
-}
-
-async function setup(options: { policy?: AccessPolicy } = {}): Promise<Setup> {
-  const test = await createTestDatabase();
-  const clock = { now: NOW };
-  const zone = { minutes: 0 };
-  createDevContentService({
-    db: test.db,
-    clock: () => clock.now,
-    getExamConfig,
-    isDev: true,
-    bundle: REAL_BUNDLE,
-  }).load();
-  let next = 0;
-  const app = createAppData(test.db, {
-    clock: () => clock.now,
-    newId: () => {
-      next += 1;
-      return `00000000-0000-4000-8000-${String(next).padStart(12, '0')}`;
-    },
-    getExamConfig,
-    calendar: offsetCalendar(zone),
-    accessPolicy: options.policy ?? freePolicy,
-  });
-  return { ...test, app, clock, zone };
-}
-
-/** Ids of their own (b000), so they never collide with the app's or the seeding service's. */
-function idsFrom(prefix: string) {
-  let next = 0;
-  return () => {
-    next += 1;
-    return `00000000-0000-4000-${prefix}-${String(next).padStart(12, '0')}`;
-  };
-}
-
-function logger(t: Setup) {
-  const answerId = idsFrom('b000');
-  const reviewId = idsFrom('a000');
-  const practice = createPracticeRepository({ db: t.db });
-  const cards = createFlashcardRepository({ db: t.db });
-  return {
-    answer(
-      question: Question,
-      isCorrect: boolean,
-      at: number,
-      source: PracticeSource = 'practice',
-    ) {
-      const saved = practice.insert({
-        id: answerId(),
-        examId: 'ptce',
-        questionId: question.id,
-        selectedIndex: 0,
-        isCorrect,
-        answeredAt: at,
-        source,
-      });
-      if (!saved.ok) throw new Error(JSON.stringify(saved));
-    },
-    review(at: number) {
-      const saved = cards.insertReview({
-        id: reviewId(),
-        examId: 'ptce',
-        cardId: 'PTCE-FC-MED-D001',
-        rating: 'good',
-        reviewedAt: at,
-        source: 'deck',
-      });
-      if (!saved.ok) throw new Error(JSON.stringify(saved));
-    },
-  };
-}
-
-/** One seeding service per test database, so its attempt ids never repeat. */
-const seeders = new WeakMap<
-  Setup,
-  { service: ReturnType<typeof seedingService>; clock: SeedClock }
->();
-
-/** Submits Simulation 1 (as planned) so that it is submitted at `submitAt`. */
-function simulateAt(t: Setup, submitAt: number, correct: number): string {
-  let seeder = seeders.get(t);
-  if (seeder === undefined) {
-    const clock: SeedClock = {
-      read: () => t.clock.now,
-      set: (value: number) => {
-        t.clock.now = value;
-      },
-    };
-    seeder = { service: seedingService(t.db, clock), clock };
-    seeders.set(t, seeder);
-  }
-  t.clock.now = submitAt - 42 * MINUTE;
-  const id = seedSimulation(seeder.service, seeder.clock, { correct });
-  t.clock.now = NOW;
-  return id;
-}
-
-function progressOf(t: Setup): ProgressData {
-  const read = t.app.progress.progress('ptce');
-  if (!read.ok) throw new Error(JSON.stringify(read));
-  return read.progress;
-}
 const domainOf = (p: ProgressData, id: string) => p.domains.find((d) => d.domainId === id)!;
 
 describe('with no activity', () => {
@@ -530,29 +406,35 @@ describe('stored data that is not valid', () => {
   });
 });
 
-describe('performance (2g)', () => {
-  it('builds the whole Progress data in under 300 ms with 20 simulations, 2,000 answers and 5,000 reviews', async () => {
-    const t = await setup();
-    for (let i = 0; i < 20; i += 1) simulateAt(t, NOW - (20 - i) * DAY, 40 + i);
-    const log = logger(t);
-    for (let i = 0; i < 2000; i += 1) {
-      log.answer(QUESTIONS[i % QUESTIONS.length]!, i % 3 !== 0, NOW - (i % 40) * DAY - HOUR);
-    }
-    for (let i = 0; i < 5000; i += 1) log.review(NOW - (i % 60) * DAY - HOUR);
+/*
+ * PROMPT 018 (step 1b): a loose regression guard only. The precise timing (medians and ranges) is in
+ * `npm run bench` (bench/progress.bench.ts), outside `npm run check` and CI, because tight timing
+ * assertions failed at random under load. 1,000 ms catches a real regression (an accidental
+ * query per item, say), never ordinary machine load.
+ */
+describe('performance guards (2g data: 20 simulations, 2,000 answers, 5,000 reviews)', () => {
+  const GUARD_MS = 1000;
 
-    progressOf(t); // the first read computes nothing new, but warms the code paths
-    const runs: number[] = [];
-    for (let i = 0; i < 3; i += 1) {
-      const start = performance.now();
+  it('builds the whole Progress data and the Leitner deck reads in under 1,000 ms each', async () => {
+    const t = await setup();
+    seedLargeProgressData(t);
+    progressOf(t); // warms the code paths
+
+    const [progress] = timeRuns(1, () => {
       const p = progressOf(t);
-      runs.push(performance.now() - start);
       expect(p.trend).toHaveLength(10);
       expect(p.questionsAnswered).toBe(20 * 90 + 2000);
-    }
-    const median = [...runs].sort((a, b) => a - b)[1]!;
-    process.stdout.write(
-      `Progress build (2g): ${runs.map((ms) => ms.toFixed(1)).join(' ms, ')} ms\n`,
-    );
-    expect(median).toBeLessThan(300);
+    });
+    expect(progress).toBeLessThan(GUARD_MS);
+
+    const [leitner] = timeRuns(1, () => {
+      const decks = t.app.flashcards.decks('ptce');
+      const session = t.app.flashcards.buildSession('ptce', {
+        kind: 'domain',
+        domainId: 'medications',
+      });
+      expect(decks.ok && session.ok).toBe(true);
+    });
+    expect(leitner).toBeLessThan(GUARD_MS);
   });
 });

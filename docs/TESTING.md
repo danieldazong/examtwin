@@ -33,6 +33,7 @@ npm run lint       # expo lint (ESLint, Expo config, Prettier rules)
 npm run format     # prettier --write .
 npm run format:check
 npm test           # Jest
+npm run bench      # timing of the measured paths (PROMPT 018); not part of check or CI
 ```
 
 Run `npm run check` before reporting any task as done. The `design/` and `website/` folders are
@@ -147,6 +148,7 @@ npm run lint       # expo lint (ESLint, Expo config, Prettier rules)
 npm run format     # prettier --write .
 npm run format:check
 npm test           # Jest
+npm run bench      # timing of the measured paths (PROMPT 018); not part of check or CI
 ```
 
 Run `npm run check` before reporting any task as done. The `design/` and `website/` folders are
@@ -657,8 +659,10 @@ Maestro (moved to M10) and SQL tests are not set up yet.
     local midnight (23:59 and 00:01), an abandoned simulation not counting;
   - flashcard totals with the free limit and with full access, and after one rating;
   - Home's summary matching the full data; invalid exam, clock and stored data;
-  - **2g timing:** 20 simulations, 2,000 answers and 5,000 reviews. The test prints three
-    builds and asserts their median is under 300 ms. Seen: about 70 ms alone; during full parallel runs single builds took 86 to 279 ms (medians 129 to 226 ms), so the margin under load is small: watch for a repeat.
+  - **2g timing:** 20 simulations, 2,000 answers and 5,000 reviews. Until PROMPT 018 the test
+    asserted a median under 300 ms; seen about 70 ms alone and 86 to 279 ms in full parallel runs.
+    PROMPT 018 moved the precise timing to `npm run bench` and left a 1,000 ms guard (see
+    "Performance bench").
 - **Screens:** `test/app/progress.test.tsx`: every section empty with its hint; readiness, the
   trend's text alternative ("Simulation scores, oldest to newest: 50.0%, 62.5%"), Questions done
   and To exam; domain values with the weakest in words; "Not enough data" then a value; the 7-day
@@ -710,3 +714,32 @@ Maestro (moved to M10) and SQL tests are not set up yet.
   in a full run, stop and report it with the kept log rather than working around it. Close other
   heavy programs before a full run on this PC, and keep the PC awake (sleep during a run makes
   every running test time out).
+
+## Performance bench (PROMPT 018)
+
+- **Why:** timing assertions fail at random under load and on CI. The PROMPT 017 2g test (median
+  under 300 ms) passed with medians from about 70 ms alone up to 298 ms in a full parallel run on
+  the development PC, so a busy machine, not the code, decided the result. A shared CI runner is
+  slower and less steady still.
+- **What changed:** the precise timing moved to `npm run bench` (`bench/progress.bench.ts`,
+  run with `jest --runInBand` and its own `--testMatch`, so `npm run check` and CI never run it).
+  It prints the median and the full range over 15 runs and asserts nothing about time. The data
+  sizes are the 2g ones: 20 submitted simulations, 2,000 practice answers and 5,000 flashcard
+  reviews (`seedLargeProgressData` in `test/data/progressSetup.ts`, shared with the tests).
+- **Measured paths:**
+  - the whole Progress build (`progress.progress`);
+  - the flashcard decks (`flashcards.decks`, the Leitner replay for every deck);
+  - a flashcard session build (`flashcards.buildSession`, the Medications deck).
+
+  Before PROMPT 018 only the Progress build had a timing assertion; the Leitner reads had none.
+
+- **Guards in the normal suite:** `test/data/progressService.test.ts` "performance guards"
+  builds the same data and asserts one Progress build, and one decks plus session read, each
+  under 1,000 ms. That catches a real regression (a query per item, say), not machine load.
+- **When:** run `npm run bench` at each milestone check, with the machine otherwise idle, and
+  add the numbers to the table below.
+- **Results (development PC, i5-8250U, 7.9 GB RAM; median and range over 15 runs):**
+
+  | Date       | Commit             | Progress build   | Decks (Leitner)  | Session (Leitner) |
+  | ---------- | ------------------ | ---------------- | ---------------- | ----------------- |
+  | 2026-12-18 | PROMPT 018, step 1 | 72 ms (70 to 77) | 26 ms (25 to 28) | 22 ms (20 to 51)  |
