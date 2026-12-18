@@ -636,3 +636,37 @@ Maestro (moved to M10) and SQL tests are not set up yet.
   `devContentLoader.test.ts`, `practiceService.test.ts` and `migrationDataSafety.test.ts` (the
   `flashcardCount` field), and `migrations.test.ts` and `diagnostics.test.ts` (the lists). No test
   was removed or weakened.
+
+## Parallel workers and memory (PROMPT 017)
+
+- **Setting:** `maxWorkers: 4` in the `jest` block of `package.json`. Jest's default on the
+  development PC (8 logical CPUs) was 7 workers.
+- **Why:** the development PC has 7.9 GB of RAM and 4 physical cores (8 logical). One worker
+  running a heavy app test file (`test/app/examLeave.test.tsx`, measured with
+  `process.memoryUsage()` after each test) uses about 950 MB, and about 780 MB of that is already
+  in use after the first test. Most of it comes from loading `expo-router` (about 11.7 s to
+  import alone) and `expo-router/testing-library` (about 4.6 s); the app's own route files load in
+  under 1 s together. With 7 workers the machine ran out of free memory (40 to 250 MB free) and
+  swapped heavily (up to about 25,000 pages a second), so a test that takes 1.5 s alone passed the
+  20 s timeout. One run with extra load crashed workers with "Jest worker ran out of memory".
+- **Measured, full suite, PC awake (logs kept in `.logs/`, not committed):**
+
+  |              | 7 workers (default)    | 4 workers             |
+  | ------------ | ---------------------- | --------------------- |
+  | Result       | 1,375 passed           | 1,375 passed          |
+  | Jest time    | 219 s                  | 175 s                 |
+  | Slowest test | 14.6 s (`fullJourney`) | 7.8 s (`fullJourney`) |
+  | Slowest file | 104 s (`examLeave`)    | 33 s (`examLeave`)    |
+
+- **Failures this explains:** the timeout of `examScreen.test.tsx` "restore (4c) › shows a
+  finished attempt as results, not as questions" in the PROMPT 017 Step 0 check (exceeded
+  20000 ms, file 84 s), and most likely the 3 failures in the first `npm run check` on main after
+  the PROMPT 016 merge (that log was deleted before it was read, so their names are unknown).
+- **Rejected alternative:** making the slow tests lighter (for example seeding through services
+  instead of tapping through screens). Each app test's own work is about 2 to 3 s; the memory is
+  in the libraries every app test file loads, not in the tests' own work, so lighter tests would
+  not stop the swapping. Raising timeouts or adding retries was not considered (CLAUDE.md).
+- **If it happens again:** if "Jest worker ran out of memory" appears, or a test times out only
+  in a full run, stop and report it with the kept log rather than working around it. Close other
+  heavy programs before a full run on this PC, and keep the PC awake (sleep during a run makes
+  every running test time out).
