@@ -920,8 +920,8 @@ Compared with `design/flashcards` (the study screen; there is no deck list desig
 
 ## D56. Domain and subtopic mastery (provisional)
 
-- Date: 2026-12-18. Status: Proposed in PROMPT 017 (provisional); built in PROMPT 017. Awaiting
-  the owner's review.
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18, still provisional; built in
+  PROMPT 017.
 - Decision: A domain's mastery is its accuracy over the last 30 local days: correct ÷ answered,
   shown as a whole percent (rounded half up, integer maths as D16). The window is today and the
   29 days before it, in the user's local days from the single clock and the injected calendar
@@ -943,8 +943,8 @@ Compared with `design/flashcards` (the study screen; there is no deck list desig
 
 ## D57. The study streak (provisional)
 
-- Date: 2026-12-18. Status: Proposed in PROMPT 017 (provisional); built in PROMPT 017. Awaiting
-  the owner's review.
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18, still provisional; built in
+  PROMPT 017.
 - Decision: The streak is the number of consecutive local days with any study activity, ending
   today, or ending yesterday when today has no activity yet. It is 0 when the last active day was
   before yesterday.
@@ -958,7 +958,11 @@ Compared with `design/flashcards` (the study screen; there is no deck list desig
 
 ## PROMPT 017 design differences
 
-Status: awaiting the owner's review.
+Status: approved by the owner on 2026-12-18 (PROMPT 018 text): navy bars with "Weakest" in words,
+the new Progress sections and screens, Home mini bars only on the readiness card. The PROMPT 017
+deviations were approved too: field-level reads for Leitner and Progress (with the
+impossible-values test), unscored positions read in SQLite, and `homeSummary`. "Avg pace" returns
+in PROMPT 018 as a simulation-level average (D58).
 
 Progress tab (`design/progress/code.html`):
 

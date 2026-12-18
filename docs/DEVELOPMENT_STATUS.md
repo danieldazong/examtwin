@@ -1,8 +1,19 @@
 # Development status
 
-- Current milestone: M5 Study features (PROMPT 015 to 018). PROMPT 017 (Progress tab, study
-  streak, Home domain bars) is built on `prompt-017-progress` and pushed, awaiting the review.
-  D56 (mastery) and D57 (streak) are provisional and awaiting the owner.
+- Current milestone: M5 Study features (PROMPT 015 to 018). PROMPT 018 (Today's plan, Avg pace,
+  reliable performance testing, the Diagnostics JSON check, the M5 phone-check list) is in
+  progress on `prompt-018-todays-plan`.
+- PROMPT 017 (Progress, streak, Home domain bars) was approved and merged to `main` by
+  fast-forward at 9d7c436. The owner's merge instruction, recorded exactly as written: "PROMPT 017
+  approved, CI green, merge it".
+  - CI: green, as stated. The owner did not state the commit or the jobs.
+  - `npm run check` on main before the push: exit 0, 248 s, 1,436 tests in 85 suites.
+  - No per-prompt phone check (milestone process; the M5 check follows PROMPT 018).
+  - D56 and D57 approved, still provisional. The PROMPT 017 design differences approved (navy
+    bars with "Weakest" in words; the new Progress sections and screens; Home mini bars only on
+    the readiness card). The deviations approved (field-level reads for Leitner and Progress with
+    the impossible-values test; unscored positions read in SQLite; `homeSummary`).
+  - Avg pace returns in PROMPT 018 (Step 3) as a simulation-level average.
 - PROMPT 017 test reliability (before step 1, owner decision 2026-12-18): the Step 0 check failed
   once (`examScreen.test.tsx` "restore (4c) › shows a finished attempt as results, not as
   questions", over the 20 s timeout). Three later checks passed. Cause found: memory. The
@@ -138,8 +149,8 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next prompt: PROMPT 018 (Today's plan, F13, and the M5 phone check), after the PROMPT 017
-  review.
+- Next: the M5 owner phone check (list in TESTING.md) after the PROMPT 018 review; M5 is
+  complete once that check passes and PROMPT 018 is merged.
 - Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
   move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
 - Last updated: 2026-12-18
@@ -426,11 +437,7 @@ Still open:
 
 ## Pending owner decisions
 
-- PROMPT 017 (awaiting the owner): D56 (domain and subtopic mastery: 30 local days, correct ÷
-  answered, 5 answers minimum, simulation answers on their submit day, unscored never counted),
-  D57 (the streak: local days ending today or yesterday; what counts as activity) and the PROMPT
-  017 design differences (no "Avg pace" stat, navy bars only, the new trend, 7-day, flashcards
-  and topics sections, the My cards list).
+- PROMPT 017 decisions (D56, D57, design differences, deviations): approved on 2026-12-18.
 
 - PROMPT 016 decisions (D51 to D54, design differences): approved on 2026-12-18. Whether real
   cards carry hints is decided in M7.
