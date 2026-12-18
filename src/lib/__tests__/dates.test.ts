@@ -3,6 +3,8 @@ import { describe, expect, it } from '@jest/globals';
 import { systemClock } from '../clock';
 import {
   daysBetween,
+  deviceCalendar,
+  localDayBounds,
   daysUntil,
   isBeforeToday,
   isoDateOfLocalDate,
@@ -64,5 +66,26 @@ describe('local calendar dates', () => {
     expect(isBeforeToday('2026-12-16', now)).toBe(false);
     expect(isBeforeToday('2026-12-15', local(2026, 12, 16, 0, 0, 0))).toBe(true);
     expect(isBeforeToday('2026-02-30', now)).toBe(true);
+  });
+});
+
+describe('localDayBounds and deviceCalendar (PROMPT 015)', () => {
+  it('returns local midnight at the start and the next local midnight at the end', () => {
+    const noon = local(2027, 3, 10);
+    expect(localDayBounds(noon)).toEqual({
+      start: local(2027, 3, 10, 0),
+      end: local(2027, 3, 11, 0),
+    });
+    // Midnight belongs to the day it starts; one millisecond earlier to the day before.
+    expect(localDayBounds(local(2027, 3, 11, 0)).start).toBe(local(2027, 3, 11, 0));
+    expect(localDayBounds(local(2027, 3, 11, 0) - 1).end).toBe(local(2027, 3, 11, 0));
+    // Month and year ends roll over.
+    expect(localDayBounds(local(2027, 12, 31, 23, 59)).end).toBe(local(2028, 1, 1, 0));
+  });
+
+  it('the device calendar uses the same local day for the date and the bounds', () => {
+    const at = local(2027, 7, 4, 23, 30);
+    expect(deviceCalendar.isoDate(at)).toBe('2027-07-04');
+    expect(deviceCalendar.dayBounds(at)).toEqual(localDayBounds(at));
   });
 });

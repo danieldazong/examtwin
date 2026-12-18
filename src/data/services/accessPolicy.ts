@@ -20,6 +20,12 @@ export interface AccessPolicy {
    * Used by the Exams list (S3) and the exam intro (S4) to show "locked" (D34).
    */
   canAccessSimulation(exam: ExamConfig, simulationNumber: number): AccessDecision;
+  /**
+   * PROMPT 015: how many practice questions a day the user may check for this exam, or null for no
+   * limit. Optional, and deny by default: when a policy leaves it out, the exam's configured free
+   * limit (freeTier.dailyPracticeQuestions) applies. Premium access (M8) answers null.
+   */
+  dailyPracticeLimit?(exam: ExamConfig): number | null;
 }
 
 const PREMIUM_REQUIRED: AccessDecision = { allowed: false, reason: 'premium_required' };

@@ -183,3 +183,35 @@ export const outbox = sqliteTable(
     check('outbox_status_check', sql`${t.status} IN ('pending', 'sent', 'failed')`),
   ],
 );
+
+/** Where a practice answer was given (PROMPT 015). */
+export const PRACTICE_SOURCES = ['practice', 'qotd', 'retake', 'domain'] as const;
+
+/**
+ * One row per checked practice answer or Question of the Day answer (PROMPT 015, migration 0004).
+ * Rows are only ever added. answered_at is UTC epoch milliseconds; day boundaries are worked out
+ * from it at local midnight when read (PRD 13.1). is_correct is decided by the service from the
+ * stored question, never by the screen.
+ */
+export const practiceAnswers = sqliteTable(
+  'practice_answers',
+  {
+    id: text('id').primaryKey(),
+    examId: text('exam_id').notNull(),
+    questionId: text('question_id').notNull(),
+    selectedIndex: integer('selected_index').notNull(),
+    isCorrect: integer('is_correct', { mode: 'boolean' }).notNull(),
+    answeredAt: integer('answered_at').notNull(),
+    source: text('source', { enum: PRACTICE_SOURCES }).notNull(),
+  },
+  (t) => [
+    index('practice_answers_exam_answered_idx').on(t.examId, t.answeredAt),
+    index('practice_answers_question_idx').on(t.questionId),
+    check('practice_answers_is_correct_check', sql`${t.isCorrect} IN (0, 1)`),
+    check('practice_answers_selected_check', sql`${t.selectedIndex} >= 0`),
+    check(
+      'practice_answers_source_check',
+      sql`${t.source} IN ('practice', 'qotd', 'retake', 'domain')`,
+    ),
+  ],
+);

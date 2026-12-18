@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { contentIdSchema, formatZodIssues, slugSchema } from '@/config/schemas/common';
@@ -161,6 +161,21 @@ export interface AttemptRepository {
     examId: string,
     options: { readonly limit: number },
   ): { readonly ok: true; readonly attempts: readonly AttemptSummary[] } | AttemptFailure;
+  /**
+   * Every scored simulation of an exam (submitted or expired_submitted), oldest submission first,
+   * with its stored result (null for an attempt submitted before PROMPT 013 that was never read).
+   * PROMPT 015: per-question practice stats.
+   */
+  listScoredResults(examId: string):
+    | {
+        readonly ok: true;
+        readonly results: readonly {
+          readonly attemptId: string;
+          readonly submittedAt: number;
+          readonly result: AttemptResult | null;
+        }[];
+      }
+    | AttemptFailure;
 }
 
 export const MAX_LIST_LIMIT = 100;
@@ -534,6 +549,34 @@ export function createAttemptRepository(deps: { readonly db: AppDatabase }): Att
         if (parsed.attempt !== null) summaries.push(parsed.attempt);
       }
       return { ok: true, attempts: summaries };
+    },
+
+    listScoredResults(examId) {
+      const rows = db
+        .select({
+          id: attempts.id,
+          submittedAt: attempts.submittedAt,
+          resultJson: attempts.resultJson,
+        })
+        .from(attempts)
+        .where(
+          and(
+            eq(attempts.examId, examId),
+            eq(attempts.mode, 'simulation'),
+            inArray(attempts.status, ['submitted', 'expired_submitted']),
+          ),
+        )
+        .orderBy(asc(attempts.submittedAt), sql`rowid`)
+        .all();
+      const results = [];
+      for (const row of rows) {
+        const stored = parseStoredResult(row.resultJson ?? null);
+        if (!stored.ok || !isEpochMs(row.submittedAt)) {
+          return failure('invalid_stored_data', 'a stored result is not valid');
+        }
+        results.push({ attemptId: row.id, submittedAt: row.submittedAt, result: stored.result });
+      }
+      return { ok: true, results };
     },
 
     getStoredResult(id) {

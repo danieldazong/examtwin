@@ -1,4 +1,5 @@
 import type { Clock } from '@/lib/clock';
+import type { LocalCalendar } from '@/lib/dates';
 
 import { deleteAppDatabase, openAppDatabaseConnection, type DatabaseConnection } from './db/client';
 import type { AppDatabase } from './db/database';
@@ -13,6 +14,7 @@ import {
 } from './repositories/userExamRepository';
 import type { AccessPolicy } from './services/accessPolicy';
 import { createExamSessionService, type ExamSessionService } from './services/examSessionService';
+import { createPracticeService, type PracticeService } from './services/practiceService';
 
 /** What the data layer needs from the app to build its repositories and services. */
 export interface AppDataDeps {
@@ -23,6 +25,8 @@ export interface AppDataDeps {
   readonly accessPolicy: AccessPolicy;
   /** True in development builds (__DEV__). Without it there is no development content service. */
   readonly isDev?: boolean;
+  /** The user's local days for practice (default: the device time zone). Tests inject one. */
+  readonly calendar?: LocalCalendar;
   /**
    * Tests only: what "@dev-content" should be. Defaults to what the bundle holds (the content, or
    * null from the stub; Jest always maps the alias to the stub).
@@ -40,6 +44,8 @@ export interface AppData {
   readonly content: ContentRepository;
   readonly outbox: OutboxRepository;
   readonly sessions: ExamSessionService;
+  /** Practice sets, the free daily limit and the Question of the Day (PROMPT 015). */
+  readonly practice: PracticeService;
   /** Load and remove development content (D33). Null outside development builds. */
   readonly devContent: DevContentService | null;
 }
@@ -51,6 +57,13 @@ export interface OpenedAppData extends AppData {
 
 /** Builds the repositories and the session service on a database that is already open. */
 export function createAppData(db: AppDatabase, deps: AppDataDeps): AppData {
+  const sessions = createExamSessionService({
+    db,
+    clock: deps.clock,
+    newId: deps.newId,
+    getExamConfig: deps.getExamConfig,
+    accessPolicy: deps.accessPolicy,
+  });
   return {
     userExams: createUserExamRepository({ db }),
     attempts: createAttemptRepository({ db }),
@@ -60,12 +73,15 @@ export function createAppData(db: AppDatabase, deps: AppDataDeps): AppData {
       getExamConfig: deps.getExamConfig,
     }),
     outbox: createOutboxRepository({ db }),
-    sessions: createExamSessionService({
+    sessions,
+    practice: createPracticeService({
       db,
       clock: deps.clock,
       newId: deps.newId,
       getExamConfig: deps.getExamConfig,
       accessPolicy: deps.accessPolicy,
+      sessions,
+      calendar: deps.calendar,
     }),
     devContent:
       deps.isDev === true

@@ -73,3 +73,14 @@ export {
   type CalculatorOperator,
   type CalculatorState,
 } from './calculator';
+export {
+  hashString,
+  NOT_SEEN_WINDOW_DAYS,
+  orderPracticeQuestions,
+  pickQuestionOfTheDay,
+  practiceTier,
+  seededRandom,
+  seededShuffle,
+  type PracticeTier,
+  type QuestionHistory,
+} from './practice';

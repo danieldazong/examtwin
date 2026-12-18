@@ -5,7 +5,7 @@ import { contentIdSchema, formatZodIssues, slugSchema } from '@/config/schemas/c
 import { SESSION_STATUSES, type ExamSession } from '@/engine';
 
 import type { AppDatabase } from '../db/database';
-import { outbox } from '../db/schema';
+import { outbox, PRACTICE_SOURCES } from '../db/schema';
 import {
   chunk,
   DATABASE_ERROR_MESSAGE,
@@ -58,14 +58,35 @@ export const attemptSnapshotEventSchema = z.strictObject({
   answers: z.array(snapshotAnswerSchema).max(1000),
 });
 
-export const outboxEventSchema = z.discriminatedUnion('eventType', [attemptSnapshotEventSchema]);
+/**
+ * Version 1 of "practice.answer" (PROMPT 015): one checked practice or Question of the Day answer.
+ * Ids, an index, a flag and a time only.
+ */
+export const practiceAnswerEventSchema = z.strictObject({
+  eventType: z.literal('practice.answer'),
+  eventVersion: z.literal(OUTBOX_EVENT_VERSION),
+  answerId: z.uuid('must be a UUID'),
+  examId: slugSchema,
+  questionId: contentIdSchema,
+  selectedIndex: z.number().int().min(0),
+  isCorrect: z.boolean(),
+  answeredAt: epochMs,
+  source: z.enum(PRACTICE_SOURCES),
+});
+
+export const outboxEventSchema = z.discriminatedUnion('eventType', [
+  attemptSnapshotEventSchema,
+  practiceAnswerEventSchema,
+]);
 
 export type OutboxEvent = z.infer<typeof outboxEventSchema>;
 export type AttemptSnapshotEvent = z.infer<typeof attemptSnapshotEventSchema>;
+export type PracticeAnswerEvent = z.infer<typeof practiceAnswerEventSchema>;
 
 /** The entity and operation columns written for each event type. */
 const EVENT_TARGETS: Record<OutboxEvent['eventType'], { entity: string; operation: string }> = {
   'attempt.snapshot': { entity: 'attempt', operation: 'snapshot' },
+  'practice.answer': { entity: 'practice_answer', operation: 'insert' },
 };
 
 /** Builds the snapshot event for a session. Copies ids, positions, indexes and times only. */

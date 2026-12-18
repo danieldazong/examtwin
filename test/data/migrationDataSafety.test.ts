@@ -6,6 +6,7 @@ import { bundledMigrations } from '@/data/db/migrations';
 import { createDevContentService } from '@/data/devContent';
 import type { AccessPolicy } from '@/data/services/accessPolicy';
 import { createExamSessionService } from '@/data/services/examSessionService';
+import { createPracticeService } from '@/data/services/practiceService';
 import { createUserExamRepository } from '@/data/repositories/userExamRepository';
 
 import { getExamConfig, NOW, sequentialUuids } from './fixtures';
@@ -19,12 +20,16 @@ import { applyMigrations, createTestDatabase, createTestDatabaseAt, rows } from 
  * a recreated table even when its data was copied back.
  *
  * PROMPT 013 adds migration 0003 (attempts.result_json) and the same checks from migration 0002.
+ * PROMPT 015 adds migration 0004 (a new table, practice_answers) and the same checks from 0003.
  */
 
 type Raw = Parameters<typeof rows>[0];
 const MINUTE = 60_000;
 const VERSION_0001 = 2; // migrations 0000 and 0001
 const VERSION_0002 = 3; // migrations 0000 to 0002
+const VERSION_0003 = 4; // migrations 0000 to 0003
+/** Tables added by migrations after 0003. Every other table must be exactly as it was. */
+const ADDED_TABLES = ['practice_answers'];
 const REAL_BUNDLE = { ptce: { questions: devQuestions, forms: [devForm] } };
 const allowAll: AccessPolicy = {
   canStartForm: () => ({ allowed: true }),
@@ -84,7 +89,8 @@ function phoneOnVersion0001() {
 /** A database on the given migration count holding real data made by the real services. */
 async function phoneOnVersion(version: number) {
   const old = await createTestDatabaseAt(version);
-  expect(columnsOf(old.raw, 'attempts')).not.toContain('result_json');
+  if (version < VERSION_0003) expect(columnsOf(old.raw, 'attempts')).not.toContain('result_json');
+  expect(tables(old.raw)).not.toContain('practice_answers');
   if (version === VERSION_0001) {
     expect(columnsOf(old.raw, 'attempts')).not.toContain('current_position');
   }
@@ -170,8 +176,8 @@ describe('migration data safety: 0001 to latest with real data (PROMPT 012.2)', 
 
     await applyMigrations(db, bundledMigrations);
 
-    // Same tables, same rows (rowids too), same values in every old column.
-    expect(tables(raw)).toEqual(Object.keys(oldColumns));
+    // Same tables plus the added ones, same rows (rowids too), same values in every old column.
+    expect(tables(raw)).toEqual([...Object.keys(oldColumns), ...ADDED_TABLES].sort());
     expect(contents(raw, oldColumns)).toEqual(before);
 
     // Not dropped or recreated: same storage page and schema text; one added column
@@ -278,7 +284,7 @@ describe('migration data safety: 0002 to latest with real data (PROMPT 013)', ()
 
     await applyMigrations(db, bundledMigrations);
 
-    expect(tables(raw)).toEqual(Object.keys(oldColumns));
+    expect(tables(raw)).toEqual([...Object.keys(oldColumns), ...ADDED_TABLES].sort());
     expect(contents(raw, oldColumns)).toEqual(before);
     const after = structure(raw);
     for (const [name, was] of Object.entries(beforeStructure)) {
@@ -328,5 +334,90 @@ describe('migration data safety: 0002 to latest with real data (PROMPT 013)', ()
     ]);
     // A second read returns the stored result as it is.
     expect(sessions.getAttemptResult(submittedId)).toEqual(first);
+  });
+});
+
+describe('migration data safety: 0003 to latest with real data (PROMPT 015)', () => {
+  it('adds practice_answers empty, and keeps every old row, value, table and index as it was', async () => {
+    const { db, raw } = await phoneOnVersion(VERSION_0003);
+    expect(rows(raw, 'SELECT status, result_json IS NOT NULL AS has_result FROM attempts')).toEqual(
+      [
+        { status: 'submitted', has_result: 1 },
+        { status: 'in_progress', has_result: 0 },
+      ],
+    );
+    const oldColumns = Object.fromEntries(tables(raw).map((t) => [t, columnsOf(raw, t)]));
+    const before = contents(raw, oldColumns);
+    const beforeStructure = structure(raw);
+
+    await applyMigrations(db, bundledMigrations);
+
+    expect(tables(raw)).toEqual([...Object.keys(oldColumns), ...ADDED_TABLES].sort());
+    expect(contents(raw, oldColumns)).toEqual(before);
+    const after = structure(raw);
+    // Additive only: no old table or index changed in any way.
+    for (const [name, was] of Object.entries(beforeStructure)) {
+      expect({ name, ...after[name] }).toEqual({ name, ...was });
+    }
+    expect(
+      Object.keys(after)
+        .filter((name) => !(name in beforeStructure))
+        .sort(),
+    ).toEqual([
+      'practice_answers',
+      'practice_answers_exam_answered_idx',
+      'practice_answers_question_idx',
+    ]);
+    expect(columnsOf(raw, 'practice_answers')).toEqual([
+      'id',
+      'exam_id',
+      'question_id',
+      'selected_index',
+      'is_correct',
+      'answered_at',
+      'source',
+    ]);
+    expect(rows(raw, 'SELECT COUNT(*) AS n FROM practice_answers')).toEqual([{ n: 0 }]);
+    expect(rows(raw, 'PRAGMA foreign_key_check')).toEqual([]);
+    expect(rows(raw, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+  });
+
+  it('after the upgrade, practice writes answers and counts the old simulation in its stats', async () => {
+    const { db, raw, submittedId } = await phoneOnVersion(VERSION_0003);
+    await applyMigrations(db, bundledMigrations);
+    const now = NOW + 10 * MINUTE;
+    const sessions = createExamSessionService({
+      db,
+      clock: () => now,
+      newId: sequentialUuids(),
+      getExamConfig,
+      accessPolicy: allowAll,
+    });
+    const practice = createPracticeService({
+      db,
+      clock: () => now,
+      newId: sequentialUuids(),
+      getExamConfig,
+      accessPolicy: allowAll,
+      sessions,
+    });
+    const stored = sessions.getAttemptResult(submittedId);
+    if (!stored.ok) throw new Error(stored.error.code);
+    const answered = stored.result.items.filter((item) => item.selectedIndex !== null);
+    expect(answered).toHaveLength(2);
+    const stats = practice.questionStats('ptce');
+    if (!stats.ok) throw new Error(stats.error.code);
+    for (const item of answered) {
+      expect(stats.stats.get(item.questionId)).toMatchObject({
+        seen: 1,
+        lastCorrect: item.isCorrect,
+      });
+    }
+    // The old in-progress attempt is still open, so practice keeps its questions out.
+    expect(practice.buildSet('ptce', { kind: 'mixed' }, { size: 5, seed: 1 })).toMatchObject({
+      ok: false,
+      error: { code: 'not_found' },
+    });
+    expect(rows(raw, 'SELECT COUNT(*) AS n FROM practice_answers')).toEqual([{ n: 0 }]);
   });
 });

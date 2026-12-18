@@ -11,6 +11,7 @@ const TABLES = [
   'exam_form_items',
   'exam_forms',
   'outbox',
+  'practice_answers',
   'questions',
   'user_exams',
 ];
@@ -68,6 +69,8 @@ describe('local database migrations (sql.js, real generated migrations)', () => 
       'exam_forms_exam_number_unique',
       'outbox_pending_dedupe_idx',
       'outbox_status_created_idx',
+      'practice_answers_exam_answered_idx',
+      'practice_answers_question_idx',
       'questions_exam_domain_subtopic_idx',
       'questions_exam_idx',
       'user_exams_one_current_idx',

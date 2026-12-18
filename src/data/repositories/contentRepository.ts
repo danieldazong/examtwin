@@ -58,6 +58,15 @@ export interface FormSummary {
   readonly isFree: boolean;
 }
 
+/** One question of an exam as practice sees it: ids only, no text (PROMPT 015). */
+export interface QuestionIndexEntry {
+  readonly id: string;
+  readonly domainId: string;
+  readonly subtopicId: string;
+  /** The ids of the forms the question is in (empty if it is in none). */
+  readonly formIds: readonly string[];
+}
+
 export interface InvalidStoredQuestion {
   readonly id: string;
   readonly problems: readonly string[];
@@ -124,6 +133,13 @@ export interface ContentRepository {
   getContentVersion(
     examId: string,
   ): { readonly ok: true; readonly version: ContentVersion | null } | ContentFailure;
+  /**
+   * Every question of an exam with its domain, subtopic and forms, sorted by id (PROMPT 015:
+   * practice selection). Ids only: question text is read with getQuestionsByIds when needed.
+   */
+  listQuestionIndex(
+    examId: string,
+  ): { readonly ok: true; readonly questions: readonly QuestionIndexEntry[] } | ContentFailure;
 }
 
 export interface ContentRepositoryDeps {
@@ -627,6 +643,41 @@ export function createContentRepository(deps: ContentRepositoryDeps): ContentRep
             'the stored content version is not valid',
             formatZodIssues(parsed.error),
           );
+    },
+
+    listQuestionIndex(examId) {
+      const rows = db
+        .select({ id: questions.id, domainId: questions.domain, subtopicId: questions.subtopic })
+        .from(questions)
+        .where(eq(questions.examId, examId))
+        .orderBy(asc(questions.id))
+        .all();
+      const memberships = db
+        .select({ questionId: examFormItems.questionId, formId: examFormItems.formId })
+        .from(examFormItems)
+        .innerJoin(examForms, eq(examForms.id, examFormItems.formId))
+        .where(eq(examForms.examId, examId))
+        .all();
+      const formsOf = new Map<string, string[]>();
+      for (const { questionId, formId } of memberships) {
+        const list = formsOf.get(questionId) ?? [];
+        list.push(formId);
+        formsOf.set(questionId, list);
+      }
+      const entry = z.object({ id: contentIdSchema, domainId: slugSchema, subtopicId: slugSchema });
+      const result: QuestionIndexEntry[] = [];
+      for (const row of rows) {
+        const parsed = entry.safeParse(row);
+        if (!parsed.success) {
+          return failure(
+            'invalid_stored_data',
+            'a stored question is not valid',
+            formatZodIssues(parsed.error),
+          );
+        }
+        result.push({ ...parsed.data, formIds: (formsOf.get(row.id) ?? []).sort() });
+      }
+      return { ok: true, questions: result };
     },
   };
 }

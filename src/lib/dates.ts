@@ -88,3 +88,33 @@ export function examCountdown(isoDate: string | null, nowMs: number): number | n
   const days = daysUntil(isoDate, nowMs);
   return days === null || days < 0 ? null : days;
 }
+
+/**
+ * The local calendar day that contains an instant: its start (local midnight) and the next local
+ * midnight, both epoch ms. Follows the device time zone at the moment it is called, so a day of 23
+ * or 25 hours (daylight saving) is handled.
+ */
+export function localDayBounds(epochMs: number): { readonly start: number; readonly end: number } {
+  const local = new Date(epochMs);
+  const year = local.getFullYear();
+  const month = local.getMonth();
+  const day = local.getDate();
+  return {
+    start: new Date(year, month, day).getTime(),
+    end: new Date(year, month, day + 1).getTime(),
+  };
+}
+
+/**
+ * How the app turns an instant into the user's local day (PROMPT 015: the free daily limit and the
+ * Question of the Day). The device calendar follows the device time zone; tests inject another one
+ * to cross midnight and change time zone.
+ */
+export interface LocalCalendar {
+  /** The local date of an instant, YYYY-MM-DD. */
+  isoDate(epochMs: number): string;
+  /** The local day that contains an instant: [start, end) in epoch ms. */
+  dayBounds(epochMs: number): { readonly start: number; readonly end: number };
+}
+
+export const deviceCalendar: LocalCalendar = { isoDate: localIsoDate, dayBounds: localDayBounds };
