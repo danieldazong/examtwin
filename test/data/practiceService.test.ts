@@ -53,7 +53,7 @@ async function setup(
       isDev: true,
       bundle: REAL_BUNDLE,
     }).load();
-    expect(loaded).toEqual({ questionCount: 90, formCount: 1 });
+    expect(loaded).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 0 });
   }
   const app = createAppData(test.db, {
     clock: () => clock.now,

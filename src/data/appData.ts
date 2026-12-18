@@ -14,6 +14,7 @@ import {
 } from './repositories/userExamRepository';
 import type { AccessPolicy } from './services/accessPolicy';
 import { createExamSessionService, type ExamSessionService } from './services/examSessionService';
+import { createFlashcardService, type FlashcardService } from './services/flashcardService';
 import { createPracticeService, type PracticeService } from './services/practiceService';
 
 /** What the data layer needs from the app to build its repositories and services. */
@@ -46,6 +47,8 @@ export interface AppData {
   readonly sessions: ExamSessionService;
   /** Practice sets, the free daily limit and the Question of the Day (PROMPT 015). */
   readonly practice: PracticeService;
+  /** Flashcard decks, study sessions, the free card limit and My cards (PROMPT 016). */
+  readonly flashcards: FlashcardService;
   /** Load and remove development content (D33). Null outside development builds. */
   readonly devContent: DevContentService | null;
 }
@@ -64,6 +67,15 @@ export function createAppData(db: AppDatabase, deps: AppDataDeps): AppData {
     getExamConfig: deps.getExamConfig,
     accessPolicy: deps.accessPolicy,
   });
+  const practice = createPracticeService({
+    db,
+    clock: deps.clock,
+    newId: deps.newId,
+    getExamConfig: deps.getExamConfig,
+    accessPolicy: deps.accessPolicy,
+    sessions,
+    calendar: deps.calendar,
+  });
   return {
     userExams: createUserExamRepository({ db }),
     attempts: createAttemptRepository({ db }),
@@ -74,13 +86,14 @@ export function createAppData(db: AppDatabase, deps: AppDataDeps): AppData {
     }),
     outbox: createOutboxRepository({ db }),
     sessions,
-    practice: createPracticeService({
+    practice,
+    flashcards: createFlashcardService({
       db,
       clock: deps.clock,
       newId: deps.newId,
       getExamConfig: deps.getExamConfig,
       accessPolicy: deps.accessPolicy,
-      sessions,
+      practice,
       calendar: deps.calendar,
     }),
     devContent:

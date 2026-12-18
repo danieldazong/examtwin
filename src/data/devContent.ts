@@ -2,10 +2,12 @@ import { devContent as bundledDevContent } from '@dev-content';
 import { z } from 'zod';
 
 import { formatZodIssues, slugSchema } from '@/config/schemas/common';
+import { examConfigSchema } from '@/config/schemas/examConfig';
 
 import type { AppDatabase } from './db/database';
 import { createAttemptRepository } from './repositories/attemptRepository';
 import { createContentRepository } from './repositories/contentRepository';
+import { createFlashcardRepository } from './repositories/flashcardRepository';
 import { createOutboxRepository } from './repositories/outboxRepository';
 import type { Clock } from './repositories/shared';
 
@@ -37,18 +39,25 @@ export class DevContentError extends Error {
 export interface DevContentLoaded {
   readonly questionCount: number;
   readonly formCount: number;
+  /** Development flashcards written (PROMPT 016). */
+  readonly flashcardCount: number;
 }
 
 export interface DevContentRemoved {
   readonly questionCount: number;
   readonly formCount: number;
   readonly attemptCount: number;
+  /** Development flashcards deleted (PROMPT 016). */
+  readonly flashcardCount: number;
 }
 
 export interface DevContentService {
   /** Validates and writes the bundled development content as drafts. Throws DevContentError. */
   load(): DevContentLoaded;
-  /** Deletes every draft question, the forms that use them and their attempts. Throws too. */
+  /**
+   * Deletes every draft question, the forms that use them and their attempts, and every draft
+   * flashcard. Throws too.
+   */
   remove(): DevContentRemoved;
 }
 
@@ -68,7 +77,12 @@ export const bundledContent: unknown = bundledDevContent;
 
 const bundleSchema = z.record(
   slugSchema,
-  z.strictObject({ questions: z.array(z.unknown()), forms: z.array(z.unknown()) }),
+  z.strictObject({
+    questions: z.array(z.unknown()),
+    forms: z.array(z.unknown()),
+    /** Development flashcards (PROMPT 016, D51); optional so an exam may have none. */
+    flashcards: z.array(z.unknown()).optional(),
+  }),
 );
 
 /** Carries a typed failure out of a transaction, rolling it back. */
@@ -134,8 +148,12 @@ export function createDevContentService(deps: DevContentDeps): DevContentService
         });
         let questionCount = 0;
         let formCount = 0;
+        let flashcardCount = 0;
         for (const [examId, bank] of exams) {
-          const written = content.upsertDraftContent(examId, bank);
+          const written = content.upsertDraftContent(examId, {
+            questions: bank.questions,
+            forms: bank.forms,
+          });
           if (!written.ok) {
             throw new RollBack(
               new DevContentError(
@@ -147,8 +165,28 @@ export function createDevContentService(deps: DevContentDeps): DevContentService
           }
           questionCount += written.questionCount;
           formCount += written.formCount;
+          const exam = examConfigSchema.safeParse(deps.getExamConfig(examId));
+          if (!exam.success) {
+            throw new RollBack(
+              new DevContentError('invalid_content', `${examId}: the exam config is not valid`),
+            );
+          }
+          const cards = createFlashcardRepository({ db: tx }).upsertDraftCards(
+            exam.data,
+            bank.flashcards ?? [],
+          );
+          if (!cards.ok) {
+            throw new RollBack(
+              new DevContentError(
+                cards.error.code === 'database_error' ? 'storage_error' : 'invalid_content',
+                `${examId}: ${cards.error.message}`,
+                cards.error.problems ?? [],
+              ),
+            );
+          }
+          flashcardCount += cards.cardCount;
         }
-        return { questionCount, formCount };
+        return { questionCount, formCount, flashcardCount };
       });
     },
 
@@ -174,10 +212,14 @@ export function createDevContentService(deps: DevContentDeps): DevContentService
         );
         if (!events.ok)
           throw new RollBack(new DevContentError('storage_error', events.error.message));
+        const cards = createFlashcardRepository({ db: tx }).deleteDraftCards();
+        if (!cards.ok)
+          throw new RollBack(new DevContentError('storage_error', cards.error.message));
         return {
           questionCount: drafts.questionCount,
           formCount: drafts.formIds.length,
           attemptCount: deletedAttempts.attemptIds.length,
+          flashcardCount: cards.cardCount,
         };
       });
     },

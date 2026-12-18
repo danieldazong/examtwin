@@ -5,7 +5,12 @@ import { contentIdSchema, formatZodIssues, slugSchema } from '@/config/schemas/c
 import { SESSION_STATUSES, type ExamSession } from '@/engine';
 
 import type { AppDatabase } from '../db/database';
-import { outbox, PRACTICE_SOURCES } from '../db/schema';
+import {
+  FLASHCARD_RATINGS,
+  FLASHCARD_REVIEW_SOURCES,
+  outbox,
+  PRACTICE_SOURCES,
+} from '../db/schema';
 import {
   chunk,
   DATABASE_ERROR_MESSAGE,
@@ -74,19 +79,63 @@ export const practiceAnswerEventSchema = z.strictObject({
   source: z.enum(PRACTICE_SOURCES),
 });
 
+/** A card id: a content flashcard id, or the UUID of a personal card. */
+const cardIdSchema = z.union([contentIdSchema, z.uuid()]);
+
+/**
+ * Version 1 of "flashcard.review" (PROMPT 016): one rating of one card. Ids, a rating, a time and
+ * the deck kind only, never card text.
+ */
+export const flashcardReviewEventSchema = z.strictObject({
+  eventType: z.literal('flashcard.review'),
+  eventVersion: z.literal(OUTBOX_EVENT_VERSION),
+  reviewId: z.uuid('must be a UUID'),
+  examId: slugSchema,
+  cardId: cardIdSchema,
+  rating: z.enum(FLASHCARD_RATINGS),
+  reviewedAt: epochMs,
+  source: z.enum(FLASHCARD_REVIEW_SOURCES),
+});
+
+/** Version 1 of "personal_card.add" (PROMPT 016, D54): a question added to My cards. Ids only. */
+export const personalCardAddEventSchema = z.strictObject({
+  eventType: z.literal('personal_card.add'),
+  eventVersion: z.literal(OUTBOX_EVENT_VERSION),
+  cardId: z.uuid('must be a UUID'),
+  examId: slugSchema,
+  questionId: contentIdSchema,
+  createdAt: epochMs,
+});
+
+/** Version 1 of "personal_card.remove" (PROMPT 016, D54): a personal card removed. Ids only. */
+export const personalCardRemoveEventSchema = z.strictObject({
+  eventType: z.literal('personal_card.remove'),
+  eventVersion: z.literal(OUTBOX_EVENT_VERSION),
+  cardId: z.uuid('must be a UUID'),
+  examId: slugSchema,
+  removedAt: epochMs,
+});
+
 export const outboxEventSchema = z.discriminatedUnion('eventType', [
   attemptSnapshotEventSchema,
   practiceAnswerEventSchema,
+  flashcardReviewEventSchema,
+  personalCardAddEventSchema,
+  personalCardRemoveEventSchema,
 ]);
 
 export type OutboxEvent = z.infer<typeof outboxEventSchema>;
 export type AttemptSnapshotEvent = z.infer<typeof attemptSnapshotEventSchema>;
 export type PracticeAnswerEvent = z.infer<typeof practiceAnswerEventSchema>;
+export type FlashcardReviewEvent = z.infer<typeof flashcardReviewEventSchema>;
 
 /** The entity and operation columns written for each event type. */
 const EVENT_TARGETS: Record<OutboxEvent['eventType'], { entity: string; operation: string }> = {
   'attempt.snapshot': { entity: 'attempt', operation: 'snapshot' },
   'practice.answer': { entity: 'practice_answer', operation: 'insert' },
+  'flashcard.review': { entity: 'flashcard_review', operation: 'insert' },
+  'personal_card.add': { entity: 'personal_card', operation: 'insert' },
+  'personal_card.remove': { entity: 'personal_card', operation: 'delete' },
 };
 
 /** Builds the snapshot event for a session. Copies ids, positions, indexes and times only. */

@@ -1,10 +1,16 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
+import devFlashcardsJson from '@exams/ptce/dev/dev-flashcards.json';
 import devForm from '@exams/ptce/dev/dev-form-1.json';
 import devQuestionsJson from '@exams/ptce/dev/dev-questions.json';
 import { ptceExamConfig } from '@exams/ptce/exam.config';
 
 import { formatZodIssues } from '@/config/schemas/common';
+import {
+  flashcardSchema,
+  validateFlashcardsForExam,
+  type Flashcard,
+} from '@/config/schemas/flashcard';
 import { questionSchema, validateQuestionForExam, type Question } from '@/config/schemas/question';
 import {
   getProgress,
@@ -112,6 +118,53 @@ describe('PTCE development questions', () => {
   });
 });
 
+describe('PTCE development flashcards (PROMPT 016, D51)', () => {
+  const rawCards: unknown[] = devFlashcardsJson;
+  const cards = (): Flashcard[] => rawCards.map((raw) => flashcardSchema.parse(raw));
+
+  it('has 90 cards: 60 Medications and 10 in each other domain', () => {
+    expect(rawCards).toHaveLength(90);
+    const byDomain = (id: string) => cards().filter((c) => c.domain === id).length;
+    expect(byDomain('medications')).toBe(60);
+    expect(byDomain('patient_safety')).toBe(10);
+    expect(byDomain('order_entry')).toBe(10);
+    expect(byDomain('federal_requirements')).toBe(10);
+  });
+
+  it('every card passes flashcardSchema and fits the PTCE config', () => {
+    const problems = rawCards.flatMap((raw, i) => {
+      const result = flashcardSchema.safeParse(raw);
+      return result.success ? [] : formatZodIssues(result.error).map((p) => `#${i}: ${p}`);
+    });
+    expect(problems).toEqual([]);
+    expect(validateFlashcardsForExam(cards(), ptceExamConfig).errors).toEqual([]);
+  });
+
+  it('every card is a draft (never approved)', () => {
+    for (const card of cards()) expect(card.status).toBe('draft');
+  });
+
+  it('has unique ids named by domain (PTCE-FC-MED-D001, ...) and unique fronts', () => {
+    for (const card of cards()) {
+      expect(card.id).toMatch(new RegExp(`^PTCE-FC-${ID_PREFIX_BY_DOMAIN[card.domain]}-D\\d{3}$`));
+    }
+    const fronts = cards().map((c) => c.front.trim().toLowerCase());
+    expect(new Set(fronts).size).toBe(fronts.length);
+  });
+
+  it('the Medications cards are one brand and generic pair each', () => {
+    for (const card of cards().filter((c) => c.domain === 'medications')) {
+      expect(card.subtopic).toBe('brand-generic');
+      expect(card.front).toMatch(/^What is the generic name of [A-Z][\w-]*\?$/);
+    }
+  });
+
+  it('has more Medications cards than the free limit, so the limit can be seen', () => {
+    const medications = cards().filter((c) => c.domain === 'medications').length;
+    expect(medications).toBeGreaterThan(ptceExamConfig.freeTier.flashcardsPerDomain);
+  });
+});
+
 describe('PTCE development form PTCE-DEV-1', () => {
   it('passes validateExamForm against the PTCE config and the dev questions', () => {
     const result = validateExamForm(devForm, ptceExamConfig, lookup());
@@ -208,7 +261,7 @@ describe('dev content isolation', () => {
 
   it('no app code in src/ imports the dev content', () => {
     const offenders = sourceFiles('src').filter((file) =>
-      /ptce\/dev|dev-questions|dev-form-/.test(fs.readFileSync(file, 'utf8')),
+      /ptce\/dev|dev-questions|dev-form-|dev-flashcards/.test(fs.readFileSync(file, 'utf8')),
     );
     expect(offenders).toEqual([]);
   });

@@ -10,7 +10,10 @@ const TABLES = [
   'content_versions',
   'exam_form_items',
   'exam_forms',
+  'flashcard_reviews',
+  'flashcards',
   'outbox',
+  'personal_cards',
   'practice_answers',
   'questions',
   'user_exams',
@@ -67,8 +70,12 @@ describe('local database migrations (sql.js, real generated migrations)', () => 
       'exam_form_items_form_question_unique',
       'exam_form_items_question_idx',
       'exam_forms_exam_number_unique',
+      'flashcard_reviews_card_idx',
+      'flashcard_reviews_exam_reviewed_idx',
+      'flashcards_exam_domain_position_idx',
       'outbox_pending_dedupe_idx',
       'outbox_status_created_idx',
+      'personal_cards_exam_question_unique',
       'practice_answers_exam_answered_idx',
       'practice_answers_question_idx',
       'questions_exam_domain_subtopic_idx',
@@ -86,6 +93,13 @@ describe('local database migrations (sql.js, real generated migrations)', () => 
     expect(columns('attempts_exam_status_idx')).toEqual(['exam_id', 'status']);
     expect(columns('attempts_exam_started_idx')).toEqual(['exam_id', 'started_at']);
     expect(columns('outbox_status_created_idx')).toEqual(['status', 'created_at']);
+    expect(columns('flashcards_exam_domain_position_idx')).toEqual([
+      'exam_id',
+      'domain',
+      'position',
+    ]);
+    expect(columns('flashcard_reviews_exam_reviewed_idx')).toEqual(['exam_id', 'reviewed_at']);
+    expect(columns('personal_cards_exam_question_unique')).toEqual(['exam_id', 'question_id']);
   });
 
   it('create the expected primary keys and unique constraints', async () => {

@@ -1,3 +1,4 @@
+import devFlashcards from '@exams/ptce/dev/dev-flashcards.json';
 import devForm from '@exams/ptce/dev/dev-form-1.json';
 import devQuestions from '@exams/ptce/dev/dev-questions.json';
 import { jest } from '@jest/globals';
@@ -171,4 +172,6 @@ export function fakeDevContent() {
 }
 
 /** The real PTCE development content, imported directly as JSON (Jest maps the alias to null). */
-export const ptceDevContent = { ptce: { questions: devQuestions, forms: [devForm] } };
+export const ptceDevContent = {
+  ptce: { questions: devQuestions, forms: [devForm], flashcards: devFlashcards },
+};

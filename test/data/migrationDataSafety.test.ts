@@ -1,11 +1,13 @@
 import { describe, expect, it } from '@jest/globals';
 
+import devFlashcards from '@exams/ptce/dev/dev-flashcards.json';
 import devForm from '@exams/ptce/dev/dev-form-1.json';
 import devQuestions from '@exams/ptce/dev/dev-questions.json';
 import { bundledMigrations } from '@/data/db/migrations';
 import { createDevContentService } from '@/data/devContent';
 import type { AccessPolicy } from '@/data/services/accessPolicy';
 import { createExamSessionService } from '@/data/services/examSessionService';
+import { createFlashcardService } from '@/data/services/flashcardService';
 import { createPracticeService } from '@/data/services/practiceService';
 import { createUserExamRepository } from '@/data/repositories/userExamRepository';
 
@@ -21,6 +23,8 @@ import { applyMigrations, createTestDatabase, createTestDatabaseAt, rows } from 
  *
  * PROMPT 013 adds migration 0003 (attempts.result_json) and the same checks from migration 0002.
  * PROMPT 015 adds migration 0004 (a new table, practice_answers) and the same checks from 0003.
+ * PROMPT 016 adds migration 0005 (new tables flashcards, flashcard_reviews and personal_cards) and
+ * the same checks from 0004.
  */
 
 type Raw = Parameters<typeof rows>[0];
@@ -28,8 +32,19 @@ const MINUTE = 60_000;
 const VERSION_0001 = 2; // migrations 0000 and 0001
 const VERSION_0002 = 3; // migrations 0000 to 0002
 const VERSION_0003 = 4; // migrations 0000 to 0003
+const VERSION_0004 = 5; // migrations 0000 to 0004
 /** Tables added by migrations after 0003. Every other table must be exactly as it was. */
-const ADDED_TABLES = ['practice_answers'];
+const ADDED_TABLES = ['flashcard_reviews', 'flashcards', 'personal_cards', 'practice_answers'];
+/** Tables and indexes added by migration 0005 (PROMPT 016). */
+const FLASHCARD_OBJECTS = [
+  'flashcard_reviews',
+  'flashcard_reviews_card_idx',
+  'flashcard_reviews_exam_reviewed_idx',
+  'flashcards',
+  'flashcards_exam_domain_position_idx',
+  'personal_cards',
+  'personal_cards_exam_question_unique',
+];
 const REAL_BUNDLE = { ptce: { questions: devQuestions, forms: [devForm] } };
 const allowAll: AccessPolicy = {
   canStartForm: () => ({ allowed: true }),
@@ -90,7 +105,8 @@ function phoneOnVersion0001() {
 async function phoneOnVersion(version: number) {
   const old = await createTestDatabaseAt(version);
   if (version < VERSION_0003) expect(columnsOf(old.raw, 'attempts')).not.toContain('result_json');
-  expect(tables(old.raw)).not.toContain('practice_answers');
+  if (version < VERSION_0004) expect(tables(old.raw)).not.toContain('practice_answers');
+  expect(tables(old.raw)).not.toContain('flashcards');
   if (version === VERSION_0001) {
     expect(columnsOf(old.raw, 'attempts')).not.toContain('current_position');
   }
@@ -104,7 +120,7 @@ async function phoneOnVersion(version: number) {
     isDev: true,
     bundle: REAL_BUNDLE,
   }).load();
-  expect(loaded).toEqual({ questionCount: 90, formCount: 1 });
+  expect(loaded).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 0 });
 
   // Attempts and their outbox entries, made by today's session service on a scratch database
   // (today's attempt insert names current_position), then copied with the 0001 columns.
@@ -363,11 +379,14 @@ describe('migration data safety: 0003 to latest with real data (PROMPT 015)', ()
       Object.keys(after)
         .filter((name) => !(name in beforeStructure))
         .sort(),
-    ).toEqual([
-      'practice_answers',
-      'practice_answers_exam_answered_idx',
-      'practice_answers_question_idx',
-    ]);
+    ).toEqual(
+      [
+        'practice_answers',
+        'practice_answers_exam_answered_idx',
+        'practice_answers_question_idx',
+        ...FLASHCARD_OBJECTS,
+      ].sort(),
+    );
     expect(columnsOf(raw, 'practice_answers')).toEqual([
       'id',
       'exam_id',
@@ -420,5 +439,122 @@ describe('migration data safety: 0003 to latest with real data (PROMPT 015)', ()
       error: { code: 'in_simulation' },
     });
     expect(rows(raw, 'SELECT COUNT(*) AS n FROM practice_answers')).toEqual([{ n: 0 }]);
+  });
+});
+
+describe('migration data safety: 0004 to latest with real data (PROMPT 016)', () => {
+  it('adds the flashcard tables empty, and keeps every old row, value, table and index', async () => {
+    const { db, raw } = await phoneOnVersion(VERSION_0004);
+    expect(tables(raw)).toContain('practice_answers');
+    // A practice answer on the old phone, so practice_answers has a row to keep.
+    raw.run(
+      `INSERT INTO practice_answers (id, exam_id, question_id, selected_index, is_correct, answered_at, source)
+       VALUES ('00000000-0000-4000-8000-0000000000aa', 'ptce', 'PTCE-MED-D001', 1, 0, ${NOW}, 'practice')`,
+    );
+    const oldColumns = Object.fromEntries(tables(raw).map((t) => [t, columnsOf(raw, t)]));
+    const before = contents(raw, oldColumns);
+    const beforeStructure = structure(raw);
+
+    await applyMigrations(db, bundledMigrations);
+
+    expect(tables(raw)).toEqual(
+      [...Object.keys(oldColumns), 'flashcard_reviews', 'flashcards', 'personal_cards'].sort(),
+    );
+    expect(contents(raw, oldColumns)).toEqual(before);
+    const after = structure(raw);
+    for (const [name, was] of Object.entries(beforeStructure)) {
+      expect({ name, ...after[name] }).toEqual({ name, ...was });
+    }
+    expect(
+      Object.keys(after)
+        .filter((name) => !(name in beforeStructure))
+        .sort(),
+    ).toEqual(FLASHCARD_OBJECTS);
+    expect(columnsOf(raw, 'flashcards')).toEqual([
+      'id',
+      'exam_id',
+      'domain',
+      'subtopic',
+      'front',
+      'back',
+      'hint',
+      'status',
+      'position',
+    ]);
+    expect(columnsOf(raw, 'flashcard_reviews')).toEqual([
+      'id',
+      'exam_id',
+      'card_id',
+      'rating',
+      'reviewed_at',
+      'source',
+    ]);
+    expect(columnsOf(raw, 'personal_cards')).toEqual([
+      'id',
+      'exam_id',
+      'question_id',
+      'created_at',
+    ]);
+    for (const table of ['flashcards', 'flashcard_reviews', 'personal_cards']) {
+      expect(rows(raw, `SELECT COUNT(*) AS n FROM ${table}`)).toEqual([{ n: 0 }]);
+    }
+    expect(rows(raw, 'PRAGMA foreign_key_check')).toEqual([]);
+    expect(rows(raw, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+  });
+
+  it('after the upgrade, dev flashcards load and a review and a personal card are saved', async () => {
+    const { db, raw } = await phoneOnVersion(VERSION_0004);
+    await applyMigrations(db, bundledMigrations);
+    const now = NOW + 10 * MINUTE;
+    let n = 500;
+    const newId = () => `00000000-0000-4000-8000-${String((n += 1)).padStart(12, '0')}`;
+    const loaded = createDevContentService({
+      db,
+      clock: () => now,
+      getExamConfig,
+      isDev: true,
+      bundle: { ptce: { ...REAL_BUNDLE.ptce, flashcards: devFlashcards } },
+    }).load();
+    expect(loaded.flashcardCount).toBe(90);
+    const sessions = createExamSessionService({
+      db,
+      clock: () => now,
+      newId,
+      getExamConfig,
+      accessPolicy: allowAll,
+    });
+    const practice = createPracticeService({
+      db,
+      clock: () => now,
+      newId,
+      getExamConfig,
+      accessPolicy: allowAll,
+      sessions,
+    });
+    const flashcards = createFlashcardService({
+      db,
+      clock: () => now,
+      newId,
+      getExamConfig,
+      accessPolicy: allowAll,
+      practice,
+    });
+    const session = flashcards.buildSession('ptce', { kind: 'domain', domainId: 'medications' });
+    if (!session.ok) throw new Error(session.error.code);
+    expect(session.cards).toHaveLength(20);
+    expect(
+      flashcards.rate(
+        'ptce',
+        { kind: 'domain', domainId: 'medications' },
+        session.cards[0]!.id,
+        'good',
+      ).ok,
+    ).toBe(true);
+    expect(rows(raw, 'SELECT COUNT(*) AS n FROM flashcard_reviews')).toEqual([{ n: 1 }]);
+    // The old in-progress simulation holds every dev question, so none can be added yet (D46).
+    expect(flashcards.addPersonalCard('ptce', 'PTCE-MED-D001')).toMatchObject({
+      ok: false,
+      error: { code: 'not_eligible' },
+    });
   });
 });

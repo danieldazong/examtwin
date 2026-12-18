@@ -215,3 +215,75 @@ export const practiceAnswers = sqliteTable(
     ),
   ],
 );
+
+/** Flashcard statuses stored on the device (D51). */
+export const FLASHCARD_STATUSES_STORED = ['draft', 'approved'] as const;
+
+/**
+ * Content flashcards of an exam (PROMPT 016, migration 0005, D51). position is the card's place in
+ * the content (0-based, per exam): decks list cards in this order and the free limit (D53) keeps
+ * the first cards of each domain by it.
+ */
+export const flashcards = sqliteTable(
+  'flashcards',
+  {
+    id: text('id').primaryKey(),
+    examId: text('exam_id').notNull(),
+    domain: text('domain').notNull(),
+    subtopic: text('subtopic'),
+    front: text('front').notNull(),
+    back: text('back').notNull(),
+    hint: text('hint'),
+    status: text('status', { enum: FLASHCARD_STATUSES_STORED }).notNull(),
+    position: integer('position').notNull(),
+  },
+  (t) => [
+    index('flashcards_exam_domain_position_idx').on(t.examId, t.domain, t.position),
+    check('flashcards_status_check', sql`${t.status} IN ('draft', 'approved')`),
+    check('flashcards_position_check', sql`${t.position} >= 0`),
+  ],
+);
+
+/** Flashcard ratings (D52). */
+export const FLASHCARD_RATINGS = ['again', 'good', 'easy'] as const;
+/** Which deck a review was given in (PROMPT 016). */
+export const FLASHCARD_REVIEW_SOURCES = ['deck', 'my-cards'] as const;
+
+/**
+ * One row per flashcard review (PROMPT 016, migration 0005). Rows are only ever added; each card's
+ * Leitner box and due date are worked out from them when read (D52). reviewed_at is UTC epoch ms.
+ * card_id is a content flashcard id (source "deck") or a personal card id (source "my-cards").
+ */
+export const flashcardReviews = sqliteTable(
+  'flashcard_reviews',
+  {
+    id: text('id').primaryKey(),
+    examId: text('exam_id').notNull(),
+    cardId: text('card_id').notNull(),
+    rating: text('rating', { enum: FLASHCARD_RATINGS }).notNull(),
+    reviewedAt: integer('reviewed_at').notNull(),
+    source: text('source', { enum: FLASHCARD_REVIEW_SOURCES }).notNull(),
+  },
+  (t) => [
+    index('flashcard_reviews_exam_reviewed_idx').on(t.examId, t.reviewedAt),
+    index('flashcard_reviews_card_idx').on(t.cardId),
+    check('flashcard_reviews_rating_check', sql`${t.rating} IN ('again', 'good', 'easy')`),
+    check('flashcard_reviews_source_check', sql`${t.source} IN ('deck', 'my-cards')`),
+  ],
+);
+
+/**
+ * Personal cards made from questions with "Add to flashcards" (PROMPT 016, migration 0005, D54).
+ * Only the link is stored: the front (stem) and back (correct answer and explanation) are read from
+ * the installed question, so no question text is copied. One card per question per exam.
+ */
+export const personalCards = sqliteTable(
+  'personal_cards',
+  {
+    id: text('id').primaryKey(),
+    examId: text('exam_id').notNull(),
+    questionId: text('question_id').notNull(),
+    createdAt: integer('created_at').notNull(),
+  },
+  (t) => [unique('personal_cards_exam_question_unique').on(t.examId, t.questionId)],
+);

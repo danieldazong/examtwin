@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 
+import devFlashcards from '@exams/ptce/dev/dev-flashcards.json';
 import devForm from '@exams/ptce/dev/dev-form-1.json';
 import devQuestions from '@exams/ptce/dev/dev-questions.json';
 
@@ -21,7 +22,9 @@ import { createTestDatabase, rows } from './testDb';
  * (Jest maps "@dev-content" to the stub, so the bundle is passed in as the test's own value).
  */
 
-const REAL_BUNDLE = { ptce: { questions: devQuestions, forms: [devForm] } };
+const REAL_BUNDLE = {
+  ptce: { questions: devQuestions, forms: [devForm], flashcards: devFlashcards },
+};
 
 type Raw = Parameters<typeof rows>[0];
 
@@ -36,6 +39,7 @@ function contentRows(raw: Raw) {
     forms: rows(raw, 'SELECT * FROM exam_forms ORDER BY id'),
     items: rows(raw, 'SELECT * FROM exam_form_items ORDER BY form_id, position'),
     versions: rows(raw, 'SELECT * FROM content_versions ORDER BY exam_id'),
+    flashcards: rows(raw, 'SELECT * FROM flashcards ORDER BY id'),
   };
 }
 
@@ -101,7 +105,7 @@ describe('development content guard (D33)', () => {
       isDev: true,
       devContentBundle: REAL_BUNDLE,
     });
-    expect(dev.devContent?.load()).toEqual({ questionCount: 90, formCount: 1 });
+    expect(dev.devContent?.load()).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 90 });
   });
 
   it('in a development build with the stub (the default in Jest), loading is refused', async () => {
@@ -120,7 +124,7 @@ describe('development content guard (D33)', () => {
 describe('loading development content', () => {
   it('writes 90 questions and 1 form, every question a draft, form PTCE-DEV-1 as simulation 1', async () => {
     const { service, raw } = await setup();
-    expect(service.load()).toEqual({ questionCount: 90, formCount: 1 });
+    expect(service.load()).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 90 });
     expect(count(raw, 'questions')).toBe(90);
     expect(count(raw, 'questions', "WHERE status = 'draft' AND reviewed_by = ''")).toBe(90);
     expect(rows(raw, 'SELECT id, exam_id, number, is_free FROM exam_forms')).toEqual([
@@ -135,7 +139,7 @@ describe('loading development content', () => {
     const { service, raw } = await setup();
     service.load();
     const first = contentRows(raw);
-    expect(service.load()).toEqual({ questionCount: 90, formCount: 1 });
+    expect(service.load()).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 90 });
     expect(contentRows(raw)).toEqual(first);
   });
 
@@ -239,7 +243,12 @@ describe('removing development content', () => {
   it('deletes only the draft questions, their forms and their attempts and outbox events', async () => {
     const { service, raw, realAttempt } = await loadedWithAttempts();
     const fakeContent = rows(raw, "SELECT * FROM questions WHERE exam_id = 'fake' ORDER BY id");
-    expect(service.remove()).toEqual({ questionCount: 90, formCount: 1, attemptCount: 1 });
+    expect(service.remove()).toEqual({
+      questionCount: 90,
+      formCount: 1,
+      attemptCount: 1,
+      flashcardCount: 90,
+    });
     expect(count(raw, 'questions', "WHERE status = 'draft'")).toBe(0);
     expect(count(raw, 'exam_forms', "WHERE exam_id = 'ptce'")).toBe(0);
     expect(count(raw, 'exam_form_items', "WHERE form_id = 'PTCE-DEV-1'")).toBe(0);
@@ -255,7 +264,12 @@ describe('removing development content', () => {
 
   it('is safe to run with nothing loaded', async () => {
     const { service } = await setup();
-    expect(service.remove()).toEqual({ questionCount: 0, formCount: 0, attemptCount: 0 });
+    expect(service.remove()).toEqual({
+      questionCount: 0,
+      formCount: 0,
+      attemptCount: 0,
+      flashcardCount: 0,
+    });
   });
 
   it('rolls back everything when a delete fails', async () => {
@@ -279,7 +293,71 @@ describe('removing development content', () => {
     const { service, raw } = await setup();
     service.load();
     service.remove();
-    expect(service.load()).toEqual({ questionCount: 90, formCount: 1 });
+    expect(service.load()).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 90 });
     expect(count(raw, 'questions')).toBe(90);
+  });
+});
+
+describe('development flashcards (PROMPT 016, D51)', () => {
+  it('writes the 90 draft cards in content order, ids only prefixed for PTCE', async () => {
+    const { service, raw } = await setup();
+    service.load();
+    expect(count(raw, 'flashcards', "WHERE status = 'draft' AND exam_id = 'ptce'")).toBe(90);
+    const ordered = rows(raw, 'SELECT id, position FROM flashcards ORDER BY position');
+    expect(ordered.map((r) => r.id)).toEqual(devFlashcards.map((c) => c.id));
+    expect(ordered.map((r) => r.position)).toEqual(devFlashcards.map((_, i) => i));
+    expect(
+      rows(raw, 'SELECT domain, COUNT(*) AS n FROM flashcards GROUP BY domain ORDER BY domain'),
+    ).toEqual([
+      { domain: 'federal_requirements', n: 10 },
+      { domain: 'medications', n: 60 },
+      { domain: 'order_entry', n: 10 },
+      { domain: 'patient_safety', n: 10 },
+    ]);
+  });
+
+  it('refuses a card that is not a draft, and writes nothing at all', async () => {
+    const approved = devFlashcards.map((c, i) => (i === 5 ? { ...c, status: 'approved' } : c));
+    const { service, raw } = await setup({
+      bundle: { ptce: { questions: devQuestions, forms: [devForm], flashcards: approved } },
+    });
+    const error = caught(() => service.load());
+    expect(error.code).toBe('invalid_content');
+    expect(error.problems).toEqual(['flashcard "PTCE-FC-MED-D006" must be a draft']);
+    expect(count(raw, 'flashcards')).toBe(0);
+    expect(count(raw, 'questions')).toBe(0);
+  });
+
+  it('refuses cards with duplicate ids or another exam prefix, naming ids only', async () => {
+    const bad = [...devFlashcards, devFlashcards[0], { ...devFlashcards[1], id: 'FAKE-FC-1' }];
+    const { service, raw } = await setup({
+      bundle: { ptce: { questions: devQuestions, forms: [devForm], flashcards: bad } },
+    });
+    const error = caught(() => service.load());
+    expect(error.code).toBe('invalid_content');
+    expect(error.problems).toEqual([
+      'flashcard "FAKE-FC-1" must start with "PTCE-"',
+      'flashcard id "PTCE-FC-MED-D001" is used more than once',
+    ]);
+    expect(JSON.stringify(error.problems)).not.toContain('Lipitor');
+    expect(count(raw, 'flashcards')).toBe(0);
+  });
+
+  it('a bundle without flashcards still loads (an exam may have none)', async () => {
+    const { service, raw } = await setup({
+      bundle: { ptce: { questions: devQuestions, forms: [devForm] } },
+    });
+    expect(service.load()).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 0 });
+    expect(count(raw, 'flashcards')).toBe(0);
+  });
+
+  it('remove deletes only draft cards and keeps approved ones', async () => {
+    const { service, raw } = await setup();
+    service.load();
+    raw.run(
+      "INSERT INTO flashcards (id, exam_id, domain, front, back, status, position) VALUES ('FAKE-FC-1', 'fake', 'alpha', 'F', 'B', 'approved', 0)",
+    );
+    expect(service.remove().flashcardCount).toBe(90);
+    expect(rows(raw, 'SELECT id FROM flashcards')).toEqual([{ id: 'FAKE-FC-1' }]);
   });
 });

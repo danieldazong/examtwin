@@ -26,6 +26,12 @@ export interface AccessPolicy {
    * limit (freeTier.dailyPracticeQuestions) applies. Premium access (M8) answers null.
    */
   dailyPracticeLimit?(exam: ExamConfig): number | null;
+  /**
+   * PROMPT 016 (D53): how many cards of each domain deck the user may study, in content order, or
+   * null for all. Optional, and deny by default: when a policy leaves it out, the exam's configured
+   * free limit (freeTier.flashcardsPerDomain) applies. Premium access (M8) answers null.
+   */
+  flashcardsPerDomain?(exam: ExamConfig): number | null;
 }
 
 const PREMIUM_REQUIRED: AccessDecision = { allowed: false, reason: 'premium_required' };
