@@ -20,6 +20,7 @@ import { examCountdown } from '@/lib/dates';
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { QuestionOfTheDayCard } from './home/QuestionOfTheDayCard';
 import { InProgressCard } from './simulationCards';
 import { loadHome, type HomeReadiness, type HomeState } from './home/homeData';
 import { readinessLook } from './results/readinessView';
@@ -240,12 +241,17 @@ export function HomeCards({
   onRetry,
   onContinue,
   onStartFirst,
+  onAnswerQotd,
+  qotdSaveFailed = false,
 }: {
   readonly state: HomeState;
   readonly now: number;
   readonly onRetry: () => void;
   readonly onContinue: (attemptId: string) => void;
   readonly onStartFirst: () => void;
+  /** Answers today's Question of the Day. Without it the card cannot be answered. */
+  readonly onAnswerQotd?: (questionId: string, index: number) => void;
+  readonly qotdSaveFailed?: boolean;
 }) {
   const theme = useTheme();
   switch (state.kind) {
@@ -290,6 +296,13 @@ export function HomeCards({
               testID="home-continue"
             />
           )}
+          {state.qotd === null ? null : (
+            <QuestionOfTheDayCard
+              today={state.qotd}
+              onAnswer={onAnswerQotd ?? null}
+              saveFailed={qotdSaveFailed}
+            />
+          )}
           {state.readiness === null ? (
             <NoReadinessCard onStart={state.canStartFirst ? onStartFirst : null} />
           ) : (
@@ -301,7 +314,10 @@ export function HomeCards({
   }
 }
 
-/** Home tab (S2): header (D32), the Continue card and the readiness card (PROMPT 013). */
+/**
+ * Home tab (S2): header (D32), the Continue card, the Question of the Day (PROMPT 015) and the
+ * readiness card (PROMPT 013).
+ */
 export function HomeScreen() {
   const theme = useTheme();
   const router = useRouter();
@@ -313,8 +329,29 @@ export function HomeScreen() {
   const now = useNow(clock);
   const exam = current?.config ?? null;
   const [state, setState] = useState<HomeState>({ kind: 'loading' });
-  const reload = useCallback(() => setState(loadHome(services, exam)), [services, exam]);
+  const [qotdSaveFailed, setQotdSaveFailed] = useState(false);
+  const reload = useCallback(() => {
+    setQotdSaveFailed(false);
+    setState(loadHome(services, exam));
+  }, [services, exam]);
   useFocusEffect(reload);
+  const answerQotd = useCallback(
+    (questionId: string, index: number) => {
+      if (exam === null) return;
+      let saved = false;
+      try {
+        saved = services.practice.answerQuestionOfTheDay(exam.id, questionId, index).ok;
+      } catch {
+        saved = false;
+      }
+      // Re-read either way: an answer saved meanwhile shows as it is, without an error.
+      const next = loadHome(services, exam);
+      setState(next);
+      const answered = next.kind === 'ready' && next.qotd !== null && next.qotd.answer !== null;
+      setQotdSaveFailed(!saved && !answered);
+    },
+    [services, exam],
+  );
   return (
     <SafeAreaView
       edges={['top', 'right', 'left']}
@@ -333,6 +370,8 @@ export function HomeScreen() {
         onRetry={reload}
         onContinue={(attemptId) => router.push(`/exam/${attemptId}`)}
         onStartFirst={() => router.push('/simulation/1')}
+        onAnswerQotd={answerQotd}
+        qotdSaveFailed={qotdSaveFailed}
       />
     </SafeAreaView>
   );

@@ -14,6 +14,8 @@ import ExamPickerRoute from '@/app/exam-picker';
 import ExamRoute from '@/app/exam/[attemptId]';
 import Index from '@/app/index';
 import PaywallRoute from '@/app/paywall';
+import PracticeSessionRoute from '@/app/practice/session';
+import PracticeTopicRoute from '@/app/practice/topic/[domainId]';
 import ResultsRoute from '@/app/results/[attemptId]';
 import ReviewRoute from '@/app/review/[attemptId]';
 import SettingsRoute from '@/app/settings';
@@ -54,6 +56,8 @@ export async function renderApp(options: TestDepsOptions & { readonly initialUrl
       'results/[attemptId]': ResultsRoute,
       'subtopics/[attemptId]': SubtopicsRoute,
       'review/[attemptId]': ReviewRoute,
+      'practice/topic/[domainId]': PracticeTopicRoute,
+      'practice/session': PracticeSessionRoute,
       '(tabs)/_layout': TabsLayout,
       '(tabs)/home': HomeTab,
       '(tabs)/exams': ExamsTab,

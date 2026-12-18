@@ -1,5 +1,6 @@
 import type { Services } from '@/bootstrap/services';
 import type { ExamConfig } from '@/config/schemas/examConfig';
+import type { QuestionOfTheDay } from '@/data/services/practiceService';
 import { readinessFor, type Readiness } from '@/engine';
 
 import { loadSimulationCatalog } from '../simulationCatalog';
@@ -62,9 +63,20 @@ export type HomeState =
        * the empty readiness card shows no button (PROMPT 014).
        */
       readonly canStartFirst: boolean;
+      /** Today's Question of the Day (PROMPT 015), or null when none is eligible (hidden). */
+      readonly qotd: QuestionOfTheDay | null;
     };
 
-type HomeServices = Pick<Services, 'sessions' | 'content' | 'attempts' | 'accessPolicy'>;
+type HomeServices = Pick<
+  Services,
+  'sessions' | 'content' | 'attempts' | 'accessPolicy' | 'practice'
+>;
+
+/** Today's Question of the Day, or null when there is none or it cannot be read (then hidden). */
+function readQuestionOfTheDay(services: HomeServices, exam: ExamConfig): QuestionOfTheDay | null {
+  const read = services.practice.questionOfTheDay(exam.id);
+  return read.ok ? read.today : null;
+}
 
 /**
  * Reads Home's cards. An expired simulation is submitted first (through the catalog), so it counts
@@ -87,6 +99,7 @@ export function loadHome(services: HomeServices, exam: ExamConfig | null): HomeS
       active: row !== null && row.kind === 'in_progress' ? row : null,
       readiness: homeReadiness(scores, exam),
       canStartFirst: first === 'available' || first === 'in_progress' || first === 'completed',
+      qotd: readQuestionOfTheDay(services, exam),
     };
   } catch {
     // A thrown storage error is shown as the error state, never as a crash.

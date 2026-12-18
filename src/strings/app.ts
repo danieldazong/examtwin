@@ -33,7 +33,6 @@ export const appStrings = {
   placeholders: {
     message: 'This part of the app is still being built.',
     home: 'Your study plan will appear here',
-    practice: 'Practice by topic will appear here',
     flashcards: 'Your flashcards will appear here',
     progress: 'Your progress will appear here',
   },
@@ -386,6 +385,93 @@ export const appStrings = {
       sign: 'Change sign',
     },
     error: 'Error',
+  },
+
+  practice: {
+    examLine: (shortName: string) => `${shortName} · Instant explanations`,
+    title: 'Topic Practice',
+    loading: 'Loading practice',
+    quickDrill: 'Quick Drill',
+    quickDrillNote: 'Untimed · Immediate feedback',
+    sizeGroup: 'Number of questions',
+    size: (n: number) => `${n} Qs`,
+    sizeLabel: (n: number) => `${n} questions`,
+    startMixed: 'Start Mixed Practice',
+    freeLeft: (left: number, limit: number) =>
+      `${left} of ${limit} free ${plural(limit, 'question', 'questions')} left today`,
+    domainsTitle: 'Practice by Domain',
+    accuracyTitle: 'Current accuracy',
+    domainLine: (share: string, count: number) =>
+      `${share} of exam · ${plural(count, '1 question', `${count} questions`)}`,
+    noAccuracy: '–',
+    focus: 'Focus',
+    domainLabel: (name: string, line: string, accuracy: string | null, focus: boolean) =>
+      `${name}, ${line}${accuracy === null ? ', not practised yet' : `, accuracy ${accuracy}`}${focus ? ', focus' : ''}. Show topics`,
+    noQuestionsTitle: 'No practice questions on this device yet',
+    noQuestionsMessage: 'Practice uses the questions installed with your exam.',
+    errorTitle: 'Practice could not be loaded',
+    errorMessage: 'Nothing has been changed. Please try again.',
+    // Topic screen
+    back: 'Back',
+    practiseAll: 'Practise this domain',
+    subtopicsTitle: 'Subtopics',
+    provisional: 'Provisional topics',
+    provisionalNote:
+      'These topics are provisional: they have not been checked against the official exam outline yet.',
+    subtopicLine: (count: number) => plural(count, '1 question', `${count} questions`),
+    subtopicLabel: (name: string, line: string, accuracy: string | null) =>
+      `${name}, ${line}${accuracy === null ? ', not practised yet' : `, accuracy ${accuracy}`}. Practise`,
+    // Free daily limit
+    limitTitle: (limit: number) =>
+      `You've used today's ${limit} free ${plural(limit, 'question', 'questions')}`,
+    limitResets: (hours: number, minutes: number) =>
+      hours === 0
+        ? `More free questions at midnight, in ${plural(minutes, '1 minute', `${minutes} minutes`)}.`
+        : `More free questions at midnight, in ${hours} h ${minutes} min.`,
+    seePlans: 'See plans',
+    // Session
+    close: 'Leave practice',
+    sessionTitle: 'Practice',
+    questionOf: (n: number, total: number) => `Question ${n} of ${total}`,
+    topic: (domain: string, subtopic: string) => `${domain} · ${subtopic}`,
+    optionsLabel: 'Answer options',
+    checkAnswer: 'Check answer',
+    correct: 'Correct',
+    incorrect: 'Incorrect',
+    yourAnswer: 'Your answer',
+    correctAnswer: 'Correct answer',
+    yourAnswerCorrect: 'Your answer, correct',
+    explanationTitle: 'Explanation',
+    noExplanation: 'No explanation available yet.',
+    next: 'Next',
+    seeSummary: 'See summary',
+    checkError: 'Your answer could not be saved. Please try again.',
+    emptyTitle: 'No questions to practise here',
+    emptyMessage: 'There are no questions for this set right now.',
+    leaveTitle: 'Leave practice?',
+    leaveMessage: 'Your checked answers are saved. This set will not be resumed.',
+    keepPractising: 'Keep practising',
+    leave: 'Leave',
+    // Summary
+    summaryTitle: 'Practice summary',
+    summaryScore: (correct: number, total: number) => `${correct} of ${total} correct`,
+    summaryItem: (n: number, result: string) => `Question ${n}, ${result.toLowerCase()}`,
+    practiseAgain: 'Practise again',
+    done: 'Done',
+    // Entry points (PROMPT 015, step 5)
+    practiseDomain: 'Practise this domain',
+    practiseWeakestSubtopic: 'Practise weakest subtopic',
+    practiseWeakestSubtopicHint: (name: string) => `Starts a practice set on ${name}`,
+    retakeWrong: 'Retake wrong answers',
+  },
+
+  qotd: {
+    title: 'Question of the Day',
+    optionsLabel: 'Answer options',
+    answeredToday: 'Answered today',
+    correct: (answer: string) => `Correct — ${answer}`,
+    incorrect: (answer: string) => `Incorrect — the answer is ${answer}`,
+    saveError: 'Your answer could not be saved. Please try again.',
   },
 
   paywall: {

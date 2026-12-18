@@ -88,15 +88,30 @@ export function minutesOf(ms: number): number {
  * scored questions are left out.
  */
 export function weakestDomainId(result: AttemptResult): string | null {
-  const scored = result.domains.filter((d) => d.total > 0);
+  return weakestOf(result.domains.map((d) => ({ ...d, id: d.domainId })));
+}
+
+/**
+ * The same Weakest rule over the subtopics of the result (PROMPT 015, 5b): the one subtopic with
+ * the lowest score among at least two scored ones, or null on a tie.
+ */
+export function weakestSubtopicId(result: AttemptResult): string | null {
+  return weakestOf(result.subtopics.map((t) => ({ ...t, id: t.subtopicId })));
+}
+
+/** The one tally with the lowest correct/total (at least two scored), or null on a tie. */
+function weakestOf(
+  tallies: readonly { readonly id: string; readonly correct: number; readonly total: number }[],
+): string | null {
+  const scored = tallies.filter((d) => d.total > 0);
   if (scored.length < 2) return null;
   // Compare correct/total exactly with integer maths: a/b < c/d when a*d < c*b.
   let weakest = scored[0]!;
-  for (const domain of scored.slice(1)) {
-    if (domain.correct * weakest.total < weakest.correct * domain.total) weakest = domain;
+  for (const tally of scored.slice(1)) {
+    if (tally.correct * weakest.total < weakest.correct * tally.total) weakest = tally;
   }
   const lowest = scored.filter((d) => d.correct * weakest.total === weakest.correct * d.total);
-  return lowest.length === 1 ? weakest.domainId : null;
+  return lowest.length === 1 ? weakest.id : null;
 }
 
 /** A domain's or subtopic's name from the exam config, or its id if the config no longer has it. */

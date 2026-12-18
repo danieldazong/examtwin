@@ -21,6 +21,7 @@ import { pctTenths } from '@/engine';
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { DEFAULT_SET_SIZE, sessionHref } from '../practice/practiceData';
 import { readinessLook } from './readinessView';
 import {
   domainName,
@@ -405,6 +406,11 @@ function Footer({
   );
 }
 
+/** Whether "Retake wrong answers" shows: the attempt has a wrong or unanswered question (5c). */
+export function hasWrongAnswers(state: Ready): boolean {
+  return state.result.items.some((item) => !item.isCorrect);
+}
+
 export interface ResultsViewProps {
   readonly state: ResultsState;
   readonly onRetry: () => void;
@@ -412,6 +418,8 @@ export interface ResultsViewProps {
   readonly onOpenDomain: (attemptId: string, domainId: string) => void;
   readonly onReview: (attemptId: string) => void;
   readonly onRetake: (simulationNumber: number) => void;
+  /** Starts a practice set of this attempt's wrong and unanswered questions (PROMPT 015, 5c). */
+  readonly onRetakeWrong?: (attemptId: string) => void;
 }
 
 /** The results screen (PROMPT 013, design/exam_results) for a given state. Pure. */
@@ -422,6 +430,7 @@ export function ResultsView({
   onOpenDomain,
   onReview,
   onRetake,
+  onRetakeWrong,
 }: ResultsViewProps) {
   const theme = useTheme();
   return (
@@ -474,6 +483,16 @@ export function ResultsView({
               onOpenDomain={(domainId) => onOpenDomain(state.attemptId, domainId)}
             />
             <SummaryCard state={state} />
+            {onRetakeWrong === undefined || !hasWrongAnswers(state) ? null : (
+              <Button
+                label={appStrings.practice.retakeWrong}
+                icon="practice"
+                variant="outline"
+                fullWidth
+                onPress={() => onRetakeWrong(state.attemptId)}
+                testID="results-retake-wrong"
+              />
+            )}
           </ScrollView>
           <Footer
             state={state}
@@ -503,6 +522,15 @@ export function ResultsScreen({ rawAttemptId }: { readonly rawAttemptId: unknown
       }
       onReview={(attemptId) => router.push(`/review/${attemptId}`)}
       onRetake={(n) => router.push(`/simulation/${n}`)}
+      onRetakeWrong={(attemptId) =>
+        router.push(
+          sessionHref({
+            scope: { kind: 'retake', attemptId },
+            size: DEFAULT_SET_SIZE,
+            source: 'retake',
+          }),
+        )
+      }
     />
   );
 }

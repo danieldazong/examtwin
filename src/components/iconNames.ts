@@ -49,6 +49,7 @@ export const ICONS = {
   unanswered: 'radio-button-unchecked',
   backspace: 'backspace',
   'trending-up': 'trending-up',
+  lightbulb: 'lightbulb-outline',
 } as const;
 
 export type IconName = keyof typeof ICONS;

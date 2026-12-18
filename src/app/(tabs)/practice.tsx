@@ -1,13 +1,6 @@
-import { TabPlaceholder } from '@/screens/TabPlaceholder';
-import { appStrings } from '@/strings';
+import { PracticeScreen } from '@/screens/practice/PracticeScreen';
 
-/** Practice tab: placeholder until its feature is built. */
+/** Practice tab (PROMPT 015): Quick Drill, the free daily limit and practice by domain. */
 export default function PracticeTab() {
-  return (
-    <TabPlaceholder
-      title={appStrings.placeholders.practice}
-      icon="practice"
-      testID="tab-practice"
-    />
-  );
+  return <PracticeScreen />;
 }

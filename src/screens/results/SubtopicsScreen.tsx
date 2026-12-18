@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   Badge,
+  Button,
   Card,
   EmptyState,
   ErrorState,
@@ -17,11 +18,19 @@ import { pctTenths } from '@/engine';
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { DEFAULT_SET_SIZE, sessionHref } from '../practice/practiceData';
 import { useResultsRedirect, useResultsState } from './ResultsScreen';
-import { domainName, subtopicName, weakestDomainId, type ResultsState } from './resultsData';
+import {
+  domainName,
+  subtopicName,
+  weakestDomainId,
+  weakestSubtopicId,
+  type ResultsState,
+} from './resultsData';
 
 const s = appStrings.subtopics;
 const r = appStrings.results;
+const p = appStrings.practice;
 
 type Ready = ResultsState & { readonly kind: 'ready' };
 type DomainTally = Ready['result']['domains'][number];
@@ -43,10 +52,12 @@ function DomainCard({
   state,
   domain,
   weakest,
+  onPractise,
 }: {
   readonly state: Ready;
   readonly domain: DomainTally;
   readonly weakest: boolean;
+  readonly onPractise: () => void;
 }) {
   const theme = useTheme();
   const name = domainName(state.exam, domain.domainId);
@@ -124,6 +135,15 @@ function DomainCard({
           );
         })
       )}
+      <Button
+        label={p.practiseDomain}
+        icon="practice"
+        variant="outline"
+        size="sm"
+        fullWidth
+        onPress={onPractise}
+        testID={`subtopics-practise-${domain.domainId}`}
+      />
     </Card>
   );
 }
@@ -145,6 +165,10 @@ export function SubtopicsScreen({
     [router],
   );
   const ready = state.kind === 'ready' ? state : null;
+  const weakestTopic = ready === null ? null : weakestSubtopicId(ready.result);
+  const practise = (
+    scope: { kind: 'domain'; domainId: string } | { kind: 'subtopic'; subtopicId: string },
+  ) => router.push(sessionHref({ scope, size: DEFAULT_SET_SIZE, source: 'domain' }));
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: theme.colors.surface }} testID="subtopics">
@@ -224,12 +248,25 @@ export function SubtopicsScreen({
               </View>
             </View>
           )}
+          {weakestTopic === null ? null : (
+            <Button
+              label={p.practiseWeakestSubtopic}
+              icon="practice"
+              fullWidth
+              accessibilityHint={p.practiseWeakestSubtopicHint(
+                subtopicName(ready.exam, weakestTopic),
+              )}
+              onPress={() => practise({ kind: 'subtopic', subtopicId: weakestTopic })}
+              testID="subtopics-practise-weakest"
+            />
+          )}
           {orderDomains(ready.result.domains, domainId).map((domain) => (
             <DomainCard
               key={domain.domainId}
               state={ready}
               domain={domain}
               weakest={domain.domainId === weakestDomainId(ready.result)}
+              onPractise={() => practise({ kind: 'domain', domainId: domain.domainId })}
             />
           ))}
         </ScrollView>
