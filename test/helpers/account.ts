@@ -1,0 +1,66 @@
+import { jest } from '@jest/globals';
+
+import type {
+  AccountService,
+  AccountState,
+  BackendDiagnostics,
+  EmailStepResult,
+  ProfileSeed,
+} from '@/data/backend/accountService';
+
+export const OFF_DIAGNOSTICS: BackendDiagnostics = {
+  offReason: 'not_configured',
+  keySafe: null,
+  session: 'none',
+  userIdStart: null,
+  lastContactAt: null,
+  profileReadable: false,
+};
+
+/**
+ * An account service for screen tests, with no backend unless told otherwise. It does not import
+ * Supabase, so ordinary app tests stay light. The real service is tested in test/backend.
+ */
+export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_configured' }) {
+  let state = initial;
+  let resendAt: number | null = null;
+  const listeners = new Set<() => void>();
+  const stop = jest.fn<() => void>();
+  const sendEmailCode = jest.fn<(email: string) => Promise<EmailStepResult>>(async () => ({
+    ok: true,
+  }));
+  const verifyEmailCode = jest.fn<(email: string, code: string) => Promise<EmailStepResult>>(
+    async () => ({ ok: true }),
+  );
+  const start = jest.fn<(readProfile: () => ProfileSeed) => () => void>(() => stop);
+  const diagnostics = jest.fn<() => Promise<BackendDiagnostics>>(async () => OFF_DIAGNOSTICS);
+  const account: AccountService = {
+    getState: () => state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    start,
+    sendEmailCode,
+    verifyEmailCode,
+    resendAllowedAt: () => resendAt,
+    diagnostics,
+  };
+  return {
+    account,
+    start,
+    stop,
+    sendEmailCode,
+    verifyEmailCode,
+    diagnostics,
+    setState(next: AccountState) {
+      state = next;
+      for (const listener of [...listeners]) listener();
+    },
+    setResendAt(at: number | null) {
+      resendAt = at;
+    },
+  };
+}

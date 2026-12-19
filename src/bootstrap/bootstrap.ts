@@ -1,6 +1,7 @@
 import type { LoadedFieldConfig } from '@/config/activeField';
 import type { ExamConfig } from '@/config/schemas/examConfig';
 import type { AppDataDeps, OpenedAppData } from '@/data/appData';
+import type { AccountService } from '@/data/backend/accountService';
 import type { DiagnosticResult } from '@/data/diagnostics';
 import type { IdGenerator } from '@/data/ids';
 import type { AccessPolicy } from '@/data/services/accessPolicy';
@@ -17,6 +18,8 @@ export interface BootstrapDeps {
   readonly clock: Clock;
   readonly newId: IdGenerator;
   readonly accessPolicy: AccessPolicy;
+  /** Guest sign-in and saving progress with an email (PROMPT 020). Started by AppBootstrap. */
+  readonly account: AccountService;
   readonly appInfo: AppInfo;
   /** True in development builds (__DEV__). Controls error details, logging and Reset. */
   readonly isDev: boolean;
@@ -85,6 +88,7 @@ export async function bootstrap(
     clock: deps.clock,
     newId: deps.newId,
     accessPolicy: deps.accessPolicy,
+    account: deps.account,
     field: loaded.field,
     exams: loaded.exams,
     getExamConfig,

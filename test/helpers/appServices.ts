@@ -10,9 +10,12 @@ import { defaultRegistries, loadFieldConfig, type ConfigRegistries } from '@/con
 import { createAppData, type OpenedAppData } from '@/data/appData';
 import { freeFormsOnlyPolicy, type AccessPolicy } from '@/data/services/accessPolicy';
 
+import type { AccountService } from '@/data/backend/accountService';
+
 import { fakeBank, sequentialUuids } from '../data/fixtures';
 import { createTestDatabase, type TestDatabase } from '../data/testDb';
 import { fakeExamConfig, fakeFieldConfig } from '../fixtures/fakeExam.config';
+import { fakeAccount } from './account';
 
 /*
  * Real services for screen tests: the real start-up sequence (bootstrap) over an in-memory sql.js
@@ -58,6 +61,8 @@ export interface TestDepsOptions {
    * content, imported as JSON, to test loading it.
    */
   readonly devContent?: unknown;
+  /** Replaces the default account, which has no backend (PROMPT 020). */
+  readonly account?: AccountService;
   /** Replaces the default access policy (free forms only, D25). */
   readonly accessPolicy?: AccessPolicy;
   /**
@@ -130,6 +135,7 @@ export async function createTestBootstrapDeps(options: TestDepsOptions = {}) {
     clock,
     newId: sequentialUuids(),
     accessPolicy: options.accessPolicy ?? freeFormsOnlyPolicy,
+    account: options.account ?? fakeAccount().account,
     appInfo: { name: 'Test App', version: '9.8.7' },
     isDev: options.isDev ?? true,
     logDev: jest.fn<(message: string) => void>(),

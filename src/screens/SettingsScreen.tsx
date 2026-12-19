@@ -10,6 +10,8 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { DevContentError } from '@/data/devContent';
 
 import { ExamDateField } from './ExamDateField';
+import { SaveProgress } from './settings/SaveProgress';
+import { useAccountState } from './settings/useAccountState';
 import { useCurrentExam } from './useCurrentExam';
 
 const st = appStrings.settings;
@@ -103,16 +105,19 @@ function devContentFailure(error: unknown): string {
 
 /**
  * Settings (S14), PROVISIONAL layout from existing components until it is designed: exam and exam
- * date, about (name, version, the exam's disclaimer) and, in development builds only, a developer
- * section. No account, reminders or legal links yet (later milestones).
+ * date, the account (PROMPT 020), about (name, version, the exam's disclaimer) and, in development
+ * builds only, a developer section. No reminders or legal links yet (later milestones).
  */
 export function SettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { userExams, clock, appInfo, resetLocalData, devContent } = useServices();
+  const { userExams, clock, appInfo, resetLocalData, devContent, account } = useServices();
+  const accountState = useAccountState(account);
   const { current, refresh } = useCurrentExam();
   const [saveError, setSaveError] = useState(false);
-  const [confirming, setConfirming] = useState<'reset' | 'remove-dev' | null>(null);
+  const [confirming, setConfirming] = useState<'reset' | 'remove-dev' | 'save-progress' | null>(
+    null,
+  );
   const [devResult, setDevResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [resetting, setResetting] = useState(false);
   const [resetFailed, setResetFailed] = useState(false);
@@ -178,7 +183,9 @@ export function SettingsScreen() {
         </Text>
       </View>
 
-      {confirming === 'reset' ? (
+      {confirming === 'save-progress' ? (
+        <SaveProgress account={account} clock={clock} onClose={() => setConfirming(null)} />
+      ) : confirming === 'reset' ? (
         <Confirmation
           text={RESET_TEXT}
           busy={resetting}
@@ -227,6 +234,25 @@ export function SettingsScreen() {
                 {st.saveFailed}
               </Text>
             ) : null}
+          </Section>
+
+          <Section title={st.account.section}>
+            <Card testID="settings-account">
+              <Text variant="bodyMd" testID="settings-account-state">
+                {accountState.kind === 'email'
+                  ? st.account.signedIn(accountState.maskedEmail)
+                  : st.account.guest}
+              </Text>
+              {/* Without a backend in this build there is nowhere to save to. */}
+              {accountState.kind === 'email' || accountState.kind === 'off' ? null : (
+                <Button
+                  label={st.account.save}
+                  onPress={() => setConfirming('save-progress')}
+                  fullWidth
+                  testID="settings-save-progress"
+                />
+              )}
+            </Card>
           </Section>
 
           <Section title={st.aboutSection}>

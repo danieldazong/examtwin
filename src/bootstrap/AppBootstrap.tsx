@@ -1,10 +1,24 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 
+import type { ProfileSeed } from '@/data/backend/accountService';
+
 import { bootstrap, type BootstrapDeps, type BootstrapOutcome } from './bootstrap';
+import type { Services } from './services';
 import { ServicesProvider } from './ServicesContext';
 import { DatabaseErrorScreen, FatalErrorScreen, StartupLoadingScreen } from './StartupScreens';
 
 type StartupState = { readonly kind: 'loading' } | BootstrapOutcome;
+
+/** What the server's first profile row holds: the field and, if chosen, the exam and its date. */
+function profileSeed({ field, userExams }: Services): ProfileSeed {
+  const current = userExams.getCurrentExam();
+  const exam = current.ok ? current.exam : null;
+  return {
+    fieldId: field.id,
+    currentExamId: exam?.examId ?? null,
+    examDate: exam?.examDate ?? null,
+  };
+}
 
 export interface AppBootstrapProps {
   readonly deps: BootstrapDeps;
@@ -43,6 +57,13 @@ export function AppBootstrap({ deps, onSettled, children }: AppBootstrapProps) {
   useEffect(() => {
     if (state.kind !== 'loading') onSettled();
   }, [state, onSettled]);
+
+  // The app is already usable here: signing in happens in the background and never blocks it (D4).
+  useEffect(() => {
+    if (state.kind !== 'ready') return undefined;
+    const { services } = state;
+    return services.account.start(() => profileSeed(services));
+  }, [state]);
 
   switch (state.kind) {
     case 'loading':

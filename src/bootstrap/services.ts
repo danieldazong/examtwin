@@ -1,6 +1,7 @@
 import type { ExamConfig } from '@/config/schemas/examConfig';
 import type { FieldConfig } from '@/config/schemas/fieldConfig';
 import type { AppData } from '@/data/appData';
+import type { AccountService } from '@/data/backend/accountService';
 import type { DiagnosticResult } from '@/data/diagnostics';
 import type { IdGenerator } from '@/data/ids';
 import type { AccessPolicy } from '@/data/services/accessPolicy';
@@ -20,6 +21,8 @@ export interface Services extends AppData {
   readonly clock: Clock;
   readonly newId: IdGenerator;
   readonly accessPolicy: AccessPolicy;
+  /** Who the app is signed in as, and saving progress with an email (PROMPT 020). */
+  readonly account: AccountService;
   /** The active field and its validated exams, in config order. */
   readonly field: FieldConfig;
   readonly exams: readonly ExamConfig[];
