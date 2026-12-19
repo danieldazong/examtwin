@@ -60,3 +60,37 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Keep the job read-only: no PR comments (would need pull-requests: write).
           GITLEAKS_ENABLE_COMMENTS: 'false'
+
+  # Starts a throwaway Supabase on the runner, applies every migration and runs the pgTAP tests.
+  # This is the only place they run (A11, docs/TESTING.md). It needs no project, login or secret.
+  database:
+    name: Database (migrations, RLS tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      DO_NOT_TRACK: '1'
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up Node (version from .nvmrc)
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      # The Supabase CLI is a dev dependency, pinned to one exact version.
+      - name: Install dependencies
+        run: npm ci
+      # Only the database, sign-in and API services are needed. Starting applies the migrations.
+      - name: Start Supabase
+        run: >-
+          npx supabase start
+          --exclude realtime,storage-api,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Lint the database functions
+        run: npx supabase db lint --schema public,private --level warning --fail-on warning
+      - name: Run the database tests
+        run: npx supabase test db
+      - name: Stop Supabase
+        if: always()
+        run: npx supabase stop --no-backup
