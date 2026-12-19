@@ -1,0 +1,63 @@
+# Supabase settings for ExamTwin. Reference:
+# https://supabase.com/docs/guides/local-development/cli/config
+#
+# This file is committed, so it must never hold a secret, a real project
+# reference or a real project URL. A value that is secret is written as
+# env(NAME) and supplied by the environment. Nothing here needs one today.
+#
+# Settings left out keep the CLI's defaults. Docker is not used on the owner's
+# PC (A11): this stack starts in CI only, see docs/TESTING.md.
+
+# A local label for containers. It is not a Supabase project reference.
+project_id = "examtwin"
+
+[api]
+enabled = true
+schemas = ["public"]
+max_rows = 1000
+
+[db]
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+# The app's own scheme (app.json "scheme").
+additional_redirect_urls = ["examtwin://", "examtwin://**"]
+enable_signup = true
+# A13: everyone starts with an anonymous account and may add an email later.
+enable_anonymous_sign_ins = true
+# Only needed to link Apple or Google accounts (M8).
+enable_manual_linking = false
+
+[auth.email]
+enabled = true
+# Must stay on. When it is off, adding an email to an anonymous account takes
+# effect at once, without proving that the person owns the address.
+enable_confirmations = true
+double_confirm_changes = true
+max_frequency = "1m"
+# D3: 6-digit codes rather than magic links.
+otp_length = 6
+otp_expiry = 3600
+
+# Every email sends the code and no link. Which one is used depends on the case:
+# confirmation = first sign-in with a new email, magic_link = later sign-ins,
+# email_change = adding an email to an anonymous account.
+[auth.email.template.confirmation]
+subject = "Your ExamTwin code"
+content_path = "./supabase/templates/code.html"
+
+[auth.email.template.magic_link]
+subject = "Your ExamTwin code"
+content_path = "./supabase/templates/code.html"
+
+[auth.email.template.email_change]
+subject = "Your ExamTwin code"
+content_path = "./supabase/templates/code.html"
+
+[auth.sms]
+enabled = false
