@@ -76,7 +76,8 @@ export const appStrings = {
       done: 'Done',
       itemLabel: (text: string, done: boolean) =>
         done ? `${text}. Done` : `${text}. Not done yet`,
-      qotdWaiting: "Answer today's Question of the Day above.",
+      /** A link that scrolls to the card, so it never says where the card is (D60). */
+      qotdWaiting: "Answer today's Question of the Day",
     },
   },
 

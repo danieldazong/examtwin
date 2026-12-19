@@ -1,7 +1,9 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { ScrollView } from 'react-native';
 
+import { ptceExamConfig } from '@exams/ptce/exam.config';
 import devFlashcards from '@exams/ptce/dev/dev-flashcards.json';
 import devQuestions from '@exams/ptce/dev/dev-questions.json';
 import type { Question } from '@/config/schemas/question';
@@ -9,8 +11,11 @@ import { createFlashcardRepository } from '@/data/repositories/flashcardReposito
 import { createPracticeRepository } from '@/data/repositories/practiceRepository';
 import type { AccessPolicy } from '@/data/services/accessPolicy';
 import { freeFormsOnlyPolicy } from '@/data/services/accessPolicy';
+import type { HomeState } from '@/screens/home/homeData';
+import { HomeCards } from '@/screens/HomeScreen';
 import { appStrings } from '@/strings';
 
+import { Themed } from '../components/renderWithTheme';
 import { localTime, ptceDevContent, testClock } from '../helpers/appServices';
 import { renderApp } from './renderApp';
 import { seedingService, seedSimulation } from './resultsFlow';
@@ -69,7 +74,7 @@ function items(): string[] {
   return within(card)
     .getAllByRole('button')
     .map((b) => b.props.accessibilityLabel as string)
-    .filter((label) => label !== t.setDate);
+    .filter((label) => label !== t.setDate && label !== t.qotdWaiting);
 }
 const count = () => screen.getByTestId('home-plan-count').props.children as string;
 
@@ -116,7 +121,7 @@ describe("Today's plan: first day (4a, 4b)", () => {
     expect(screen.getByTestId('home-plan-ring').props.accessibilityLabel).toBe(t.ringLabel(0, 2));
     expect(screen.getByText(t.basedOnDate)).toBeTruthy();
     // Today's Question of the Day is not answered: a line points to it (not an item).
-    expect(screen.getByTestId('home-plan-qotd').props.children).toBe(t.qotdWaiting);
+    expect(screen.getByRole('button', { name: t.qotdWaiting })).toBeTruthy();
     expect(screen.queryByTestId('home-plan-item-0-done')).toBeNull();
   });
 
@@ -273,5 +278,92 @@ describe('exam date states (4c)', () => {
     expect(screen.getByTestId('home-plan-date-passed').props.children).toBe(t.datePassed);
     expect(screen.queryByText(t.basedOnDate)).toBeNull();
     expect(items()).toEqual([label(t.take(1), false), label(practiseMeds(10), false)]);
+  });
+});
+
+describe('Home order and the Question of the Day link (D60)', () => {
+  /** The cards' test ids from top to bottom. */
+  function order(): string[] {
+    const cards = ['home-continue', 'home-plan', 'home-qotd', 'home-no-readiness'];
+    const tree = JSON.stringify(screen.toJSON());
+    return cards
+      .map((id) => ({ id, at: tree.indexOf(`"testID":"${id}"`) }))
+      .filter(({ at }) => at >= 0)
+      .sort((a, b) => a.at - b.at)
+      .map(({ id }) => id);
+  }
+
+  /** Presses the link with the card measured at `top` and returns what Home scrolled to. */
+  async function pressLink(top: number) {
+    const scrollTo = jest.spyOn(ScrollView.prototype as { scrollTo: () => void }, 'scrollTo');
+    await fireEvent(screen.getByTestId('home-qotd-place'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: top, width: 300, height: 200 } },
+    });
+    await fireEvent.press(screen.getByTestId('home-plan-qotd'));
+    const calls = [...scrollTo.mock.calls] as unknown[][];
+    scrollTo.mockRestore();
+    return calls;
+  }
+
+  it('with no simulation in progress: the plan is first, and its link scrolls to the card', async () => {
+    await openHome();
+    expect(order()).toEqual(['home-plan', 'home-qotd', 'home-no-readiness']);
+    // The wording never says where the card is.
+    expect(t.qotdWaiting).not.toMatch(/above|below/i);
+    expect(await pressLink(420)).toEqual([[{ y: 420 - 16, animated: true }]]);
+  });
+
+  it('with a simulation in progress: Continue is first, and the link follows the card', async () => {
+    const { app, clock } = await openHome();
+    seedSimulation(seedingService(app.db, clock), clock, {
+      correct: 10,
+      unanswered: 70,
+      inProgress: true,
+    });
+    await refocusHome();
+    // Every development question is in the simulation, so no Question of the Day is eligible (D46):
+    // no card, and no link to a card that is not there.
+    expect(order()).toEqual(['home-continue', 'home-plan', 'home-no-readiness']);
+    expect(screen.queryByTestId('home-plan-qotd')).toBeNull();
+    await app.unmount();
+
+    // With a real bank a question outside the simulation is eligible, and both cards show.
+    const state: HomeState = {
+      kind: 'ready',
+      exam: ptceExamConfig,
+      active: {
+        kind: 'in_progress',
+        number: 1,
+        attemptId: 'a',
+        endsAt: clock.read() + 60_000,
+        answered: 20,
+        total: 90,
+      },
+      readiness: null,
+      canStartFirst: true,
+      qotd: { question: QUESTIONS[0]!, answer: null },
+      domains: null,
+      streak: 0,
+      plan: {
+        items: [{ kind: 'finish_simulation', number: 1, attemptId: 'a', done: false }],
+        done: 0,
+        examDate: { kind: 'none' },
+        qotdWaiting: true,
+      },
+    };
+    await render(
+      <Themed>
+        <HomeCards
+          state={state}
+          now={clock.read()}
+          onRetry={jest.fn()}
+          onContinue={jest.fn()}
+          onStartFirst={jest.fn()}
+          onOpenPlanItem={jest.fn()}
+        />
+      </Themed>,
+    );
+    expect(order()).toEqual(['home-continue', 'home-plan', 'home-qotd', 'home-no-readiness']);
+    expect(await pressLink(690)).toEqual([[{ y: 690 - 16, animated: true }]]);
   });
 });

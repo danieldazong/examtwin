@@ -1,5 +1,5 @@
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -298,7 +298,10 @@ function NoReadinessCard({ onStart }: { readonly onStart: (() => void) | null })
   );
 }
 
-/** Home's cards for a given state. Pure. */
+/**
+ * Home's cards for a given state. Order (D60): the Continue card while a simulation is in
+ * progress, then Today's plan, the Question of the Day and the readiness card.
+ */
 export function HomeCards({
   state,
   now,
@@ -323,6 +326,9 @@ export function HomeCards({
   readonly qotdSaveFailed?: boolean;
 }) {
   const theme = useTheme();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  /** Where the Question of the Day card is in the scroll content, measured on the device. */
+  const qotdTop = useRef(0);
   switch (state.kind) {
     case 'loading':
       return <LoadingState testID="home-loading" />;
@@ -348,6 +354,7 @@ export function HomeCards({
       const { active } = state;
       return (
         <ScrollView
+          ref={scroll}
           contentContainerStyle={{
             paddingHorizontal: theme.spacing.pageMargin,
             paddingTop: theme.spacing.lg,
@@ -365,21 +372,31 @@ export function HomeCards({
               testID="home-continue"
             />
           )}
-          {state.qotd === null ? null : (
-            <QuestionOfTheDayCard
-              today={state.qotd}
-              onAnswer={onAnswerQotd ?? null}
-              saveFailed={qotdSaveFailed}
-              streak={state.streak}
-            />
-          )}
           {state.plan === null || onOpenPlanItem === undefined ? null : (
             <TodayPlanCard
               exam={state.exam}
               plan={state.plan}
               onOpen={onOpenPlanItem}
               onOpenSettings={onOpenSettings ?? (() => undefined)}
+              onGoToQotd={() =>
+                scroll.current?.scrollTo({ y: qotdTop.current - theme.spacing.lg, animated: true })
+              }
             />
+          )}
+          {state.qotd === null ? null : (
+            <View
+              onLayout={(event) => {
+                qotdTop.current = event.nativeEvent.layout.y;
+              }}
+              testID="home-qotd-place"
+            >
+              <QuestionOfTheDayCard
+                today={state.qotd}
+                onAnswer={onAnswerQotd ?? null}
+                saveFailed={qotdSaveFailed}
+                streak={state.streak}
+              />
+            </View>
           )}
           {state.readiness === null ? (
             <NoReadinessCard onStart={state.canStartFirst ? onStartFirst : null} />
@@ -393,8 +410,7 @@ export function HomeCards({
 }
 
 /**
- * Home tab (S2): header (D32), the Continue card, the Question of the Day (PROMPT 015) and the
- * readiness card (PROMPT 013).
+ * Home tab (S2): header (D32) and the cards, in the order of D60.
  */
 export function HomeScreen() {
   const theme = useTheme();

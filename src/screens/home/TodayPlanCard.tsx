@@ -102,11 +102,14 @@ export function TodayPlanCard({
   plan,
   onOpen,
   onOpenSettings,
+  onGoToQotd,
 }: {
   readonly exam: ExamConfig;
   readonly plan: TodayPlan;
   readonly onOpen: (item: PlanItem) => void;
   readonly onOpenSettings: () => void;
+  /** Scrolls to the Question of the Day card (D60). */
+  readonly onGoToQotd: () => void;
 }) {
   const theme = useTheme();
   const total = plan.items.length;
@@ -158,9 +161,15 @@ export function TodayPlanCard({
         ))}
       </View>
       {plan.qotdWaiting ? (
-        <Text variant="bodySm" color="onSurfaceVariant" testID="home-plan-qotd">
-          {t.qotdWaiting}
-        </Text>
+        <View style={{ alignItems: 'flex-start' }}>
+          <Button
+            label={t.qotdWaiting}
+            variant="text"
+            size="sm"
+            onPress={onGoToQotd}
+            testID="home-plan-qotd"
+          />
+        </View>
       ) : null}
     </Card>
   );
