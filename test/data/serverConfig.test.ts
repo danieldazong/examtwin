@@ -31,6 +31,19 @@ describe('supabase/config.toml', () => {
     }
   });
 
+  it('uses the approved subject and words (PROMPT 020)', () => {
+    expect(config.match(/^subject = "Your ExamTwin code"$/gm)).toHaveLength(3);
+    const text = readFileSync(`${root}/templates/code.html`, 'utf8')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    expect(text).toBe(
+      'Your ExamTwin code is {{ .Token }}. Enter it in the app to continue. The code expires in ' +
+        "1 hour. If you didn't ask for this code, you can ignore this email. ExamTwin",
+    );
+    expect(config).toMatch(/^otp_expiry = 3600$/m);
+  });
+
   it("allows redirects to the app's own scheme", () => {
     expect(config).toContain(`"${appJson.expo.scheme}://"`);
   });
