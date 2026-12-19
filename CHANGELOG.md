@@ -8,6 +8,20 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Added (PROMPT 020)
+
+- Guest sign-in in the background, with quiet retries. The app still works fully offline and without a
+  backend.
+- Settings > Account: "Save your progress with email", with a 6-digit code.
+- The sign-in session is encrypted on the phone, and the app refuses a Supabase server key.
+- Diagnostics: a Backend section.
+- A logger that hides tokens, keys, codes and email addresses.
+
+### Changed (PROMPT 020)
+
+- `.env.example`: `EXPO_PUBLIC_SUPABASE_ANON_KEY` is now `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+- The sign-in email has the approved wording.
+
 ### Added (PROMPT 019)
 
 - Server tables for synced data (profiles, attempts, practice answers, flashcard reviews, personal

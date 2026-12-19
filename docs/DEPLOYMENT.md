@@ -52,6 +52,25 @@ Rules:
 - **A migration is never edited after it is merged to `main`.** Fix a mistake with a new migration.
 - Never change a hosted database by hand in the dashboard: the files would no longer match it.
 
+## Sign-in settings of examtwin-dev (owner, dashboard)
+
+`supabase/config.toml` is not sent to the hosted project, so these are set by hand under
+**Authentication**:
+
+1. Sign In / Providers: anonymous sign-ins on, Email on, Confirm email on (done, 2026-12-19).
+2. Sign In / Providers > Email: the code length is 6 and it expires after 3600 seconds.
+3. Emails > Templates: **Confirm signup**, **Change email address** and **Magic link** each get the subject
+   `Your ExamTwin code` and, as the body, the whole of `supabase/templates/code.html`.
+
+**Known limit (Supabase documentation, December 2026):** a free project created since 3 June 2026 cannot
+change these templates while it uses Supabase's built-in email sender. The default email may then hold a
+link and no code, and the app has no use for a link. The built-in sender also sends only to members of
+the project's organization, at most 2 emails an hour. A custom SMTP sender (for example Resend, planned
+for M11 in A14) removes both limits.
+
+On the PC, `.env` holds `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. After changing
+it, restart Metro with `npx expo start --clear`. Without them the app works with no backend.
+
 ## Environments (dev, prod)
 
 To be completed in milestone M6 (Backend and auth) and M11 (Staging and beta).

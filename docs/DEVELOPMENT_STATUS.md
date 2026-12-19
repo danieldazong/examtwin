@@ -1,7 +1,10 @@
 # Development status
 
 - Current milestone: M6 Backend and accounts (PROMPT 019 to 022). PROMPT 020 (guest sign-in, saving
-  progress with an email, backend diagnostics) is in progress on `prompt-020-sign-in`.
+  progress with an email, backend diagnostics) is built on `prompt-020-sign-in` and waits for review.
+  - Tested with a fake server only. Nothing has been run on a phone or against `examtwin-dev` yet.
+  - Open question: `examtwin-dev` may not allow the code email's template (DEPLOYMENT.md, "Sign-in
+    settings of examtwin-dev").
 - PROMPT 019 (server schema, RLS, database tests, Home order) was approved by the reviewer and merged
   to `main` by fast-forward at 662aa20 on 2026-12-19.
   - CI, as the owner stated: "CI on 662aa20: GREEN. All three jobs passed, including Database with 191
@@ -195,7 +198,7 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next: PROMPT 020 (sign-in), after the PROMPT 019 review. M5 is complete (2026-12-18).
+- Next: PROMPT 021 (sync and restore), after the PROMPT 020 review. M5 is complete (2026-12-18).
 - Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
   move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
 - Last updated: 2026-12-19
@@ -296,7 +299,11 @@
   attempt plus outbox writes (D23), the effectiveNow clock policy (D24) and the default-deny
   access policy (D25); and `runDiagnostics`, which only the developer Diagnostics screen opens the
   database for. No exam screen uses the service yet (M3).
-- Not set up yet: EAS, Supabase, RevenueCat, Sentry, PostHog, Zustand, Maestro, sync.
+- PROMPT 020 (M6): `src/data/backend` signs every user in as a guest in the background, adds the first
+  `profiles` row, and lets the user add an email with a 6-digit code in Settings > Account. The session is
+  encrypted on the phone (D64) and a server key is refused (D65). Without `.env` settings the app works
+  as before, with no backend. Study data is not sent yet. Diagnostics has a Backend section.
+- Not set up yet: EAS, RevenueCat, Sentry, PostHog, Zustand, Maestro, sync.
 
 ## Known issues
 
@@ -482,6 +489,10 @@ Still open:
 
 ## Pending owner decisions
 
+- PROMPT 020: how to send the code emails if `examtwin-dev` does not allow the template. Suggested: set up
+  Resend now instead of in M11 (changes A14).
+- PROMPT 020: D64, D65 and the choices listed after them in DECISIONS.md.
+- PROMPT 020: "your progress is backed up" is shown before any study data is sent (PROMPT 021).
 - PROMPT 018 decisions (D58, D59, rule choices, design differences): approved by the owner on
   2026-12-18 and by the reviewer on 2026-12-19. The plan card's place: decided in D60.
 - PROMPT 017 decisions (D56, D57, design differences, deviations): approved on 2026-12-18.

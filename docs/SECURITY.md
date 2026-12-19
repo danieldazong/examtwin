@@ -26,9 +26,31 @@ The older names are long tokens starting with `eyJ`; Supabase has announced that
 retired in early 2027, so new projects use the publishable and secret keys. The database password
 and the Supabase access token are secrets too.
 
-No Supabase project is connected yet, and the repository holds no key of either kind. The database
-job in CI makes its own throwaway local keys for each run and prints them in its log; they open
-nothing else.
+The app reads `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from `.env`, which is
+not in the repository. The repository holds no key of either kind. If the key is a server key, the app
+does not connect (D65). That is a safety net: the key is then already in the bundle and must be
+replaced.
+
+The database job in CI makes its own throwaway local keys for each run and prints them in its log; they
+open nothing else.
+
+## The session on the phone (PROMPT 020, D64)
+
+- The session is stored encrypted (AES-256). The key is in the phone's secure storage, on that phone
+  only; the encrypted data is in AsyncStorage. Neither is ever stored or logged in plain text.
+- Only `src/data/backend` may import Supabase, SecureStore, AsyncStorage or aes-js (ESLint, tested).
+- The app's network calls go only to the configured Supabase address.
+- Sign-in uses 6-digit codes. There are no links, and the app never reads a session from a URL.
+
+## Logging
+
+- The app logs only through `src/lib/log.ts`; ESLint forbids `console` in the rest of `src`.
+- The logger replaces email addresses, tokens, Supabase keys, long hex keys and 6-digit codes with
+  "[hidden]". Even so, never pass it personal data on purpose.
+- Errors from Supabase are reduced to a short code before anything else sees them. Their text is not
+  shown or logged by the app. The Supabase library can write its own warnings to the development console.
+- Screens and Diagnostics show a masked address (`d***@gmail.com`) and the first 8 characters of the user
+  id.
 
 ## Database and access
 
@@ -92,5 +114,6 @@ premium content is removed from the phone.
 
 ## Status
 
-PROMPT 019: the server tables and their rules exist as code. No Supabase project is connected, and no
-secrets or user data exist yet. Threat modelling is scheduled for M10.
+PROMPT 020: development builds connect to `examtwin-dev` as guests, or with an email. The only user data
+on the server is the account and its `profiles` row. No server key is used anywhere. Threat modelling is
+scheduled for M10.

@@ -600,7 +600,8 @@ Exams completed rows and Home cards (`test/data`, `test/app`).
 M5: practice, the free daily limit and the Question of the Day (PROMPT 015: `test/engine`,
 `test/data`, `test/app`, `src/screens/__tests__`); flashcards (PROMPT 016); progress, mastery,
 the streak and Home's mini bars (PROMPT 017: `src/engine/__tests__`, `test/data`, `test/app`).
-M6: the server tables, their access rules and guards (PROMPT 019: `supabase/tests`, CI only).
+M6: the server tables, their access rules and guards (PROMPT 019: `supabase/tests`, CI only); sign-in,
+the encrypted session and the Account section (PROMPT 020: `test/backend`, `test/app`).
 Maestro (moved to M10) is not set up yet.
 
 ## Flashcard tests (PROMPT 016)
@@ -911,3 +912,38 @@ When the Database job fails, open the red step:
 
 A new table needs: RLS, grants and policies in its migration, its name in `01_rights.test.sql`, and
 isolation tests in `02_isolation.test.sql`. The first test fails until that is done.
+
+## Sign-in and backend tests (PROMPT 020)
+
+| File                                   | Covers                                                                   |
+| -------------------------------------- | ------------------------------------------------------------------------ |
+| `test/backend/config.test.ts`          | Missing settings, addresses that are not https, every kind of server key |
+| `test/backend/sessionStorage.test.ts`  | Encrypt and decrypt, nothing in plain text, damaged data, a lost key     |
+| `test/backend/client.test.ts`          | The client's options, the 15 s limit                                     |
+| `test/backend/accountService.test.ts`  | Guest sign-in, offline, retry, refresh, the profile row, email codes     |
+| `test/backend/deviceAccount.test.ts`   | What goes to secure storage and what to plain storage                    |
+| `test/app/account.test.tsx`            | Start-up, Settings > Account, every message, the 60-second wait          |
+| `test/app/backendDiagnostics.test.tsx` | The Backend rows in Diagnostics                                          |
+| `test/lint/backendBoundary.test.ts`    | The import rule and the console rule, with the real ESLint settings      |
+| `src/lib/__tests__/log.test.ts`        | Hiding secrets in logs, masking an address                               |
+
+- **No test reaches the network.** `test/setup/noNetwork.ts` removes the two Supabase variables and makes
+  `fetch` throw in every test. `accountService.test.ts` runs the real Supabase library against a small
+  fake server (`test/backend/fakeServer.ts`). So the fake's answers are only as right as our reading of
+  Supabase's documentation: the phone check against `examtwin-dev` is the real proof.
+- Screen tests use `fakeAccount` (`test/helpers/account.ts`), which has no backend unless told otherwise.
+
+## "A worker process has failed to exit gracefully" (PROMPT 020)
+
+Some full runs end with this warning, with every test passing and exit code 0.
+
+- **Not a leak, as far as could be measured.** A temporary probe looked at what was still open at the end
+  of each of the 89 test files there were then: no timers, sockets or child processes beyond what
+  every file has.
+- **Most likely cause:** Jest gives a worker 500 ms to disappear after its last test, a limit that cannot be
+  set. The workers finished their own work within 1 to 10 ms, but Windows then took 213 to 415 ms to
+  remove each process, which holds about 0.8 to 1.2 GB. On a busy PC that can pass 500 ms.
+- **Not proven:** the warning did not appear in any of the 5 runs that were timed, so it was not caught
+  in the act.
+- No code was changed and `forceExit` is not used: it would also hide a real leak. If the warning comes
+  with a failed test or a memory error, treat it as a real problem.

@@ -71,7 +71,7 @@ M7 content notes (owner, PROMPT 016 review):
 | 021    | Sync and restore (D61 to D63), signing in on another phone, signing out, the carried outbox revision number |
 | 022    | Account deletion, Report a problem and the M6 phone check                                                   |
 
-PROMPT 019 is merged (662aa20).
+PROMPT 019 is merged (662aa20). PROMPT 020 is built and waits for review.
 
 Carried into PROMPT 021 (mandatory): outbox rows get a revision number, and `markSent` only succeeds
 when the revision matches, so an unsent newer change is never marked as sent.

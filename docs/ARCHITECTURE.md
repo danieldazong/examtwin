@@ -314,6 +314,11 @@ exists, and a write and read round trip through `userExamRepository.setCurrentEx
 active exam, after which the `user_exams` rows are restored exactly. Each check is PASS or FAIL
 with a reason code; the text lives in `src/strings/dev.ts`.
 
+Below it, the Backend section (PROMPT 020, `src/screens/dev/BackendDiagnostics.tsx`) shows: configured,
+key type safe, session (none, guest or email), the first 8 characters of the user id, the last
+successful server contact since the app was opened, and whether the user's own `profiles` row can be
+read. It never shows a token, a key or an address.
+
 ### Migrations
 
 `drizzle.config.ts` uses `dialect: 'sqlite'` and `driver: 'expo'`, so drizzle-kit also writes
@@ -404,7 +409,8 @@ messages.
 `useServices()` (`src/bootstrap`) is the only way screens reach app services: the clock (D29), the
 uuid generator (expo-crypto), the field and exam configs (`getExamConfig`), the access policy
 (D25), the repositories and the exam session service bound to the opened database, the
-diagnostics runner and, in development builds only, `resetLocalData` (null in production).
+diagnostics runner, the account service (PROMPT 020) and, in development builds only,
+`resetLocalData` (null in production).
 Screens never import `src/data/db` (D20, enforced by lint). Tests build the same container over an
 in-memory database (`test/helpers/appServices.ts`).
 
@@ -640,8 +646,8 @@ and Home.
 
 ## Backend data model (PROMPT 019)
 
-The server tables are SQL migrations in `supabase/migrations`. The app does not use them yet:
-sign-in comes in PROMPT 020 and sync in PROMPT 021.
+The server tables are SQL migrations in `supabase/migrations`. The app writes one `profiles` row after
+its first sign-in (PROMPT 020) and nothing else; sync comes in PROMPT 021.
 
 | Table               | One row is                        | A user may                  | Same id sent again                 |
 | ------------------- | --------------------------------- | --------------------------- | ---------------------------------- |
@@ -670,6 +676,33 @@ Rules the sync must follow (PROMPT 021):
 These tables replace the first sketch in PRD section 5 for the data that M6 syncs. The PRD's
 `attempt_answers` is the `answers` column of `attempts`; `user_exams` is reduced to the current exam
 in `profiles`; the other PRD tables come with the features that need them.
+
+## Account and backend client (PROMPT 020)
+
+Only `src/data/backend` talks to Supabase (ESLint, tested):
+
+| File                | Does                                                                     |
+| ------------------- | ------------------------------------------------------------------------ |
+| `config.ts`         | Reads and checks the two public variables; refuses a server key (D65)    |
+| `client.ts`         | Makes the one Supabase client: stored session, 15 s limit per request    |
+| `sessionStorage.ts` | Encrypts the session on the phone (D64)                                  |
+| `accountService.ts` | Guest sign-in, retry, the first `profiles` row, email codes, diagnostics |
+| `authErrors.ts`     | Sorts server errors into the few the screen explains                     |
+| `deviceAccount.ts`  | Connects the service to the phone: SecureStore, AsyncStorage, app state  |
+
+`AppBootstrap` starts the service once the app is ready, so signing in never delays a screen (D4):
+
+1. A stored session is read and shown at once, also offline. Without one the app signs in as a guest.
+2. If the server has no `profiles` row for the user, one is added (field, exam, date, revision 1).
+3. A failure is silent. The next try comes when the app returns to the foreground (30 s, doubling to
+   30 min). Tokens are refreshed only while the app is in the foreground.
+
+The state is `off` (no backend in this build), `signed_out`, `guest` or `email`. Screens read it through
+`useServices().account`; it never holds a token or a full email address.
+
+Saving progress (Settings > Account) adds the email to the same account: `updateUser({ email })` sends a
+6-digit code and `verifyOtp` with type `email_change` confirms it. There are no sign-in links, and the
+client does not read sessions from URLs.
 
 ## Data flows
 
