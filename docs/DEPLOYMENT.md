@@ -31,6 +31,27 @@ Rules:
 - Never edit generated files by hand. They are excluded from Prettier and ESLint on purpose.
 - Never delete or renumber a migration.
 
+## Server database migrations
+
+The server tables are the SQL files in `supabase/migrations`, applied in the order of their names.
+
+1. Add a new file, named with the date and time (`YYYYMMDDHHMMSS_short_description.sql`).
+2. Add or change the tests in `supabase/tests/database`.
+3. Push the branch. The **Database** job in CI applies every migration to an empty database and runs
+   the tests (docs/TESTING.md).
+
+How they reach `examtwin-dev` (PROMPT 020, not done yet): the owner creates the project in US East,
+N. Virginia (A16). The migrations are then applied with `supabase db push`, which runs only the files
+the project does not have yet. That needs an access token and the database password, so it must not
+put either in the repository or a log. PROMPT 020 decides where it runs: it must not be the
+development PC while A11 stands. The settings in `supabase/config.toml` (anonymous sign-ins, email
+codes, email templates) are not part of `db push` and are set on the project separately.
+
+Rules:
+
+- **A migration is never edited after it is merged to `main`.** Fix a mistake with a new migration.
+- Never change a hosted database by hand in the dashboard: the files would no longer match it.
+
 ## Environments (dev, prod)
 
 To be completed in milestone M6 (Backend and auth) and M11 (Staging and beta).

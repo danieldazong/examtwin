@@ -4,13 +4,13 @@ Strategy from decision D9.
 
 ## Layers
 
-| Layer      | Tool                         | Covers                                                     |
-| ---------- | ---------------------------- | ---------------------------------------------------------- |
-| Unit       | Jest (`jest-expo` preset)    | Exam engine (PRD 6.5 cases), data layer, config validation |
-| Component  | React Native Testing Library | Key screens and states (loading, empty, error, offline)    |
-| End to end | Maestro                      | Take an exam, resume after closing, review answers         |
-| Security   | SQL tests in `supabase/`     | RLS policies, entitlements are not writable by the app     |
-| CI         | GitHub Actions (later in M0) | Type check, lint and tests on every push                   |
+| Layer      | Tool                           | Covers                                                     |
+| ---------- | ------------------------------ | ---------------------------------------------------------- |
+| Unit       | Jest (`jest-expo` preset)      | Exam engine (PRD 6.5 cases), data layer, config validation |
+| Component  | React Native Testing Library   | Key screens and states (loading, empty, error, offline)    |
+| End to end | Maestro                        | Take an exam, resume after closing, review answers         |
+| Security   | pgTAP in `supabase/tests` (CI) | RLS policies, entitlements are not writable by the app     |
+| CI         | GitHub Actions (later in M0)   | Type check, lint and tests on every push                   |
 
 ## Rules
 
@@ -46,10 +46,11 @@ Monday at 04:00 UTC, and on demand (**Actions** tab → **CI** → **Run workflo
 cancels an older run on the same branch. It uses Node from `.nvmrc` (26) and read-only
 permissions.
 
-| Job                           | What it runs                                                          | Fails when                                                                                                                              |
-| ----------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck, lint, format, test | `npm ci`, `npm run check`, `npm audit --omit=dev --audit-level=high`  | A type, lint, format or test error, or a high/critical audit finding in runtime dependencies. Accepted moderate findings do not fail CI |
-| Secret scan (gitleaks)        | Official `gitleaks/gitleaks-action` with the full history checked out | gitleaks finds a secret-like string in the commits it scans (see below)                                                                 |
+| Job                              | What it runs                                                          | Fails when                                                                                                                              |
+| -------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck, lint, format, test    | `npm ci`, `npm run check`, `npm audit --omit=dev --audit-level=high`  | A type, lint, format or test error, or a high/critical audit finding in runtime dependencies. Accepted moderate findings do not fail CI |
+| Secret scan (gitleaks)           | Official `gitleaks/gitleaks-action` with the full history checked out | gitleaks finds a secret-like string in the commits it scans (see below)                                                                 |
+| Database (migrations, RLS tests) | `npm ci`, `supabase start`, `supabase db lint`, `supabase test db`    | A migration does not apply, a database function has a warning, or a pgTAP test fails                                                    |
 
 ### What gitleaks scans
 
@@ -119,13 +120,13 @@ Strategy from decision D9.
 
 ## Layers
 
-| Layer      | Tool                         | Covers                                                     |
-| ---------- | ---------------------------- | ---------------------------------------------------------- |
-| Unit       | Jest (`jest-expo` preset)    | Exam engine (PRD 6.5 cases), data layer, config validation |
-| Component  | React Native Testing Library | Key screens and states (loading, empty, error, offline)    |
-| End to end | Maestro                      | Take an exam, resume after closing, review answers         |
-| Security   | SQL tests in `supabase/`     | RLS policies, entitlements are not writable by the app     |
-| CI         | GitHub Actions (later in M0) | Type check, lint and tests on every push                   |
+| Layer      | Tool                           | Covers                                                     |
+| ---------- | ------------------------------ | ---------------------------------------------------------- |
+| Unit       | Jest (`jest-expo` preset)      | Exam engine (PRD 6.5 cases), data layer, config validation |
+| Component  | React Native Testing Library   | Key screens and states (loading, empty, error, offline)    |
+| End to end | Maestro                        | Take an exam, resume after closing, review answers         |
+| Security   | pgTAP in `supabase/tests` (CI) | RLS policies, entitlements are not writable by the app     |
+| CI         | GitHub Actions (later in M0)   | Type check, lint and tests on every push                   |
 
 ## Rules
 
@@ -161,10 +162,11 @@ Monday at 04:00 UTC, and on demand (**Actions** tab → **CI** → **Run workflo
 cancels an older run on the same branch. It uses Node from `.nvmrc` (26) and read-only
 permissions.
 
-| Job                           | What it runs                                                          | Fails when                                                                                                                              |
-| ----------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck, lint, format, test | `npm ci`, `npm run check`, `npm audit --omit=dev --audit-level=high`  | A type, lint, format or test error, or a high/critical audit finding in runtime dependencies. Accepted moderate findings do not fail CI |
-| Secret scan (gitleaks)        | Official `gitleaks/gitleaks-action` with the full history checked out | gitleaks finds a secret-like string in the commits it scans (see below)                                                                 |
+| Job                              | What it runs                                                          | Fails when                                                                                                                              |
+| -------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Typecheck, lint, format, test    | `npm ci`, `npm run check`, `npm audit --omit=dev --audit-level=high`  | A type, lint, format or test error, or a high/critical audit finding in runtime dependencies. Accepted moderate findings do not fail CI |
+| Secret scan (gitleaks)           | Official `gitleaks/gitleaks-action` with the full history checked out | gitleaks finds a secret-like string in the commits it scans (see below)                                                                 |
+| Database (migrations, RLS tests) | `npm ci`, `supabase start`, `supabase db lint`, `supabase test db`    | A migration does not apply, a database function has a warning, or a pgTAP test fails                                                    |
 
 ### What gitleaks scans
 
@@ -598,7 +600,8 @@ Exams completed rows and Home cards (`test/data`, `test/app`).
 M5: practice, the free daily limit and the Question of the Day (PROMPT 015: `test/engine`,
 `test/data`, `test/app`, `src/screens/__tests__`); flashcards (PROMPT 016); progress, mastery,
 the streak and Home's mini bars (PROMPT 017: `src/engine/__tests__`, `test/data`, `test/app`).
-Maestro (moved to M10) and SQL tests are not set up yet.
+M6: the server tables, their access rules and guards (PROMPT 019: `supabase/tests`, CI only).
+Maestro (moved to M10) is not set up yet.
 
 ## Flashcard tests (PROMPT 016)
 
@@ -876,3 +879,35 @@ Bench and report
     bench table above.
 25. If keep-awake (steps 20 to 22) fails, say so: the PROMPT 014 keep-awake record is corrected
     then.
+
+## Server database tests (PROMPT 019)
+
+The tests in `supabase/tests/database` use pgTAP, a test library that runs inside Postgres.
+
+| File                           | Tests | Covers                                                                       |
+| ------------------------------ | ----- | ---------------------------------------------------------------------------- |
+| `01_rights.test.sql`           | 20    | RLS on every table, the exact rights of each role, new tables start closed   |
+| `02_isolation.test.sql`        | 47    | User A cannot read, add, change or delete user B's rows, in any table        |
+| `03_own_rows.test.sql`         | 30    | Anonymous accounts, entitlements, deletion requests, deleting an account     |
+| `04_guards.test.sql`           | 24    | The owner never changes; old revisions are ignored (D61); server times       |
+| `05_logs_and_repeats.test.sql` | 23    | Logs cannot be changed; sending the same id twice is harmless                |
+| `06_constraints.test.sql`      | 47    | Every limit on ids, statuses, times and sizes, and the app's own values pass |
+
+**They run only in CI** (A11): they need Docker, which is not installed on the development PC for
+lack of memory. So `npm run check` does not include them, and a change to `supabase/` is "expected,
+not verified" until the **Database** job is green in the Actions tab. Never run `supabase start`,
+`supabase link` or `supabase db push` on the development PC.
+
+Two small Jest tests do run everywhere: `test/data/serverSchema.test.ts` checks that the statuses,
+ratings and sources the server accepts are the ones the app uses, and `serverConfig.test.ts` checks
+the sign-in settings and that no project or key is committed.
+
+When the Database job fails, open the red step:
+
+- **Start Supabase**: usually a migration with an SQL error (the log names the file), or a failed
+  download. Re-run once for a download problem.
+- **Lint the database functions**: a mistake inside a trigger function.
+- **Run the database tests**: lines starting with `not ok` name the failed rule.
+
+A new table needs: RLS, grants and policies in its migration, its name in `01_rights.test.sql`, and
+isolation tests in `02_isolation.test.sql`. The first test fails until that is done.

@@ -71,6 +71,8 @@ M7 content notes (owner, PROMPT 016 review):
 | 021    | Sync and restore, with the carried outbox revision number (see below)       |
 | 022    | Account deletion and the M6 phone check                                     |
 
+PROMPT 019 is built and waits for review and CI.
+
 Carried into PROMPT 021 (mandatory): outbox rows get a revision number, and `markSent` only succeeds
 when the revision matches, so an unsent newer change is never marked as sent.
 

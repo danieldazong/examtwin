@@ -8,6 +8,19 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Added (PROMPT 019)
+
+- Server tables for synced data (profiles, attempts, practice answers, flashcard reviews, personal
+  cards, entitlements, deletion requests) with Row Level Security, limits and guards. The app does
+  not use them yet.
+- Database tests (pgTAP) and a CI job that runs them.
+- Supabase settings: anonymous sign-ins and 6-digit email codes.
+
+### Changed (PROMPT 019)
+
+- Home shows Today's plan first, or the Continue card while a simulation is in progress. The plan's
+  Question of the Day line is now a link to that card (D60).
+
 ### Added (PROMPT 018)
 
 - Today's plan on Home (F13, D59, provisional): up to 4 items derived each time Home opens

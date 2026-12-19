@@ -4,24 +4,50 @@ Baseline from decision D7 plus the added requirements in 13.1. See also CLAUDE.m
 
 ## Secrets
 
-- Only public keys reach the app, as `EXPO_PUBLIC_` variables: Supabase anon key, RevenueCat public
+- Only public keys reach the app, as `EXPO_PUBLIC_` variables: Supabase publishable key, RevenueCat public
   SDK keys, PostHog key, Sentry DSN. Treat everything in the app bundle as public.
-- The Supabase service role key lives only in edge function secrets. Webhook secrets and
+- The Supabase secret (service role) key lives only in edge function secrets. Webhook secrets and
   RevenueCat secret keys are server-side only.
 - `.env` files, keys and certificates are git-ignored (`.env`, `.env.*` except `.env.example`,
   `*.keystore`, `*.jks`, `*.p8`, `*.p12`, `*.mobileprovision`, `google-services*.json`,
   `GoogleService-Info.plist`). Check `git status` before every commit.
 - No secrets in code, commits, logs or chat.
 
+### Supabase keys
+
+| Key         | Looks like                 | Older name       | Where it may be                                                  |
+| ----------- | -------------------------- | ---------------- | ---------------------------------------------------------------- |
+| Publishable | `sb_publishable_` and more | anon key         | In the app. It is public: RLS decides what a request may do      |
+| Secret      | `sb_secret_` and more      | service role key | Edge function secrets only. Never in the app, the repo, CI, chat |
+
+The secret key skips Row Level Security completely: whoever holds it can read and change every
+user's data. If it ever leaks, replace it in the Supabase dashboard first and investigate second.
+The older names are long tokens starting with `eyJ`; Supabase has announced that they will be
+retired in early 2027, so new projects use the publishable and secret keys. The database password
+and the Supabase access token are secrets too.
+
+No Supabase project is connected yet, and the repository holds no key of either kind. The database
+job in CI makes its own throwaway local keys for each run and prints them in its log; they open
+nothing else.
+
 ## Database and access
 
 - Row Level Security on every table, denying by default.
+- Two locks on every table (PROMPT 019): a grant says which actions a role may do at all, and a
+  policy says on which rows. Supabase's automatic rights for new tables are taken away, so a new
+  table is closed until a migration opens it.
+- Anonymous accounts are signed-in users to the database (role `authenticated`), with the same
+  rules. A request with no account (role `anon`) can do nothing.
+- Logs (`practice_answers`, `flashcard_reviews`) can be added and read, never changed.
+- No user can delete rows. Deleting an account goes through `deletion_requests` and a server job
+  (PROMPT 022). A user can only add their own user id there; the server fills in the rest.
+- A row's `user_id` can never be changed, not even by the server key (a trigger refuses it).
 - Users read and write only their own rows. The app can read `entitlements` but never write it (D2).
 - Book challenge answers never leave the server; checking happens in an edge function with rate
   limits (5 wrong answers per hour per account, one redemption per account).
 - Premium content is delivered only after a server-side access check, by short-lived signed URL
   from a private bucket, and deleted from the phone when access ends (D1).
-- SQL tests verify the RLS rules (see TESTING.md).
+- Database tests verify these rules in CI (see TESTING.md).
 
 ## Input and webhooks
 
@@ -66,4 +92,5 @@ premium content is removed from the phone.
 
 ## Status
 
-M0: no backend, no secrets and no user data exist yet. Threat modelling is scheduled for M10.
+PROMPT 019: the server tables and their rules exist as code. No Supabase project is connected, and no
+secrets or user data exist yet. Threat modelling is scheduled for M10.

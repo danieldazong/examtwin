@@ -1,8 +1,21 @@
 # Development status
 
 - Current milestone: M6 Backend and accounts (PROMPT 019 to 022). PROMPT 019 (Supabase schema, Row
-  Level Security and database tests; Home order D60) is in progress on
-  `prompt-019-supabase-schema`. Owner decisions A11 to A16 are recorded in DECISIONS.md.
+  Level Security and database tests; Home order D60) is built on `prompt-019-supabase-schema` and
+  waits for review and CI. Owner decisions A11 to A16 are recorded in DECISIONS.md.
+- PROMPT 019, what exists: 7 server tables with RLS, grants and guards (`supabase/migrations`), 191
+  database tests (`supabase/tests`), a Database job in CI, and the sign-in settings
+  (`supabase/config.toml`). Nothing connects the app to Supabase; there is no project and no key.
+  - Not verified on Supabase until the owner confirms the Database job is green (A11). Before the
+    push, the migrations and the 191 tests passed on an in-memory Postgres (PGlite, outside the
+    repository) with stand-ins for Supabase's sign-in tables and roles.
+- Open for PROMPT 021 (sync), from PROMPT 019:
+  - `attempts` on the server has no end time, abandoned time or score column. Another phone needs the
+    end time to continue an attempt in progress.
+  - The logs have no "received at" time, so a phone cannot ask for "everything new since last time"
+    without missing answers that another phone sent late.
+- "Report a problem" is planned for M6 in ROADMAP.md but is in none of PROMPT 019 to 022: the owner
+  decides where it goes.
 - M5 Study features (PROMPT 015 to 018) is complete: PROMPT 018 is merged and the owner's M5
   phone check passed on 2026-12-18. The M5 record (branch `prompt-018-m5-record`) was merged to
   `main` by fast-forward at 333553c on 2026-12-19. The owner's words, recorded exactly: "CI green
@@ -183,7 +196,7 @@
 - Next: PROMPT 020 (sign-in), after the PROMPT 019 review. M5 is complete (2026-12-18).
 - Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
   move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
-- Last updated: 2026-12-18
+- Last updated: 2026-12-19
 
 ## State
 

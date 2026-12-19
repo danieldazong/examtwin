@@ -3,24 +3,25 @@
 All decisions below were approved by the owner. Source: PRD section 13 and 13.1. Do not contradict
 them; if one looks wrong, raise it and ask.
 
-| ID           | Date       | Status                               |
-| ------------ | ---------- | ------------------------------------ |
-| D1-D12, 13.1 | 2026-12-11 | Approved                             |
-| A10          | 2026-12-14 | Decided (no cost)                    |
-| A9           | 2026-12-15 | Approved (owner)                     |
-| D13, D14     | 2026-12-14 | Approved                             |
-| D15, D16     | 2026-12-14 | Approved                             |
-| D17, D18     | 2026-12-15 | Approved                             |
-| D19, D20     | 2026-12-15 | Approved                             |
-| D21          | 2026-12-15 | Approved (owner)                     |
-| D22-D25      | 2026-12-15 | Approved                             |
-| D26-D28      | 2026-12-15 | Approved (owner, PROMPT 009.1)       |
-| D29-D31      | 2026-12-16 | Approved (owner, PROMPT 010 review)  |
-| D32          | 2026-12-15 | Approved (owner, during PROMPT 010)  |
-| D33, D34     | 2026-12-17 | Approved (owner, PROMPT 011 review)  |
-| S4           | 2026-12-17 | Approved as provisional (PROMPT 014) |
-| A11-A16      | 2026-12-19 | Approved (owner, PROMPT 019)         |
-| D60          | 2026-12-19 | Approved (owner, PROMPT 019)         |
+| ID           | Date       | Status                                |
+| ------------ | ---------- | ------------------------------------- |
+| D1-D12, 13.1 | 2026-12-11 | Approved                              |
+| A10          | 2026-12-14 | Decided (no cost)                     |
+| A9           | 2026-12-15 | Approved (owner)                      |
+| D13, D14     | 2026-12-14 | Approved                              |
+| D15, D16     | 2026-12-14 | Approved                              |
+| D17, D18     | 2026-12-15 | Approved                              |
+| D19, D20     | 2026-12-15 | Approved                              |
+| D21          | 2026-12-15 | Approved (owner)                      |
+| D22-D25      | 2026-12-15 | Approved                              |
+| D26-D28      | 2026-12-15 | Approved (owner, PROMPT 009.1)        |
+| D29-D31      | 2026-12-16 | Approved (owner, PROMPT 010 review)   |
+| D32          | 2026-12-15 | Approved (owner, during PROMPT 010)   |
+| D33, D34     | 2026-12-17 | Approved (owner, PROMPT 011 review)   |
+| S4           | 2026-12-17 | Approved as provisional (PROMPT 014)  |
+| A11-A16      | 2026-12-19 | Approved (owner, PROMPT 019)          |
+| D60          | 2026-12-19 | Approved (owner, PROMPT 019)          |
+| D61          | 2026-12-19 | Proposed (PROMPT 019), to be reviewed |
 
 ## D1. Only free content ships in the app
 
@@ -1030,6 +1031,9 @@ Flashcards (PROMPT 017, step 1):
 
 ## D59. Today's plan (F13, provisional)
 
+Note (2026-12-19): the plan's place on Home and the wording of its Question of the Day line are now
+set by D60.
+
 - Date: 2026-12-18. Status: Approved by the owner on 2026-12-18 and in the reviewer's review of
   2026-12-19 (done after the merge), still provisional; built in PROMPT 018.
 - Decision: a Home card with up to 4 items, derived each time Home opens from what is stored;
@@ -1153,3 +1157,16 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - Decision: While a simulation is in progress the Continue card is first on Home. Otherwise
   Today's plan is at the top. The plan's Question of the Day line does not depend on where that
   card is: it is a link, "Answer today's Question of the Day", that scrolls to the card.
+
+## D61. An old revision is ignored, not refused
+
+- Date: 2026-12-19. Status: Proposed (PROMPT 019 asked for a choice), to be reviewed.
+- Decision: `attempts` and `profiles` carry a `revision`. An update is stored only when its revision
+  is higher than the stored one. An older or equal one is ignored: no error, no change, and no row
+  comes back.
+- Reason: A phone resends a change when it never got the answer to the first try. That is normal and
+  must not look like a failure, or the row would stay in the outbox and block it. The app can still
+  tell the difference: an ignored update returns no row, and the app then reads the stored one.
+- Consequence for D4: settings no longer use last-write-wins on `updated_at`. The highest revision
+  wins, so a phone with a wrong clock cannot win. `created_at` and `updated_at` on these two tables
+  are always set by the server.

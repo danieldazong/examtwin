@@ -638,6 +638,39 @@ submit / auto-submit -> service builds the result summary (attemptResult.ts)
 The in-progress card and the row labels live in `src/screens/simulationCards.tsx`, shared by Exams
 and Home.
 
+## Backend data model (PROMPT 019)
+
+The server tables are SQL migrations in `supabase/migrations`. The app does not use them yet:
+sign-in comes in PROMPT 020 and sync in PROMPT 021.
+
+| Table               | One row is                        | A user may                  | Same id sent again                 |
+| ------------------- | --------------------------------- | --------------------------- | ---------------------------------- |
+| `profiles`          | the user's field, exam and date   | read, add, change their own | stored if the revision is newer    |
+| `attempts`          | one simulation attempt            | read, add, change their own | stored if the revision is newer    |
+| `practice_answers`  | one checked practice answer       | read, add their own         | ignored (`on conflict do nothing`) |
+| `flashcard_reviews` | one rating of one card            | read, add their own         | ignored                            |
+| `personal_cards`    | one question added to My cards    | read, add, change their own | ignored                            |
+| `entitlements`      | one right to premium content      | read their own              | not writable (D2)                  |
+| `deletion_requests` | one request to delete the account | read, add their own         | ignored                            |
+
+Every row belongs to an `auth.users` row and is deleted with it. Nobody but the server can delete a
+row. Removing a personal card sets `deleted_at`, so the removal reaches the other phones.
+
+Rules the sync must follow (PROMPT 021):
+
+- Ids are made on the phone (UUIDs), so a repeated send is harmless.
+- An update of `attempts` or `profiles` sends a higher `revision`. If no row comes back, the server
+  already had that revision or a newer one: read it (D61).
+- The app stores an option as an index from 0 and a time as epoch milliseconds. The server stores an
+  option letter (0 is `A`) and a timestamp.
+- Two phones may add the same question to My cards while offline. Both rows are kept on the server;
+  the app shows one.
+- A time more than one day ahead of the server is refused. The outbox must not retry that for ever.
+
+These tables replace the first sketch in PRD section 5 for the data that M6 syncs. The PRD's
+`attempt_answers` is the `answers` column of `attempts`; `user_exams` is reduced to the current exam
+in `profiles`; the other PRD tables come with the features that need them.
+
 ## Data flows
 
 ### Free content
@@ -663,7 +696,7 @@ and Home.
 2. The same write adds a row to the local outbox with a client-generated UUID.
 3. A background worker sends outbox rows every 15 seconds and on submit, using idempotent upserts.
    Offline, rows wait in the queue and are sent when the connection returns.
-4. Answers are append-only. Settings use last-write-wins on `updated_at`.
+4. Answers are append-only. Attempts and the profile use a revision number: the highest wins (D61).
 5. After submit the attempt is locked. Any in-progress attempt past `ends_at` is auto-submitted on
    next open.
 
