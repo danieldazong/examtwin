@@ -64,14 +64,14 @@ M7 content notes (owner, PROMPT 016 review):
 
 ## M6 Backend and accounts: prompts
 
-| Prompt | Scope                                                                       |
-| ------ | --------------------------------------------------------------------------- |
-| 019    | Supabase schema, Row Level Security, database tests in CI; Home order (D60) |
-| 020    | Sign-in: anonymous accounts and email one-time code (A13)                   |
-| 021    | Sync and restore, with the carried outbox revision number (see below)       |
-| 022    | Account deletion and the M6 phone check                                     |
+| Prompt | Scope                                                                                                       |
+| ------ | ----------------------------------------------------------------------------------------------------------- |
+| 019    | Supabase schema, Row Level Security, database tests in CI; Home order (D60)                                 |
+| 020    | Guest sign-in, saving progress with an email code, backend diagnostics (A13)                                |
+| 021    | Sync and restore (D61 to D63), signing in on another phone, signing out, the carried outbox revision number |
+| 022    | Account deletion, Report a problem and the M6 phone check                                                   |
 
-PROMPT 019 is built and waits for review and CI.
+PROMPT 019 is merged (662aa20).
 
 Carried into PROMPT 021 (mandatory): outbox rows get a revision number, and `markSent` only succeeds
 when the revision matches, so an unsent newer change is never marked as sent.
@@ -85,7 +85,7 @@ M10 (owner decision, 2026-12-17); M4 closes with a full-journey Jest test.
 
 - M5: Practise this domain, Practise weakest subtopic, Retake wrong answers, Add to flashcards,
   per-domain mini bars on the Home readiness card.
-- M6: Report a problem.
+- M6 (PROMPT 022): Report a problem: an insert-only table with a daily limit per user.
 - M7: source link in answer review; the D43 release-to-release content check and the answer
   review notice when a question changed after the attempt.
 - M8: Home upsell card for free users, with the real paywall.

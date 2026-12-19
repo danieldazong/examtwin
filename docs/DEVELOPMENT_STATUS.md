@@ -1,21 +1,23 @@
 # Development status
 
-- Current milestone: M6 Backend and accounts (PROMPT 019 to 022). PROMPT 019 (Supabase schema, Row
-  Level Security and database tests; Home order D60) is built on `prompt-019-supabase-schema` and
-  waits for review and CI. Owner decisions A11 to A16 are recorded in DECISIONS.md.
-- PROMPT 019, what exists: 7 server tables with RLS, grants and guards (`supabase/migrations`), 191
-  database tests (`supabase/tests`), a Database job in CI, and the sign-in settings
-  (`supabase/config.toml`). Nothing connects the app to Supabase; there is no project and no key.
-  - Not verified on Supabase until the owner confirms the Database job is green (A11). Before the
-    push, the migrations and the 191 tests passed on an in-memory Postgres (PGlite, outside the
-    repository) with stand-ins for Supabase's sign-in tables and roles.
-- Open for PROMPT 021 (sync), from PROMPT 019:
-  - `attempts` on the server has no end time, abandoned time or score column. Another phone needs the
-    end time to continue an attempt in progress.
-  - The logs have no "received at" time, so a phone cannot ask for "everything new since last time"
-    without missing answers that another phone sent late.
-- "Report a problem" is planned for M6 in ROADMAP.md but is in none of PROMPT 019 to 022: the owner
-  decides where it goes.
+- Current milestone: M6 Backend and accounts (PROMPT 019 to 022). PROMPT 020 (guest sign-in, saving
+  progress with an email, backend diagnostics) is in progress on `prompt-020-sign-in`.
+- PROMPT 019 (server schema, RLS, database tests, Home order) was approved by the reviewer and merged
+  to `main` by fast-forward at 662aa20 on 2026-12-19.
+  - CI, as the owner stated: "CI on 662aa20: GREEN. All three jobs passed, including Database with 191
+    tests passing."
+  - `npm run check` on main before the push: exit 0, 1,501 tests in 89 suites (Jest 165 s).
+  - D61 approved, with a condition for PROMPT 021 (see DECISIONS.md).
+  - Deviations approved: `config.toml` kept; email confirmation on; rules and tests in one commit;
+    Home order Continue, Today's plan, Question of the Day, readiness; the highest revision wins
+    instead of the newest `updated_at`.
+- Owner setup before PROMPT 020, confirmed by the owner with "All six lines: YES": `examtwin-dev`
+  exists in East US; the migrations are pushed and the 7 tables visible; anonymous sign-ins, the Email
+  provider and Confirm email are on; `.env` exists and git does not list it; A17 approved; A11 changed
+  to allow `supabase link` and `db push` on the PC for `examtwin-dev`.
+- Moved by the owner: "Report a problem" to PROMPT 022 (an insert-only table with a daily limit per
+  user); signing in to an existing account on another phone, and signing out, to PROMPT 021 (they
+  depend on the rules for local data on restore).
 - M5 Study features (PROMPT 015 to 018) is complete: PROMPT 018 is merged and the owner's M5
   phone check passed on 2026-12-18. The M5 record (branch `prompt-018-m5-record`) was merged to
   `main` by fast-forward at 333553c on 2026-12-19. The owner's words, recorded exactly: "CI green

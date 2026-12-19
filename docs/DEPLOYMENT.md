@@ -40,11 +40,11 @@ The server tables are the SQL files in `supabase/migrations`, applied in the ord
 3. Push the branch. The **Database** job in CI applies every migration to an empty database and runs
    the tests (docs/TESTING.md).
 
-How they reach `examtwin-dev` (PROMPT 020, not done yet): the owner creates the project in US East,
+How they reach `examtwin-dev` (first done by the owner on 2026-12-19): the owner creates the project in US East,
 N. Virginia (A16). The migrations are then applied with `supabase db push`, which runs only the files
 the project does not have yet. That needs an access token and the database password, so it must not
-put either in the repository or a log. PROMPT 020 decides where it runs: it must not be the
-development PC while A11 stands. The settings in `supabase/config.toml` (anonymous sign-ins, email
+put either in the repository or a log. The owner runs it on the development PC (A11, changed on
+2026-12-19), always with `--remote`. The settings in `supabase/config.toml` (anonymous sign-ins, email
 codes, email templates) are not part of `db push` and are set on the project separately.
 
 Rules:

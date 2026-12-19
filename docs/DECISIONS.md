@@ -3,25 +3,27 @@
 All decisions below were approved by the owner. Source: PRD section 13 and 13.1. Do not contradict
 them; if one looks wrong, raise it and ask.
 
-| ID           | Date       | Status                                |
-| ------------ | ---------- | ------------------------------------- |
-| D1-D12, 13.1 | 2026-12-11 | Approved                              |
-| A10          | 2026-12-14 | Decided (no cost)                     |
-| A9           | 2026-12-15 | Approved (owner)                      |
-| D13, D14     | 2026-12-14 | Approved                              |
-| D15, D16     | 2026-12-14 | Approved                              |
-| D17, D18     | 2026-12-15 | Approved                              |
-| D19, D20     | 2026-12-15 | Approved                              |
-| D21          | 2026-12-15 | Approved (owner)                      |
-| D22-D25      | 2026-12-15 | Approved                              |
-| D26-D28      | 2026-12-15 | Approved (owner, PROMPT 009.1)        |
-| D29-D31      | 2026-12-16 | Approved (owner, PROMPT 010 review)   |
-| D32          | 2026-12-15 | Approved (owner, during PROMPT 010)   |
-| D33, D34     | 2026-12-17 | Approved (owner, PROMPT 011 review)   |
-| S4           | 2026-12-17 | Approved as provisional (PROMPT 014)  |
-| A11-A16      | 2026-12-19 | Approved (owner, PROMPT 019)          |
-| D60          | 2026-12-19 | Approved (owner, PROMPT 019)          |
-| D61          | 2026-12-19 | Proposed (PROMPT 019), to be reviewed |
+| ID           | Date       | Status                                        |
+| ------------ | ---------- | --------------------------------------------- |
+| D1-D12, 13.1 | 2026-12-11 | Approved                                      |
+| A10          | 2026-12-14 | Decided (no cost)                             |
+| A9           | 2026-12-15 | Approved (owner)                              |
+| D13, D14     | 2026-12-14 | Approved                                      |
+| D15, D16     | 2026-12-14 | Approved                                      |
+| D17, D18     | 2026-12-15 | Approved                                      |
+| D19, D20     | 2026-12-15 | Approved                                      |
+| D21          | 2026-12-15 | Approved (owner)                              |
+| D22-D25      | 2026-12-15 | Approved                                      |
+| D26-D28      | 2026-12-15 | Approved (owner, PROMPT 009.1)                |
+| D29-D31      | 2026-12-16 | Approved (owner, PROMPT 010 review)           |
+| D32          | 2026-12-15 | Approved (owner, during PROMPT 010)           |
+| D33, D34     | 2026-12-17 | Approved (owner, PROMPT 011 review)           |
+| S4           | 2026-12-17 | Approved as provisional (PROMPT 014)          |
+| A11-A16      | 2026-12-19 | Approved (owner, PROMPT 019)                  |
+| D60          | 2026-12-19 | Approved (owner, PROMPT 019)                  |
+| D61          | 2026-12-19 | Approved with a condition (PROMPT 019 review) |
+| D62, D63     | 2026-12-19 | Approved (owner, PROMPT 020)                  |
+| A17          | 2026-12-19 | Approved (owner, PROMPT 020)                  |
 
 ## D1. Only free content ships in the app
 
@@ -1118,6 +1120,9 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - Reason: The PC has 7.9 GB of RAM and already runs short during the app's own checks.
 - Consequence: database work is "expected, not verified" in a report until the owner confirms the
   CI job is green.
+- Change (owner, 2026-12-19, before PROMPT 020): `supabase link` and `supabase db push` are allowed on
+  the development PC, for `examtwin-dev` only. They need no Docker. `supabase start` is still never run
+  there. Hosted commands need `--remote`: without it, CLI 3 targets a local database.
 
 ## A12. Sync writes tables directly, protected by RLS
 
@@ -1160,7 +1165,9 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## D61. An old revision is ignored, not refused
 
-- Date: 2026-12-19. Status: Proposed (PROMPT 019 asked for a choice), to be reviewed.
+- Date: 2026-12-19. Status: Approved in the PROMPT 019 review, with a condition for PROMPT 021: when
+  an update is ignored (no row comes back), the app fetches the server copy and reconciles. It never
+  assumes its own copy won.
 - Decision: `attempts` and `profiles` carry a `revision`. An update is stored only when its revision
   is higher than the stored one. An older or equal one is ignored: no error, no change, and no row
   comes back.
@@ -1170,3 +1177,26 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - Consequence for D4: settings no longer use last-write-wins on `updated_at`. The highest revision
   wins, so a phone with a wrong clock cannot win. `created_at` and `updated_at` on these two tables
   are always set by the server.
+
+## D62. Only finished simulations sync in v1
+
+- Date: 2026-12-19. Status: Approved (owner, PROMPT 020); built in PROMPT 021.
+- Decision: A simulation syncs once it is submitted, expired or abandoned. A running exam cannot be
+  continued on another phone. PROMPT 021 adds an `ended_at` column for abandoned attempts (a new
+  migration that only adds). The score stays inside `result`.
+- Reason: Two phones answering the same timed exam would need rules nobody has asked for.
+
+## D63. The server records when a log row arrived
+
+- Date: 2026-12-19. Status: Approved (owner, PROMPT 020); built in PROMPT 021.
+- Decision: `practice_answers` and `flashcard_reviews` get `received_at`, set by the server (default
+  `now()`) and never by the app. A phone asks for rows by `received_at`, starting a few minutes before
+  its last pull; ids remove the duplicates.
+- Reason: Asking by answer time would miss answers that another phone gave offline and sent late.
+
+## A17. expo-crypto and aes-js for the encrypted session
+
+- Date: 2026-12-19. Status: Approved (owner, PROMPT 020).
+- Decision: The sign-in session is encrypted on the phone with `aes-js`, using a key made by
+  `expo-crypto` and kept in the phone's secure storage.
+- Reason: A session is larger than the secure storage should hold, so only its key goes there.

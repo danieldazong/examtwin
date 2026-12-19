@@ -895,8 +895,8 @@ The tests in `supabase/tests/database` use pgTAP, a test library that runs insid
 
 **They run only in CI** (A11): they need Docker, which is not installed on the development PC for
 lack of memory. So `npm run check` does not include them, and a change to `supabase/` is "expected,
-not verified" until the **Database** job is green in the Actions tab. Never run `supabase start`,
-`supabase link` or `supabase db push` on the development PC.
+not verified" until the **Database** job is green in the Actions tab. Never run `supabase start`
+on the development PC.
 
 Two small Jest tests do run everywhere: `test/data/serverSchema.test.ts` checks that the statuses,
 ratings and sources the server accepts are the ones the app uses, and `serverConfig.test.ts` checks
