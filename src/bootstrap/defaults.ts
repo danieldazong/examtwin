@@ -6,6 +6,7 @@ import { runDeviceDiagnostics } from '@/data/deviceDiagnostics';
 import { uuidGenerator } from '@/data/ids';
 import { freeFormsOnlyPolicy } from '@/data/services/accessPolicy';
 import { systemClock } from '@/lib/clock';
+import { log } from '@/lib/log';
 
 import type { BootstrapDeps } from './bootstrap';
 import type { AppInfo } from './services';
@@ -28,6 +29,6 @@ export function createDefaultBootstrapDeps(): BootstrapDeps {
     accessPolicy: freeFormsOnlyPolicy,
     appInfo: readAppInfo(),
     isDev: __DEV__,
-    logDev: (message) => console.warn(message),
+    logDev: (message) => log.warn(message),
   };
 }

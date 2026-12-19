@@ -87,7 +87,8 @@
     ],
     "setupFilesAfterEnv": [
       "<rootDir>/test/setup/consoleGuard.ts",
-      "<rootDir>/test/setup/keepAwakeMock.ts"
+      "<rootDir>/test/setup/keepAwakeMock.ts",
+      "<rootDir>/test/setup/noNetwork.ts"
     ]
   }
 }

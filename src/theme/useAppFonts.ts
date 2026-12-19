@@ -1,6 +1,8 @@
 import { useFonts } from 'expo-font';
 import { useEffect, useState } from 'react';
 
+import { log } from '@/lib/log';
+
 import { fontAssets } from './fonts';
 
 /** After this long the app starts with system fonts rather than wait any longer. */
@@ -23,7 +25,7 @@ export function useAppFonts(timeoutMs = FONT_LOAD_TIMEOUT_MS): FontStatus {
   }, [loaded, error, timeoutMs]);
 
   useEffect(() => {
-    if (error !== null) console.warn('[fonts] bundled fonts failed to load; using system fonts');
+    if (error !== null) log.warn('[fonts] bundled fonts failed to load; using system fonts');
   }, [error]);
 
   if (loaded) return 'loaded';

@@ -1,0 +1,515 @@
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+
+import {
+  CODE_LIFETIME_MS,
+  createAccountService,
+  RESEND_COOLDOWN_MS,
+  RETRY_BASE_MS,
+  RETRY_MAX_MS,
+  type AccountService,
+  type AccountState,
+  type ProfileSeed,
+} from '@/data/backend/accountService';
+import { createBackendClient, SESSION_STORAGE_KEY } from '@/data/backend/client';
+import type { BackendConfig } from '@/data/backend/config';
+
+import { authError, createFakeServer, FAKE_KEY, FAKE_URL } from './fakeServer';
+import { memoryPhone } from './memoryStores';
+
+/*
+ * The real service and the real Supabase library, against a fake server and a fake phone
+ * (memory stores, a clock and an app state the test controls).
+ */
+
+const SIGNUP = 'POST /auth/v1/signup';
+const UPDATE_USER = 'PUT /auth/v1/user';
+const VERIFY = 'POST /auth/v1/verify';
+const READ_PROFILE = 'GET /rest/v1/profiles';
+const WRITE_PROFILE = 'POST /rest/v1/profiles';
+
+const USER_1 = '11111111-1111-4111-8111-111111111111';
+const SEED: ProfileSeed = { fieldId: 'fakefield', currentExamId: 'fake', examDate: '2027-03-01' };
+const ON: BackendConfig = { kind: 'on', url: FAKE_URL, publishableKey: FAKE_KEY };
+
+const stops: (() => void)[] = [];
+let logged: jest.SpiedFunction<typeof console.log>;
+
+beforeEach(() => {
+  logged = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+});
+afterEach(() => {
+  for (const stop of stops.splice(0)) stop();
+  expect(logged).not.toHaveBeenCalled();
+  logged.mockRestore();
+});
+
+/** Lets every waiting promise finish (no timers are involved in a fake request). */
+const settle = async () => {
+  for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+};
+
+function setUp(options: { phone?: ReturnType<typeof memoryPhone>; config?: BackendConfig } = {}) {
+  const phone = options.phone ?? memoryPhone();
+  const server = createFakeServer();
+  let now = 1_800_000_000_000;
+  let active = true;
+  const watchers = new Set<(active: boolean) => void>();
+  const open = (): AccountService =>
+    createAccountService({
+      config: options.config ?? ON,
+      storage: phone.open(),
+      fetch: server.fetch,
+      clock: () => now,
+      appState: {
+        isActive: () => active,
+        subscribe(onChange) {
+          watchers.add(onChange);
+          return () => {
+            watchers.delete(onChange);
+          };
+        },
+      },
+    });
+  return {
+    phone,
+    server,
+    watchers,
+    open,
+    account: open(),
+    advance(ms: number) {
+      now += ms;
+    },
+    now: () => now,
+    async setActive(value: boolean) {
+      active = value;
+      for (const watcher of [...watchers]) watcher(value);
+      await settle();
+    },
+  };
+}
+
+async function started(account: AccountService, seed: () => ProfileSeed = () => SEED) {
+  const stop = account.start(seed);
+  stops.push(stop);
+  await settle();
+  return stop;
+}
+
+describe('guest sign-in (D3)', () => {
+  it('signs in as a guest in the background and tells its listeners', async () => {
+    const { account, server } = setUp();
+    const seen: AccountState[] = [];
+    account.subscribe(() => seen.push(account.getState()));
+    const stop = account.start(() => SEED);
+    stops.push(stop);
+    // start returns at once: nothing has been waited for.
+    expect(account.getState()).toEqual({ kind: 'signed_out' });
+    await settle();
+    expect(account.getState()).toEqual({ kind: 'guest', userId: USER_1 });
+    expect(seen).toEqual([{ kind: 'guest', userId: USER_1 }]);
+    expect(server.count(SIGNUP)).toBe(1);
+  });
+
+  it('adds the profile row: user id, field, exam, date and revision 1, and nothing else', async () => {
+    const { account, server } = setUp();
+    await started(account);
+    expect(server.count(WRITE_PROFILE)).toBe(1);
+    const write = server.last(WRITE_PROFILE);
+    expect(write?.body).toEqual({
+      id: USER_1,
+      field_id: 'fakefield',
+      current_exam_id: 'fake',
+      exam_date: '2027-03-01',
+      revision: 1,
+    });
+    expect(write?.path).toContain('on_conflict=id');
+    expect(write?.headers.get('prefer')).toContain('resolution=ignore-duplicates');
+  });
+
+  it('sends empty values when no exam is chosen yet', async () => {
+    const { account, server } = setUp();
+    await started(account, () => ({ fieldId: 'fakefield', currentExamId: null, examDate: null }));
+    expect(server.last(WRITE_PROFILE)?.body).toMatchObject({
+      current_exam_id: null,
+      exam_date: null,
+    });
+  });
+
+  it('talks only to the configured address', async () => {
+    const { account, server } = setUp();
+    await started(account);
+    await account.sendEmailCode('dana@example.com');
+    await account.diagnostics();
+    expect(server.requests.length).toBeGreaterThan(3);
+    expect(new Set(server.requests.map((r) => r.origin))).toEqual(new Set([FAKE_URL]));
+  });
+
+  it('keeps the same guest when the app is opened again, and writes no second profile', async () => {
+    const { account, open, server } = setUp();
+    (await started(account))();
+    const again = open();
+    await started(again);
+    expect(again.getState()).toEqual({ kind: 'guest', userId: USER_1 });
+    expect(server.count(SIGNUP)).toBe(1);
+    expect(server.count(WRITE_PROFILE)).toBe(1);
+  });
+
+  it('keeps the stored session encrypted on the phone', async () => {
+    const { account, phone } = setUp();
+    await started(account);
+    expect(phone.plain.values.get(SESSION_STORAGE_KEY)).toMatch(/^v1:/);
+    const stored = [...phone.plain.values.values(), ...phone.secure.values.values()].join(' ');
+    expect(stored).not.toMatch(/secret|eyJ|refresh|11111111-1111/);
+  });
+
+  it('does nothing at all without a backend', async () => {
+    const { account, server, watchers, phone } = setUp({
+      config: { kind: 'off', reason: 'not_configured' },
+    });
+    await started(account);
+    expect(account.getState()).toEqual({ kind: 'off', reason: 'not_configured' });
+    expect(await account.sendEmailCode('dana@example.com')).toEqual({ ok: false, code: 'off' });
+    expect(await account.verifyEmailCode('dana@example.com', '123456')).toEqual({
+      ok: false,
+      code: 'off',
+    });
+    expect(server.requests).toEqual([]);
+    expect(watchers.size).toBe(0);
+    expect(phone.secure.values.size).toBe(0);
+  });
+});
+
+describe('offline and failing (D4)', () => {
+  it('stays quiet offline and tries again in the foreground, after the waiting time', async () => {
+    const { account, server, setActive, advance } = setUp();
+    server.setOffline(true);
+    await started(account);
+    expect(account.getState()).toEqual({ kind: 'signed_out' });
+    const tries = server.count(SIGNUP);
+    expect(tries).toBe(1);
+
+    server.setOffline(false);
+    await setActive(false);
+    advance(RETRY_BASE_MS - 1);
+    await setActive(true);
+    expect(server.count(SIGNUP)).toBe(tries);
+
+    await setActive(false);
+    advance(1);
+    await setActive(true);
+    expect(account.getState()).toEqual({ kind: 'guest', userId: USER_1 });
+  });
+
+  it('waits twice as long after each failure, up to the limit', async () => {
+    const { account, server, setActive, advance } = setUp();
+    server.setOffline(true);
+    await started(account);
+    let wait = RETRY_BASE_MS;
+    for (let failure = 1; failure <= 9; failure += 1) {
+      const before = server.count(SIGNUP);
+      advance(wait - 1);
+      await setActive(true);
+      expect(server.count(SIGNUP)).toBe(before);
+      advance(1);
+      await setActive(true);
+      expect(server.count(SIGNUP)).toBe(before + 1);
+      wait = Math.min(wait * 2, RETRY_MAX_MS);
+    }
+    expect(wait).toBe(RETRY_MAX_MS);
+  });
+
+  it('is a guest at once when opened offline later, and never becomes a new one', async () => {
+    const { account, open, server } = setUp();
+    (await started(account))();
+    server.setOffline(true);
+    const again = open();
+    await started(again);
+    expect(again.getState()).toEqual({ kind: 'guest', userId: USER_1 });
+    expect(server.count(SIGNUP)).toBe(1);
+  });
+
+  it('keeps an expired session while offline instead of making a new guest', async () => {
+    const { account, open, server, phone } = setUp();
+    (await started(account))();
+    const storage = phone.open();
+    const session = JSON.parse((await storage.getItem(SESSION_STORAGE_KEY)) ?? '{}') as object;
+    await storage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ ...session, expires_at: 1000 }));
+    server.setOffline(true);
+    const again = open();
+    await started(again);
+    expect(again.getState()).toEqual({ kind: 'guest', userId: USER_1 });
+    expect(server.count(SIGNUP)).toBe(1);
+    expect(await storage.getItem(SESSION_STORAGE_KEY)).toContain(USER_1);
+    // The library keeps trying for a while; once the phone is online the same session goes on.
+    server.setOffline(false);
+    while (server.count(READ_PROFILE) < 2) await settle();
+    await settle();
+    expect(again.getState()).toEqual({ kind: 'guest', userId: USER_1 });
+    expect(server.count(SIGNUP)).toBe(1);
+  }, 60_000);
+
+  it('makes no new guest while the phone cannot read its storage', async () => {
+    const { account, open, server, phone, advance, setActive } = setUp();
+    (await started(account))();
+    phone.secure.setFailing(true);
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const again = open();
+    await started(again);
+    expect(again.getState()).toEqual({ kind: 'signed_out' });
+    phone.secure.setFailing(false);
+    advance(RETRY_BASE_MS);
+    await setActive(true);
+    expect(again.getState()).toEqual({ kind: 'guest', userId: USER_1 });
+    expect(server.count(SIGNUP)).toBe(1);
+    // The library may report the storage error; it must not carry the session.
+    expect(JSON.stringify(errors.mock.calls)).not.toMatch(/secret|eyJ|1111-4111/);
+    errors.mockRestore();
+  });
+
+  it('tries the profile row again later, without a second guest', async () => {
+    const { account, server, advance, setActive } = setUp();
+    server.override(WRITE_PROFILE, { status: 500, body: { message: 'down' } });
+    await started(account);
+    expect(account.getState().kind).toBe('guest');
+    expect(server.profiles.size).toBe(0);
+    server.override(WRITE_PROFILE, null);
+    advance(RETRY_BASE_MS);
+    await setActive(true);
+    expect(server.profiles.size).toBe(1);
+    expect(server.count(SIGNUP)).toBe(1);
+    // Done: coming back to the foreground asks for nothing more.
+    const reads = server.count(READ_PROFILE);
+    advance(RETRY_MAX_MS);
+    await setActive(true);
+    expect(server.count(READ_PROFILE)).toBe(reads);
+  });
+});
+
+describe('automatic refresh', () => {
+  it('starts in the foreground, stops in the background, and stops with the app', async () => {
+    const probe = createBackendClient({
+      url: FAKE_URL,
+      publishableKey: FAKE_KEY,
+      storage: memoryPhone().open(),
+      fetch: createFakeServer().fetch,
+      clock: () => 0,
+      onContact: () => undefined,
+    });
+    // Every client shares this class, so the service's own client is watched too.
+    const auth = Object.getPrototypeOf(Object.getPrototypeOf(probe.auth)) as typeof probe.auth;
+    await probe.auth.getSession();
+    await probe.auth.stopAutoRefresh();
+    const begin = jest.spyOn(auth, 'startAutoRefresh');
+    const end = jest.spyOn(auth, 'stopAutoRefresh');
+
+    const { account, setActive, watchers } = setUp();
+    const stop = await started(account);
+    expect(begin).toHaveBeenCalled();
+    // Starting also stops an earlier timer, so only the last call counts from here on.
+    begin.mockClear();
+    end.mockClear();
+    await setActive(false);
+    expect(begin).not.toHaveBeenCalled();
+    expect(end).toHaveBeenCalledTimes(1);
+    await setActive(true);
+    expect(begin).toHaveBeenCalledTimes(1);
+    end.mockClear();
+    stop();
+    expect(end).toHaveBeenCalledTimes(1);
+    expect(begin).toHaveBeenCalledTimes(1);
+    expect(watchers.size).toBe(0);
+    begin.mockRestore();
+    end.mockRestore();
+  });
+});
+
+describe('saving progress with an email', () => {
+  it('links the email to the same account with a 6-digit code', async () => {
+    const { account, server } = setUp();
+    await started(account);
+    expect(await account.sendEmailCode('  Dana@Example.com ')).toEqual({ ok: true });
+    expect(server.last(UPDATE_USER)?.body).toMatchObject({ email: 'dana@example.com' });
+    // Still a guest until the code is confirmed.
+    expect(account.getState().kind).toBe('guest');
+
+    expect(await account.verifyEmailCode('Dana@Example.com', ' 123456 ')).toEqual({ ok: true });
+    expect(server.last(VERIFY)?.body).toMatchObject({
+      email: 'dana@example.com',
+      token: '123456',
+      type: 'email_change',
+    });
+    expect(account.getState()).toEqual({
+      kind: 'email',
+      userId: USER_1,
+      maskedEmail: 'd***@example.com',
+    });
+    expect(server.count(SIGNUP)).toBe(1);
+  });
+
+  it('is still signed in with the email after the app is opened again', async () => {
+    const { account, open } = setUp();
+    const stop = await started(account);
+    await account.sendEmailCode('dana@example.com');
+    await account.verifyEmailCode('dana@example.com', '123456');
+    stop();
+    const again = open();
+    await started(again);
+    expect(again.getState()).toMatchObject({ kind: 'email', maskedEmail: 'd***@example.com' });
+  });
+
+  it.each(['', 'dana', 'dana@', 'dana@example', `${'a'.repeat(250)}@example.com`])(
+    'refuses the address "%s" without asking the server',
+    async (email) => {
+      const { account, server } = setUp();
+      await started(account);
+      expect(await account.sendEmailCode(email)).toEqual({ ok: false, code: 'invalid_email' });
+      expect(server.count(UPDATE_USER)).toBe(0);
+    },
+  );
+
+  it.each([
+    ['email_exists', 422, 'email_exists'],
+    ['email_address_invalid', 400, 'invalid_email'],
+    ['email_address_not_authorized', 400, 'email_not_allowed'],
+    ['over_email_send_rate_limit', 429, 'too_many'],
+    ['something_new', 429, 'too_many'],
+    ['something_new', 400, 'unknown'],
+  ] as const)('turns the server error %s (%d) into %s', async (code, status, expected) => {
+    const { account, server } = setUp();
+    await started(account);
+    server.override(UPDATE_USER, authError(status, code));
+    expect(await account.sendEmailCode('dana@example.com')).toEqual({ ok: false, code: expected });
+    expect(account.getState().kind).toBe('guest');
+  });
+
+  it('waits 60 seconds before another code may be sent', async () => {
+    const { account, server, advance, now } = setUp();
+    await started(account);
+    expect(account.resendAllowedAt()).toBeNull();
+    await account.sendEmailCode('dana@example.com');
+    expect(account.resendAllowedAt()).toBe(now() + RESEND_COOLDOWN_MS);
+    advance(RESEND_COOLDOWN_MS - 1);
+    expect(await account.sendEmailCode('dana@example.com')).toEqual({
+      ok: false,
+      code: 'cooldown',
+    });
+    expect(server.count(UPDATE_USER)).toBe(1);
+    advance(1);
+    expect(account.resendAllowedAt()).toBeNull();
+    expect(await account.sendEmailCode('dana@example.com')).toEqual({ ok: true });
+    expect(server.count(UPDATE_USER)).toBe(2);
+  });
+
+  it('tells a wrong code from an old one, and lets the user try again', async () => {
+    const { account, advance } = setUp();
+    await started(account);
+    await account.sendEmailCode('dana@example.com');
+    const wrong = () => account.verifyEmailCode('dana@example.com', '000000');
+    expect(await wrong()).toEqual({ ok: false, code: 'wrong_code' });
+    advance(CODE_LIFETIME_MS);
+    expect(await wrong()).toEqual({ ok: false, code: 'expired_code' });
+    expect(account.getState().kind).toBe('guest');
+  });
+
+  it.each(['', '12345', '1234567', 'abcdef'])(
+    'refuses the code "%s" without asking the server',
+    async (code) => {
+      const { account, server } = setUp();
+      await started(account);
+      expect(await account.verifyEmailCode('dana@example.com', code)).toEqual({
+        ok: false,
+        code: 'wrong_code',
+      });
+      expect(server.count(VERIFY)).toBe(0);
+    },
+  );
+
+  it('says so after too many wrong codes', async () => {
+    const { account, server } = setUp();
+    await started(account);
+    server.override(VERIFY, authError(429, 'over_request_rate_limit'));
+    expect(await account.verifyEmailCode('dana@example.com', '000000')).toEqual({
+      ok: false,
+      code: 'too_many',
+    });
+  });
+
+  it('reports no connection when sending and when confirming', async () => {
+    const { account, server } = setUp();
+    await started(account);
+    server.setOffline(true);
+    const offline = { ok: false, code: 'offline' };
+    expect(await account.sendEmailCode('dana@example.com')).toEqual(offline);
+    // A failed try does not start the 60 seconds.
+    expect(account.resendAllowedAt()).toBeNull();
+    expect(await account.verifyEmailCode('dana@example.com', '123456')).toEqual(offline);
+  });
+
+  it('signs in first when the phone was offline at start, without waiting for the next try', async () => {
+    const { account, server } = setUp();
+    server.setOffline(true);
+    await started(account);
+    expect(await account.sendEmailCode('dana@example.com')).toEqual({ ok: false, code: 'offline' });
+    server.setOffline(false);
+    expect(await account.sendEmailCode('dana@example.com')).toEqual({ ok: true });
+    expect(account.getState().kind).toBe('guest');
+  });
+});
+
+describe('diagnostics', () => {
+  it('reports a guest: 8 characters of the id, the last contact and the profile row', async () => {
+    const { account, now } = setUp();
+    await started(account);
+    const result = await account.diagnostics();
+    expect(result).toEqual({
+      offReason: null,
+      keySafe: true,
+      session: 'guest',
+      userIdStart: '11111111',
+      lastContactAt: now(),
+      profileReadable: true,
+    });
+    expect(JSON.stringify(result)).not.toMatch(/eyJ|secret|sb_publishable|1111-4111/);
+  });
+
+  it('reports an email session without the address', async () => {
+    const { account } = setUp();
+    await started(account);
+    await account.sendEmailCode('dana@example.com');
+    await account.verifyEmailCode('dana@example.com', '123456');
+    const result = await account.diagnostics();
+    expect(result.session).toBe('email');
+    expect(JSON.stringify(result)).not.toContain('example.com');
+  });
+
+  it('reports no contact and an unreadable profile when offline', async () => {
+    const { account, server } = setUp();
+    server.setOffline(true);
+    await started(account);
+    expect(await account.diagnostics()).toEqual({
+      offReason: null,
+      keySafe: true,
+      session: 'none',
+      userIdStart: null,
+      lastContactAt: null,
+      profileReadable: false,
+    });
+  });
+
+  it('fails the profile row when the server hides it', async () => {
+    const { account, server } = setUp();
+    await started(account);
+    server.override(READ_PROFILE, { status: 200, body: [] });
+    expect((await account.diagnostics()).profileReadable).toBe(false);
+  });
+
+  it.each([
+    ['not_configured', null],
+    ['server_key', false],
+    ['invalid_url', true],
+  ] as const)('reports why the backend is off: %s', async (reason, keySafe) => {
+    const { account, server } = setUp({ config: { kind: 'off', reason } });
+    expect(await account.diagnostics()).toMatchObject({ offReason: reason, keySafe });
+    expect(server.requests).toEqual([]);
+  });
+});

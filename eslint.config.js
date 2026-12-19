@@ -65,6 +65,19 @@ const KEEP_AWAKE_PATTERN = {
     'Only src/screens/exam/useExamKeepAwake.ts keeps the screen awake (D44). Use useExamKeepAwake.',
 };
 
+/** PROMPT 020: only src/data/backend talks to Supabase or touches the stored session. */
+const BACKEND_PATTERN = {
+  group: [
+    '@supabase/*',
+    '@react-native-async-storage/*',
+    'expo-secure-store',
+    'expo-secure-store/*',
+    'aes-js',
+  ],
+  message:
+    'Supabase and the stored session are only reachable through src/data/backend. Use services.account.',
+};
+
 module.exports = defineConfig([
   expoConfig,
   prettierRecommended,
@@ -87,13 +100,18 @@ module.exports = defineConfig([
     files: ['**/*.{js,jsx,ts,tsx}'],
     ignores: ['src/**', 'test/data/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [STORAGE_PATTERN, DEV_CONTENT_PATTERN] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [STORAGE_PATTERN, DEV_CONTENT_PATTERN, BACKEND_PATTERN] },
+      ],
     },
   },
   {
     // The data layer's own tests may use storage, but not "@dev-content" (D33).
     files: ['test/data/**/*.{js,jsx,ts,tsx}'],
-    rules: { 'no-restricted-imports': ['error', { patterns: [DEV_CONTENT_PATTERN] }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [DEV_CONTENT_PATTERN, BACKEND_PATTERN] }],
+    },
   },
   {
     // In src (outside src/data): no storage modules, icons only through Icon.tsx (PROMPT 010.1) and
@@ -103,7 +121,15 @@ module.exports = defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [STORAGE_PATTERN, ICON_PATTERN, DEV_CONTENT_PATTERN, KEEP_AWAKE_PATTERN] },
+        {
+          patterns: [
+            STORAGE_PATTERN,
+            ICON_PATTERN,
+            DEV_CONTENT_PATTERN,
+            KEEP_AWAKE_PATTERN,
+            BACKEND_PATTERN,
+          ],
+        },
       ],
     },
   },
@@ -113,18 +139,18 @@ module.exports = defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [STORAGE_PATTERN, ICON_PATTERN, DEV_CONTENT_PATTERN] },
+        { patterns: [STORAGE_PATTERN, ICON_PATTERN, DEV_CONTENT_PATTERN, BACKEND_PATTERN] },
       ],
     },
   },
   {
     // src/data may use storage, but not icon libraries; only devContent.ts may use "@dev-content".
     files: ['src/data/**/*.{js,jsx,ts,tsx}'],
-    ignores: ['src/data/devContent.ts'],
+    ignores: ['src/data/devContent.ts', 'src/data/backend/**'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [ICON_PATTERN, DEV_CONTENT_PATTERN, KEEP_AWAKE_PATTERN] },
+        { patterns: [ICON_PATTERN, DEV_CONTENT_PATTERN, KEEP_AWAKE_PATTERN, BACKEND_PATTERN] },
       ],
     },
   },
@@ -133,7 +159,10 @@ module.exports = defineConfig([
     // file path), so the import plugin is told not to look for it.
     files: ['src/data/devContent.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [ICON_PATTERN, KEEP_AWAKE_PATTERN] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [ICON_PATTERN, KEEP_AWAKE_PATTERN, BACKEND_PATTERN] },
+      ],
       'import/no-unresolved': ['error', { ignore: ['^@dev-content$'] }],
     },
   },
@@ -143,9 +172,26 @@ module.exports = defineConfig([
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [STORAGE_PATTERN, DEV_CONTENT_PATTERN, KEEP_AWAKE_PATTERN] },
+        { patterns: [STORAGE_PATTERN, DEV_CONTENT_PATTERN, KEEP_AWAKE_PATTERN, BACKEND_PATTERN] },
       ],
     },
+  },
+  {
+    // PROMPT 020: the backend folder may use Supabase and the session storage, but not the local
+    // database: the app hands it what it needs.
+    files: ['src/data/backend/**/*.{js,jsx,ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [STORAGE_PATTERN, ICON_PATTERN, DEV_CONTENT_PATTERN, KEEP_AWAKE_PATTERN] },
+      ],
+    },
+  },
+  {
+    // PROMPT 020: log through src/lib/log.ts, which hides keys, tokens, codes and emails.
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
+    ignores: ['src/lib/log.ts'],
+    rules: { 'no-console': 'error' },
   },
   {
     // D29: one clock source. Date.now(), new Date() with no arguments and Math.random() are
