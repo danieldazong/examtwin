@@ -11,7 +11,7 @@ never start the next milestone early. Current status is in DEVELOPMENT_STATUS.md
 | M3  | Design system and app shell                 | Components from `design/`, navigation, tabs                         |
 | M4  | Exam experience                             | Picker, intro, question, review grid, results, answer review        |
 | M5  | Study features                              | Practice, subtopics, flashcards, daily question, progress           |
-| M6  | Backend and auth                            | Supabase, RLS, sync                                                 |
+| M6  | Backend and accounts                        | Supabase, RLS, sign-in, sync, account deletion                      |
 | M7  | Content pipeline and gated premium delivery | Scripts, bank export, signed-URL delivery                           |
 | M8  | Payments                                    | Stores, RevenueCat, paywall                                         |
 | M9  | Website                                     | Legal, support, delete account, redeem                              |
@@ -61,6 +61,20 @@ M7 content notes (owner, PROMPT 016 review):
 - Real flashcards drill both brand → generic and generic → brand.
 - Verify the current NDC format rule at review time (10-digit, and the FDA's move toward 12-digit).
 - Decide whether real cards carry hints (stored since PROMPT 016, not shown yet).
+
+## M6 Backend and accounts: prompts
+
+| Prompt | Scope                                                                       |
+| ------ | --------------------------------------------------------------------------- |
+| 019    | Supabase schema, Row Level Security, database tests in CI; Home order (D60) |
+| 020    | Sign-in: anonymous accounts and email one-time code (A13)                   |
+| 021    | Sync and restore, with the carried outbox revision number (see below)       |
+| 022    | Account deletion and the M6 phone check                                     |
+
+Carried into PROMPT 021 (mandatory): outbox rows get a revision number, and `markSent` only succeeds
+when the revision matches, so an unsent newer change is never marked as sent.
+
+Sign in with Apple and Google are in M8 (A13). Resend replaces the default auth emails in M11 (A14).
 
 "Today's plan" (F13, the daily study goal on Home) is M5. Maestro end-to-end tests moved from M4 to
 M10 (owner decision, 2026-12-17); M4 closes with a full-journey Jest test.

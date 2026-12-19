@@ -714,6 +714,17 @@ Maestro (moved to M10) and SQL tests are not set up yet.
   in a full run, stop and report it with the kept log rather than working around it. Close other
   heavy programs before a full run on this PC, and keep the PC awake (sleep during a run makes
   every running test time out).
+- **It happened again (2026-12-19), in a child process:** the first `npm run check` on main for the M5
+  record merge (333553c) failed: exit 1 after 329 s, 2 of 1,489 tests, both in
+  `test/config/metroDevContent.test.ts` ("resolves to the stub when the variable is unset" and
+  "... is "true" (only "1" enables it)"). The small Node process that test starts crashed with
+  "FATAL ERROR: Zone Allocation failed - process out of memory" while using about 14 MB, so Windows
+  had no memory to give it; the second failure had no error text. The commit changed docs only,
+  and the same commit had passed on its branch (205 s). Nothing was pushed. After the owner
+  restarted the PC and closed other programs, the same commit passed (exit 0, 183 s, 1,489 tests),
+  with 1.57 GB free when the check started. Low memory fits both runs but is not proven; what was
+  using it was not found. Logs kept: `.logs/check-m5-record-main.log` (failed) and
+  `.logs/check-m5-record-main-2.log` (passed).
 
 ## Performance bench (PROMPT 018)
 

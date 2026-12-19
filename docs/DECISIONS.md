@@ -19,6 +19,8 @@ them; if one looks wrong, raise it and ask.
 | D32          | 2026-12-15 | Approved (owner, during PROMPT 010)  |
 | D33, D34     | 2026-12-17 | Approved (owner, PROMPT 011 review)  |
 | S4           | 2026-12-17 | Approved as provisional (PROMPT 014) |
+| A11-A16      | 2026-12-19 | Approved (owner, PROMPT 019)         |
+| D60          | 2026-12-19 | Approved (owner, PROMPT 019)         |
 
 ## D1. Only free content ships in the app
 
@@ -1008,8 +1010,8 @@ Flashcards (PROMPT 017, step 1):
 
 ## D58. Avg pace on Progress (provisional)
 
-- Date: 2026-12-18. Status: Approved with the PROMPT 018 report on 2026-12-18 (owner: "PROMPT
-  018 approved, CI green, merge it"), still provisional; built in PROMPT 018.
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18 and in the reviewer's review of
+  2026-12-19 (done after the merge), still provisional; built in PROMPT 018.
 - Decision: Avg pace is total time used ÷ total questions answered over the last 3 submitted
   simulations, oldest to newest, skipping any with 0 answered (so the 3 counted all have answers).
   Abandoned and in-progress attempts never count. Time used is the stored result's `timeUsedMs`
@@ -1028,8 +1030,8 @@ Flashcards (PROMPT 017, step 1):
 
 ## D59. Today's plan (F13, provisional)
 
-- Date: 2026-12-18. Status: Approved with the PROMPT 018 report on 2026-12-18 (owner: "PROMPT
-  018 approved, CI green, merge it"), still provisional; built in PROMPT 018.
+- Date: 2026-12-18. Status: Approved by the owner on 2026-12-18 and in the reviewer's review of
+  2026-12-19 (done after the merge), still provisional; built in PROMPT 018.
 - Decision: a Home card with up to 4 items, derived each time Home opens from what is stored;
   nothing about the plan is saved, so its ticks reset at local midnight by themselves (D29). Items
   tick automatically; the card shows "x of y done" and a ring with the same share. No
@@ -1070,8 +1072,11 @@ Flashcards (PROMPT 017, step 1):
 
 ## PROMPT 018 design differences
 
-Status: approved with the PROMPT 018 report on 2026-12-18. Open: whether the plan card should move
-above the Continue card, as in the design (report question, not answered yet; it stays below).
+Status: approved by the owner on 2026-12-18 and in the reviewer's review of 2026-12-19 (done after
+the merge). The review also approved the D59 rule choices: a simulation submitted today ticks the
+Take item; the focus-domain tie rules; the flashcard item based on cards due at the start of
+today; the smallest practice set size that covers what is left; at most 3 items in practice. The
+report's open question (where the plan card goes) was decided in D60.
 
 Home (`design/home/code.html`, "Today's plan"):
 
@@ -1099,3 +1104,52 @@ returns after "N days away.", as designed.
 
 Diagnostics (developer only, no design): a new row "JSON functions (json_each) and SQLite version"
 with PASS or FAIL and the version ("SQLite 3.x.y").
+
+## A11. No Docker on the development PC: database tests run only in CI
+
+- Date: 2026-12-19. Status: Approved (owner, PROMPT 019).
+- Decision: Docker is not installed on the development PC, so `supabase start`, `supabase link`
+  and `supabase db push` are never run there. The migrations and the pgTAP tests run in a GitHub
+  Actions job, on a database created for that run.
+- Reason: The PC has 7.9 GB of RAM and already runs short during the app's own checks.
+- Consequence: database work is "expected, not verified" in a report until the owner confirms the
+  CI job is green.
+
+## A12. Sync writes tables directly, protected by RLS
+
+- Date: 2026-12-19. Status: Approved (owner, PROMPT 019).
+- Decision: The app syncs by writing the tables directly, under Row Level Security, with client
+  UUIDs so a repeated write is harmless (D4). Edge Functions are only for privileged jobs (for
+  example entitlements and account deletion).
+- Reason: Fewer moving parts; the rules are enforced by the database for every caller.
+
+## A13. M6 sign-in: anonymous accounts plus an email one-time code
+
+- Date: 2026-12-19. Status: Approved (owner, PROMPT 019).
+- Decision: M6 builds anonymous accounts and linking an email with a 6-digit code (D3). Sign in with
+  Apple and Google move to M8.
+
+## A14. Auth emails: Supabase's default sender first, Resend before the beta
+
+- Date: 2026-12-19. Status: Approved (owner, PROMPT 019).
+- Decision: Development uses Supabase's built-in email sender. Resend replaces it before the beta
+  (M11).
+
+## A15. The Supabase CLI is a development dependency
+
+- Date: 2026-12-19. Status: Approved (owner, PROMPT 019).
+- Decision: The Supabase CLI is added as a dev dependency with an exact version. The app's own
+  Supabase packages are added in PROMPT 020.
+- Reason: The same CLI version creates the project files here and runs the database tests in CI.
+
+## A16. Supabase region: US East (N. Virginia)
+
+- Date: 2026-12-19. Status: Approved (owner, PROMPT 019).
+- Decision: The Supabase projects (D8) are created in US East (N. Virginia).
+
+## D60. Home order: Continue first during a simulation, otherwise Today's plan
+
+- Date: 2026-12-19. Status: Approved (owner, PROMPT 019); built in PROMPT 019, step 1.
+- Decision: While a simulation is in progress the Continue card is first on Home. Otherwise
+  Today's plan is at the top. The plan's Question of the Day line does not depend on where that
+  card is: it is a link, "Answer today's Question of the Day", that scrolls to the card.

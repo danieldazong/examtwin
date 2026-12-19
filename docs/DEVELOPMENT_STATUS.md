@@ -1,13 +1,23 @@
 # Development status
 
+- Current milestone: M6 Backend and accounts (PROMPT 019 to 022). PROMPT 019 (Supabase schema, Row
+  Level Security and database tests; Home order D60) is in progress on
+  `prompt-019-supabase-schema`. Owner decisions A11 to A16 are recorded in DECISIONS.md.
 - M5 Study features (PROMPT 015 to 018) is complete: PROMPT 018 is merged and the owner's M5
-  phone check passed on 2026-12-18. The next milestone (M6) has not started; it starts with the
-  next numbered prompt.
+  phone check passed on 2026-12-18. The M5 record (branch `prompt-018-m5-record`) was merged to
+  `main` by fast-forward at 333553c on 2026-12-19. The owner's words, recorded exactly: "CI green
+  on prompt-018-m5-record, merge it".
+  - The first `npm run check` on main for that merge failed for memory (exit 1, 2 tests); after the
+    owner restarted the PC the second passed (exit 0, 183 s, 1,489 tests in 87 suites) and main
+    was pushed. Details in TESTING.md, "Parallel workers and memory".
+- Not yet reported from the M5 phone check, and NOT recorded as passed (the owner will send them):
+  - step 3, Diagnostics: the JSON check result and the SQLite version: not yet reported;
+  - step 23, the `npm run bench` lines: not yet reported.
 - M5 phone check (TESTING.md, "M5 phone check", 25 steps), recorded exactly as the owner wrote
   it: "M5 phone check passed".
-  - Not stated, so not recorded as checked step by step: which steps were run, the screenshots,
-    the SQLite version from Diagnostics, and the `npm run bench` lines (step 23). The bench table
-    in TESTING.md has no phone-check row until the owner sends them.
+  - Not stated, so not recorded as checked step by step: which steps were run and the
+    screenshots. The bench table in TESTING.md has no phone-check row until the owner sends the
+    lines.
   - Keep-awake (steps 19 to 22, production mode): covered by "passed" as stated, so the PROMPT 014
     keep-awake record stands and needs no correction.
 - PROMPT 018 (Today's plan, Avg pace, bench, Diagnostics JSON check) was approved and merged to
@@ -15,9 +25,10 @@
   "PROMPT 018 approved, CI green, merge it".
   - CI: green, as stated. The owner did not state the commit or the jobs.
   - `npm run check` on main before the push: exit 0, 201 s, 1,489 tests in 87 suites.
-  - D58 and D59 and the PROMPT 018 design differences approved with the report, still
-    provisional. Open from the report: whether the plan card moves above the Continue card (it
-    stays below until the owner decides).
+  - It was merged on the owner's approval, before the reviewer had reviewed its report. The
+    reviewer reviewed it after the merge (2026-12-19): approved.
+  - D58 and D59 (still provisional), the PROMPT 018 design differences and the D59 rule choices
+    approved. The report's open question about the plan card's place was decided in D60.
 - PROMPT 018 performance testing: precise timing moved to `npm run bench` (not in check or CI);
   the suite keeps 1,000 ms guards. Bench on the development PC: 72 / 26 / 22 ms (Progress /
   decks / session medians) at step 1; 164 / 56 / 43 ms on the branch head later the same day,
@@ -169,7 +180,7 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next: the first M6 prompt, when the owner sends it. M5 is complete (2026-12-18).
+- Next: PROMPT 020 (sign-in), after the PROMPT 019 review. M5 is complete (2026-12-18).
 - Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
   move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
 - Last updated: 2026-12-18
@@ -456,8 +467,8 @@ Still open:
 
 ## Pending owner decisions
 
-- PROMPT 018 decisions (D58, D59, design differences): approved with the report on 2026-12-18.
-  Still open: whether Home's plan card moves above the Continue card, as in design/home.
+- PROMPT 018 decisions (D58, D59, rule choices, design differences): approved by the owner on
+  2026-12-18 and by the reviewer on 2026-12-19. The plan card's place: decided in D60.
 - PROMPT 017 decisions (D56, D57, design differences, deviations): approved on 2026-12-18.
 
 - PROMPT 016 decisions (D51 to D54, design differences): approved on 2026-12-18. Whether real
