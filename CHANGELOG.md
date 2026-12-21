@@ -8,6 +8,21 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Added (PROMPT 022)
+
+- Settings > Account: "Sign in to an existing account" with a 6-digit code. It restores the account's
+  progress, after a warning if this phone has guest progress.
+- Settings > Account: "Sign out", with a warning when changes are not backed up yet.
+- Two phones on one account stay in step: the app also downloads what changed.
+- Diagnostics: a Download section.
+- App database migration 0008: two new tables. Nothing existing is changed.
+
+### Changed (PROMPT 022)
+
+- The answers of a finished simulation are sent with a version number. Server migration
+  `20261222120000_answers_version.sql` accepts both forms.
+- The message for an email that already has an account now points to signing in.
+
 ### Changed (PROMPT 021.1)
 
 - Changes the server refused are tried again: a day later, after an app update, or with "Try again" in

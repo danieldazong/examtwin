@@ -175,7 +175,7 @@ migrations. Only `src/data` touches it, and lint enforces that (D20).
 | `src/data/diagnostics.ts`   | Developer-only database checks; `deviceDiagnostics.ts` runs them on the phone        |
 | `src/data/ids.ts`           | `uuidGenerator` (expo-crypto `randomUUID`); tests inject deterministic ids           |
 
-### Tables (migrations 0000_init to 0007_failed_rounds)
+### Tables (migrations 0000_init to 0008_downloads)
 
 Column names are snake_case, times are epoch-millisecond integers, structured fields are TEXT JSON
 and booleans are 0/1 integers with CHECK constraints.
@@ -190,6 +190,8 @@ and booleans are 0/1 integers with CHECK constraints.
 | `user_exams`        | `exam_id`               | Partial unique index: at most one row with `is_current = 1`                               |
 | `outbox`            | `id` (UUID)             | Changes for the server (D4); see "Outbox" and "Upload sync" below                         |
 | `sync_profile`      | `id` (always 1)         | The revision of the exam choice and date last queued or taken from the server (D61)       |
+| `sync_account`      | `id` (always 1)         | Whose data this is, and when it was last downloaded (D73)                                 |
+| `sync_downloads`    | `table_name`            | Per server table: the cursor, and the rows and skipped rows of the last run (D72)         |
 | `practice_answers`  | `id` (UUID)             | One row per checked practice or Question of the Day answer (D45); only ever added         |
 | `flashcards`        | `id`                    | Content flashcards (D51) with their content `position`; index on exam/domain/position     |
 | `flashcard_reviews` | `id` (UUID)             | One row per card rating (D52); only ever added; boxes and due dates are derived           |
@@ -211,7 +213,8 @@ ms) and `source` (`deck` or `my-cards`), with indexes on (`exam_id`, `reviewed_a
 and `personal_cards` (`exam_id`, `question_id`, `created_at`).
 Migration 0006 only adds: `outbox.revision` and `attempts.revision` (integers, 1 for every existing
 row) and the `sync_profile` table (PROMPT 021). Migration 0007 adds `outbox.failed_rounds` and
-`outbox.failed_version` (PROMPT 021.1, D69).
+`outbox.failed_version` (PROMPT 021.1, D69). Migration 0008 adds two new tables only, `sync_account` and
+`sync_downloads` (PROMPT 022).
 
 `questions` also stores `reviewed_by`, so a stored question can be re-validated with the
 question schema (reviewed and live questions need a reviewer).
@@ -727,7 +730,7 @@ client does not read sessions from URLs.
 
 ## Upload sync (PROMPT 021)
 
-Sends the outbox to the server. It only uploads; downloading and restoring is PROMPT 022.
+Sends the outbox to the server. Downloading is the next section.
 
 | File                                             | Does                                                                      |
 | ------------------------------------------------ | ------------------------------------------------------------------------- |
@@ -753,8 +756,36 @@ Sends the outbox to the server. It only uploads; downloading and restoring is PR
 `useServices().backup`: `getStatus()` for Settings and `diagnostics()` for Diagnostics, neither of which
 holds a payload.
 
-After "Reset local data" (development builds) the server still has the account's profile with a higher
-revision. The next exam choice on the phone is then replaced by the server's, as D61 says.
+## Download, restore and changing accounts (PROMPT 022)
+
+| File                                          | Does                                                                   |
+| --------------------------------------------- | ---------------------------------------------------------------------- |
+| `src/data/sync/syncService.ts`                | Decides when to download, after the sending; `restore()` for a sign-in |
+| `src/data/sync/download.ts`                   | One download: the profile, then each table page by page                |
+| `src/data/sync/downloadStore.ts`              | Whose data it is, saving a page, the merge rules, the cursors          |
+| `src/data/sync/accountSwitch.ts`              | Signing in to another account and signing out, step by step            |
+| `src/data/repositories/userDataRepository.ts` | The list of user tables, clearing them, moving them to a new guest     |
+| `src/data/repositories/storedSession.ts`      | A downloaded simulation: its options come from the installed content   |
+| `src/screens/useFocusReload.ts`               | Screens read again when a download changed something                   |
+
+A sync run:
+
+1. Sends what is due (above).
+2. If the app came to the foreground, something was sent, or there was never a full download: reads the
+   profile, then `attempts`, `practice_answers`, `flashcard_reviews` and `personal_cards`. Pages of 500, by
+   `changed_at` and id, from the last cursor less 5 minutes.
+3. Saves each page in one transaction, by the rules of D72. No outbox event is written.
+4. Stores the cursors only after every table worked. A stopped or failed run starts again at the old ones;
+   rows that came already are recognised by their id.
+5. Sends once more, in case two phones had made the same card.
+
+Signing in (`accountSwitch.signIn`): stop the sync, note whose data is on the phone, check the code, clear
+the user's data for the new account, then `restore()` and start the app again at first-run routing.
+Signing out: stop the sync, clear the user's data, end the session, start the app again, which makes a new
+guest.
+
+Before anything is sent, every run compares the signed-in user with `sync_account`. If they differ, an
+email account clears the old data and a new guest account takes it over (D73).
 
 ## Data flows
 
@@ -781,6 +812,7 @@ revision. The next exam choice on the phone is then replaced by the server's, as
 2. The same write adds a row to the local outbox with a client-generated UUID.
 3. The sender uploads the outbox on app start, on return to the foreground and 5 seconds after the last
    save (PROMPT 021; this replaces the first idea of every 15 seconds). Offline, rows wait in the queue.
+   Then it downloads what other phones sent (PROMPT 022).
 4. Answers are append-only. Attempts and the profile use a revision number: the highest wins (D61).
 5. After submit the attempt is locked. Any in-progress attempt past `ends_at` is auto-submitted on
    next open.
@@ -799,7 +831,8 @@ revision. The next exam choice on the phone is then replaced by the server's, as
 ### Identity (D3)
 
 Every user gets a Supabase anonymous account on first launch. Signing in later (email one-time
-code, Apple, Google) links to the same account, so guest results are kept.
+code, Apple, Google) links to the same account, so guest results are kept. Signing in to an account that
+exists already replaces the guest's progress on the phone (D70, D73).
 
 ## Time
 

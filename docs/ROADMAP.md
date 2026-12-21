@@ -74,10 +74,10 @@ M7 content notes (owner, PROMPT 016 review):
 | 023    | Merging guest progress (D70), account deletion, Report a problem, M6 phone check     |
 
 PROMPT 019 (662aa20), PROMPT 020 (a7c726a), PROMPT 020.1 (4c97261) and PROMPT 021 with 021.1 (2b0ac34) are
-merged. PROMPT 022 is being built. The merge and account deletion in PROMPT 023 each need an Edge Function.
+merged. PROMPT 022 is built and waits for the review. The merge and account deletion in PROMPT 023 each need
+an Edge Function.
 
-For PROMPT 022: download by `changed_at` (D66), and the two notes in DEVELOPMENT_STATUS.md (the profile
-revision, and a lost guest account). Also to decide there: when old sent events are removed from the phone.
+Still to decide: when old sent events are removed from the phone. They are kept for now.
 
 Sign in with Apple and Google are in M8 (A13). Resend replaces the default auth emails now, not in M11
 (A14, changed on 2026-12-21). M11 needs a real email domain and sender: today's sender reaches only the

@@ -29,6 +29,7 @@ them; if one looks wrong, raise it and ask.
 | A18          | 2026-12-21 | Approved after the fact (reviewer and owner)  |
 | D70          | 2026-12-21 | Approved (owner, PROMPT 022)                  |
 | D71          | 2026-12-21 | Approved (owner, PROMPT 022)                  |
+| D72, D73     | 2026-12-21 | From PROMPT 022; "(detail)" awaits the review |
 
 ## D1. Only free content ships in the app
 
@@ -1306,6 +1307,49 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   `attempts_answers_type_check` with a wider one that accepts both forms. It changes no data and only
   widens what is accepted. Everything else is still refused: no `items` list, a version that is not a
   whole number, or more than 262,144 bytes.
+
+## D72. How the phone downloads and restores
+
+- Date: 2026-12-21. Status: The rules are the owner's (PROMPT 022). Points marked "(detail)" were chosen
+  while building and await the review.
+- One sync run sends what is waiting and then downloads. It downloads when the app comes to the
+  foreground, after a send, and until the first full download has worked.
+- Full: every row of the user, finished simulations only, 500 per page, ordered by `changed_at` and id.
+  Incremental: rows changed since the last cursor, with 5 minutes of overlap. IDs remove duplicates.
+- Every row passes a zod schema before it is saved. An invalid row is skipped and counted. A download never
+  creates an outbox event.
+- The profile: the higher revision wins. (detail) At the same revision the server's copy is taken, unless
+  a choice made here still waits to be sent.
+- A personal card: a removal always wins. (detail) If two phones made a card from the same question, both
+  keep the older one and the other is removed on the server. Its reviews stay in the log.
+- (detail) After an app update, a phone that had skipped rows downloads everything once more, because the
+  new version may be able to read them.
+- (detail) A downloaded simulation whose questions are not on the phone counts in the score history and
+  activity, and joins the mastery per domain once its content is there. The server does not send which
+  questions are unscored, so that is read from the installed content.
+- After a reset, or as a new guest, the phone looks at the server's profile before it sends its own. A
+  choice made on the phone then gets a revision above the server's (note (a) of PROMPT 021.1).
+- (detail) "Reset local data" (development builds) keeps the account, so its progress is downloaded again.
+
+## D73. Whose data the phone holds: signing in and out
+
+- Date: 2026-12-21. Status: The rules are the owner's (PROMPT 022, with D70). Points marked "(detail)" await
+  the review.
+- The phone stores the user id its data belongs to. Nothing is sent or saved for another account.
+- Signing in with a right code clears the user's data, keeps content and app settings, and downloads the
+  account's. Signing out clears the same data, ends the session on this phone and starts a new guest.
+- (detail) If the app is closed between the code and the clearing, the next start finds that the data
+  belongs to another account and clears it before anything is sent.
+- (detail) If a guest account is lost and the phone makes a new one, the progress is kept and sent again
+  under new ids (note (b) of PROMPT 021.1).
+- The sign-in never says whether an email has an account. Only a wrongly written address, no connection and
+  too many requests are shown, because these are decided before the server looks for the account.
+  Everything else gets the same sentence and the same 60 seconds.
+- (detail) A simulation in progress is not backed up (D62), so Sign out says that it will be lost. In the
+  warning before a sign-in it counts as a simulation.
+- (detail) Signing out ends the session of this phone only. It also works without a connection.
+- Open: "Save your progress with email" still says that an email already has an account (PROMPT 020), so it
+  can still be used to find out.
 
 ## A18. New packages need the owner's approval first
 

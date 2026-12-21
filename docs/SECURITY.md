@@ -54,6 +54,25 @@ open nothing else.
 - Requests go through the signed-in user's session and the publishable key, so Row Level Security applies.
 - Settings and Diagnostics show counts, times, rounds, event types and codes, never a payload.
 
+## Signing in, signing out and what is downloaded (PROMPT 022, D72, D73)
+
+- "Sign in to an existing account" never tells whether an email has an account. After the email step the
+  text, the 60 seconds and the answer to a wrong code are the same. The request never makes an account
+  (`shouldCreateUser: false`).
+- Shown errors: a wrongly written address, no connection, too many requests. The server decides these
+  before it looks for the account. All others are treated as "sent".
+- Known gap: "Save your progress with email" (PROMPT 020) still says when an email already has an account.
+- Not covered: how long the server takes to answer.
+- Signing out, and signing in to another account, delete from the phone: simulations with their results,
+  practice answers, flashcard reviews, My cards, the exam choice and date, the outbox, and the sync's own
+  notes (whose data it is, cursors, profile revision). The encrypted session is replaced or removed.
+- They keep: questions, forms, flashcards, content versions and app settings. None of these is personal.
+- The sync is stopped first, and the phone stores whose data it holds, so one account's progress is never
+  sent to another account.
+- Downloaded rows are checked by zod before they are saved. The app asks for the user's own rows, and Row
+  Level Security returns no others.
+- Diagnostics shows download times, counts per table and the cursor time, never a row.
+
 ## Logging
 
 - The app logs only through `src/lib/log.ts`; ESLint forbids `console` in the rest of `src`.
@@ -129,7 +148,7 @@ premium content is removed from the phone.
 
 ## Status
 
-PROMPT 021: development builds connect to `examtwin-dev` as guests, or with an email, and upload study
-progress there, including progress on development content. Removing the development content from the
+PROMPT 022: development builds connect to `examtwin-dev` as guests, or with an email, and upload and
+download study progress there, including progress on development content. Removing the development content from the
 phone does not delete rows already uploaded. No server key is used anywhere. Threat modelling is
 scheduled for M10.

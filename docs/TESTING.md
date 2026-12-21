@@ -988,6 +988,21 @@ which tests it would run.
 - `backup.test.tsx`: the button, the Diagnostics rows, and the times for US, British and German phones and
   for a US phone set to 24 hours. The 12/24-hour setting is a mock there: the phone check is the proof.
 
+## Download, sign-in and sign-out tests (PROMPT 022)
+
+| File                                                  | Covers                                                                                                      |
+| ----------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `test/data/download.test.ts`                          | Full restore over several pages, invalid rows, overlap, profile and card rules, two phones, missing content |
+| `test/data/accountSwitch.test.ts`                     | Signing in and out: what is cleared and kept, a crash halfway, the revision after a reset, a lost guest     |
+| `test/data/syncService.test.ts`                       | Three ratings of one card give three server rows; reading both forms of `answers`                           |
+| `test/data/migrationDataSafety.test.ts`               | App migration 0008 changes no existing table or row                                                         |
+| `test/backend/accountService.test.ts`                 | The sign-in requests, and the same answer with and without an account                                       |
+| `test/app/signIn.test.tsx`                            | The screens: every step and error, the warning, the restore, Sign out, Diagnostics                          |
+| `supabase/tests/database/08_answers_version.test.sql` | Both forms of `answers`, and what is refused (pgTAP, CI only)                                               |
+
+- Two phones are two complete data layers on one fake server, each with its own database and session.
+- The email itself, the real server and the real code are not tested here. The phone check below is the proof.
+
 ## M6 phone check (PROMPTs 019 to 023)
 
 One check closes M6. Each prompt of the milestone adds its steps here.
@@ -1012,6 +1027,27 @@ One check closes M6. Each prompt of the milestone adds its steps here.
   7. Settings > Account shows the new guest text. After two minutes the line reads "Backed up today at"
      with the time as the phone writes it. Switch the phone between 12 and 24 hours, wait half a minute
      and look again.
+
+- [ ] PROMPT 022: sign out, and sign in again with the code. One phone is enough. First the server migration
+      (DEPLOYMENT.md), then `npx expo start --clear`. The email must be the owner's own: the test sender
+      reaches no other address.
+  1. Answer 3 practice questions, rate 3 flashcards, add a card to My cards, submit a short simulation and set
+     an exam date. Note the totals on Progress.
+  2. Settings > Account > Save your progress with email. Enter the code. It shows "Signed in as".
+  3. Wait for "Backed up just now". Tap Sign out: it says that your progress is backed up. Confirm.
+  4. The app opens at the exam picker, as a new guest. Choose an exam: Progress is empty.
+  5. Answer one practice question, so that this guest has progress.
+  6. Settings > Account > Sign in to an existing account. Enter the same email. It says "If this email has
+     an account, we've sent a code."
+  7. Enter the code. The warning shows "0 simulations, 1 answer, 0 flashcard reviews". Tap Sign in and
+     replace.
+  8. It ends with "Restored:" and the numbers of step 1. Tap Continue.
+  9. Home shows the exam and its date. Progress, the finished simulation with its results, and My cards are as
+     in step 1. The answer of step 5 is gone.
+  10. Diagnostics > Download: a time for the last full download, and 0 rows left out in every table.
+  11. In airplane mode, answer a question and tap Sign out. It says that 1 change has not been backed up. Tap
+      Cancel, turn airplane mode off, tap Sign out again and then Back up now: the text changes to "backed
+      up". Tap Cancel.
 
 ## "A worker process has failed to exit gracefully" (PROMPT 020)
 

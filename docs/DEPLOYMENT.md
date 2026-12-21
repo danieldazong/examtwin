@@ -74,6 +74,20 @@ The migration only adds columns, a check, indexes and triggers. Rows that exist 
 the push as `changed_at`. An app with PROMPT 021 that runs before the push loses nothing: a finished simulation,
 and whatever was queued after it, waits in its outbox until `ended_at` exists.
 
+### Waiting for the owner: 20261222120000_answers_version.sql (PROMPT 022)
+
+Do this once the **Database** job in CI is green for `prompt-022-sign-in-restore`, and **before starting the
+app on that branch**:
+
+1. `npx supabase db push --remote --dry-run`. It must list exactly `20261222120000_answers_version.sql` and
+   nothing else. If it lists anything else, or another project, stop.
+2. `npx supabase db push --remote`, and confirm.
+
+It replaces one check on `attempts.answers` with a wider one (D71, the owner's exception to "additive
+only"). No data changes, and an app with PROMPT 021 keeps working. If the app of PROMPT 022 runs before the push,
+finished simulations are refused and stay on the phone. They are sent a day later, after an app update, or
+with "Try again" (D69).
+
 Rules:
 
 - **A migration is never edited after it is merged to `main` or applied to a hosted project**, whichever
@@ -88,7 +102,8 @@ Rules:
 1. Sign In / Providers: anonymous sign-ins on, Email on, Confirm email on (done, 2026-12-19).
 2. Sign In / Providers > Email: the code length is 6 and it expires after 3600 seconds.
 3. Emails > Templates: **Confirm signup**, **Change email address** and **Magic link** each get the subject
-   `Your ExamTwin code` and, as the body, the whole of `supabase/templates/code.html`.
+   `Your ExamTwin code` and, as the body, the whole of `supabase/templates/code.html`. "Sign in to an
+   existing account" (PROMPT 022) uses **Magic link**; "Save your progress" uses **Change email address**.
 
 **Known limit (Supabase documentation, December 2026):** a free project created since 3 June 2026 cannot
 change these templates while it uses Supabase's built-in email sender. The default email may then hold a
