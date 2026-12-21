@@ -1294,8 +1294,8 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - Date: 2026-12-21. Status: Approved (owner, PROMPT 022).
 - Decision: When a guest with progress on this phone signs in to an existing account, v1 offers one
   choice: the account's progress replaces the guest's, after a clear warning.
-- A "merge" is planned for PROMPT 023, together with account deletion. Both need an Edge Function: only
-  the server may move the guest's rows to another account.
+- A "merge" is planned for PROMPT 024. It needs an Edge Function (PROMPT 023 set them up): only the
+  server may move the guest's rows to another account.
 
 ## D71. attempts.answers says which form it has
 
@@ -1349,8 +1349,69 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - (detail) A simulation in progress is not backed up (D62), so Sign out says that it will be lost. In the
   warning before a sign-in it counts as a simulation.
 - (detail) Signing out ends the session of this phone only. It also works without a connection.
-- Open: "Save your progress with email" still says that an email already has an account (PROMPT 020), so it
-  can still be used to find out.
+- Closed in PROMPT 023 (owner decision A, 2026-12-21): "Save your progress with email" no longer says whether
+  an email has an account either (D75).
+
+## D74. Deleting an account
+
+- Date: 2026-12-21. Status: Proposed (PROMPT 023). The spec and the owner's decision B set the main points;
+  points marked "(detail)" were chosen while building.
+- Settings > Account: "Delete account" for an email account, "Delete my data" for a guest. A build without a
+  backend, or a phone that never reached the server, shows neither: there is nothing on a server to delete.
+- The screen says what is deleted (the account, all progress saved online, this phone's progress) and what
+  is not (a subscription, with the spec's sentence). The user types DELETE, exactly. No email code.
+- The app first stores a row in `deletion_requests`, then calls the Edge Function `delete-account` with
+  the user's session. The function takes the user from the checked token only and deletes the sign-in user
+  with the admin API. ON DELETE CASCADE removes every row of the user, the request included.
+- Success: the app clears this phone's user data (as Sign out does), ends the session, and starts again as
+  a new guest. Content and app settings stay.
+- The request is stored, but the function failed: "We couldn't finish deleting your account. It will be
+  completed within 30 days, or tap Try again." The phone keeps its data and keeps backing it up, because the
+  account still exists.
+- The request could not be stored: "We couldn't reach the server, so your account has not been deleted.
+  Check your connection and try again." Nothing changes (owner decision B).
+- The owner looks for unfinished requests weekly (DEPLOYMENT.md). Automating that is an M10 item.
+- (detail) The phone notes that it asked (`sync_account.deletion_requested_at`, app migration 0009). If the
+  account is gone at a later start, without the phone having heard it, the data is cleared and never sent
+  again as a new guest's (the rule of D73 for a lost guest would otherwise upload it all again).
+- (detail) Reopening the screen after a failure goes straight to "Try again". Trying again when the account
+  is already gone counts as success: the server answers "deleted" for a token whose user no longer exists.
+- (detail) The sync stops while the account is being deleted, as in D73, and starts again if nothing was
+  deleted.
+- (detail) If the user leaves the screen while it runs and the account is deleted, the app still starts
+  again as a new guest. The button cannot be pressed twice.
+- (detail) Another phone signed in to the deleted account keeps its own copy until its session ends. Then
+  it starts as a new guest, and the lost-guest rule of D73 sends that copy to the new guest account. Open
+  question for the reviewer.
+
+## D75. "Save your progress with email" says the same for every address
+
+- Date: 2026-12-21. Status: Approved (owner decision A, PROMPT 023).
+- The code step always opens with the same text and the same 60-second wait: "If this email can be used,
+  we've sent a code. No code? Check the address. If you already have an account, use Sign in to an existing
+  account." Only a wrongly written address, no connection and too many requests show an error, as in D73.
+- Accepted trade-off: a person whose email already has an account waits for a code that never comes. The
+  text points them to signing in.
+
+## D76. Sent outbox events are deleted after 30 days
+
+- Date: 2026-12-21. Status: Approved (owner, PROMPT 022 review), with "(detail)" points chosen while building.
+- At start-up, at most once a day, the phone deletes outbox events that were sent more than 30 days ago.
+  Waiting and failed events are never deleted, and no study data is touched.
+- (detail) The newest sent event is kept, whatever its age, so that "Backed up" still has a time.
+- (detail) A sent card removal is kept while an add of the same card still waits, so that the order of the
+  two stays right on the server.
+- (detail) The time of the last clean-up is stored in `sync_account.outbox_cleaned_at` (app migration 0009). A
+  time in the future, after the phone's clock was changed, does not block the next clean-up.
+
+## A19. Edge Functions on Deno, tested in CI only
+
+- Date: 2026-12-21. Status: Approved (owner, PROMPT 023: "Deno and its test tools in CI are approved").
+- The functions live in `supabase/functions` and import `npm:@supabase/supabase-js` at the app's exact
+  version (a Jest test compares them). Deno is not installed on the PC: CI type-checks the functions and runs
+  their tests (Deno 2.9.9, `denoland/setup-deno@v2`). Jest checks the files for keys and for reading the
+  request body.
+- The owner deploys them with `--use-api`, which needs no Docker (A11).
 
 ## A18. New packages need the owner's approval first
 

@@ -787,6 +787,35 @@ guest.
 Before anything is sent, every run compares the signed-in user with `sync_account`. If they differ, an
 email account clears the old data and a new guest account takes it over (D73).
 
+## Edge Functions and account deletion (PROMPT 023)
+
+| File                                              | Does                                                                |
+| ------------------------------------------------- | ------------------------------------------------------------------- |
+| `supabase/functions/_shared/caller.ts`            | The admin client from the server's environment; who is calling      |
+| `supabase/functions/delete-account/handler.ts`    | Deletes the caller's sign-in user; nothing else                     |
+| `supabase/functions/delete-account/index.ts`      | `Deno.serve` around the handler                                     |
+| `supabase/functions/tests/delete_account_test.ts` | Deno tests against a fake sign-in server (CI)                       |
+| `src/data/backend/accountService.ts`              | `requestDeletion()` stores the request; `deleteAccount()` calls it  |
+| `src/data/sync/accountSwitch.ts`                  | `deleteAccount()`: the steps below, in order                        |
+| `src/screens/settings/DeleteAccount.tsx`          | The screen: what goes and what stays, type DELETE, the two messages |
+
+Edge Functions run on Supabase's servers, in Deno. They are the only code that holds the server key:
+`SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are put in their environment by Supabase at run time. The
+user comes only from the token in the `Authorization` header, which the sign-in server checks
+(`auth.getUser`). Supabase also refuses a request without a valid token before the function runs
+(`verify_jwt = true` in `config.toml`).
+
+Deleting an account (D74):
+
+1. Stop the sync and note whose data is on the phone (as in D73).
+2. Store a row in `deletion_requests`. If that fails, start the sync again: nothing has changed.
+3. Note on the phone that deletion was asked for (`sync_account.deletion_requested_at`).
+4. Call `delete-account`. If that fails, start the sync again: the request stays on the server.
+5. Clear the phone's user data, end the session, and start the app again as a new guest.
+
+If the account is gone at a later start and the phone had noted step 3, its data is cleared, not sent to the
+new guest. Old sent outbox events are deleted once a day at start-up (D76).
+
 ## Data flows
 
 ### Free content

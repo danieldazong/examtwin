@@ -8,6 +8,19 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Added (PROMPT 023)
+
+- Settings > Account: "Delete account" (or "Delete my data" for a guest). It deletes the account and all its
+  progress on the server and on this phone, after the user types DELETE.
+- The first Edge Function, `delete-account`, with its Deno tests in a new CI job.
+- App database migration 0009: two columns in `sync_account`. Nothing existing is changed.
+
+### Changed (PROMPT 023)
+
+- "Save your progress with email" says the same for every address, so it never tells whether an email has an
+  account.
+- Backed-up outbox events are deleted from the phone after 30 days.
+
 ### Added (PROMPT 022)
 
 - Settings > Account: "Sign in to an existing account" with a 6-digit code. It restores the account's

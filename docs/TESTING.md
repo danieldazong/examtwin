@@ -1003,6 +1003,23 @@ which tests it would run.
 - Two phones are two complete data layers on one fake server, each with its own database and session.
 - The email itself, the real server and the real code are not tested here. The phone check below is the proof.
 
+## Clean-ups, Edge Functions and account deletion tests (PROMPT 023)
+
+| File                                                   | Covers                                                                                    |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| `test/backend/accountService.test.ts`                  | "Save your progress" answers the same for every address; the deletion requests            |
+| `test/app/account.test.tsx`                            | The one code-step text of Save your progress                                              |
+| `test/data/outboxRetention.test.ts`                    | Only sent events older than 30 days go, once a day; waiting and failed ones and data stay |
+| `test/data/accountSwitch.test.ts`                      | Deleting: order, success, both failures, lost answers, a crash, the owner deleting later  |
+| `test/app/deleteAccount.test.tsx`                      | The screen: its texts, DELETE exactly, success, both messages, Try again                  |
+| `test/data/serverSchema.test.ts`                       | No key in the functions or `config.toml`; nothing reads the body; same library version    |
+| `supabase/functions/tests/delete_account_test.ts`      | The function: no or bad token, only the caller is deleted, no secret in a log (Deno, CI)  |
+| `supabase/tests/database/09_account_deletion.test.sql` | Every table cascades from the sign-in user; deleting removes every row (pgTAP, CI)        |
+
+- **The function tests run only in CI** (job **Edge Functions**), because Deno is not installed on the PC.
+  They need no secret and no network permission: the sign-in server is a fake.
+- Not tested here: the real function on Supabase and the real deletion. The phone check below is the proof.
+
 ## M6 phone check (PROMPTs 019 to 024)
 
 One check closes M6. Each prompt of the milestone adds its steps here.
@@ -1048,6 +1065,23 @@ One check closes M6. Each prompt of the milestone adds its steps here.
   11. In airplane mode, answer a question and tap Sign out. It says that 1 change has not been backed up. Tap
       Cancel, turn airplane mode off, tap Sign out again and then Back up now: the text changes to "backed
       up". Tap Cancel.
+
+- [ ] PROMPT 023: Save your progress, and Delete account. First the deploy of `delete-account` (DEPLOYMENT.md),
+      then `npx expo start --clear`. Use the owner's own email.
+  1. As a guest, Settings > Account > Save your progress with email, with the email that already has an account
+     from PROMPT 022. It shows "If this email can be used, we've sent a code…" and the 60-second wait. No code
+     comes.
+  2. Sign in to that account (Sign in to an existing account) and let it restore.
+  3. Settings > Account > Delete account. Read the screen: what is deleted, the subscription sentence. Type
+     "delete": the button stays off. Type DELETE: it turns on.
+  4. Turn on airplane mode and tap Delete account. It says that the account has not been deleted. Nothing on
+     the phone changes.
+  5. Turn airplane mode off and tap it again. It says "Your account is deleted". Tap Continue: the exam picker
+     opens, as a new guest.
+  6. Supabase > Authentication > Users: the account's user is gone. Table Editor: no row with its id in any
+     table, `deletion_requests` included.
+  7. Choose an exam, then Settings > Account > Delete my data, type DELETE and confirm. The new guest is gone from
+     Authentication > Users too.
 
 ## "A worker process has failed to exit gracefully" (PROMPT 020)
 

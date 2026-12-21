@@ -1,7 +1,12 @@
 # Development status
 
 - Current milestone: M6 Backend and accounts (PROMPT 019 to 024). PROMPT 023 (clean-ups, Edge Functions and
-  account deletion) is being built on `prompt-023-account-deletion`.
+  account deletion) is built on `prompt-023-account-deletion` and waits for review. Not merged.
+  - What it does: Save your progress never says whether an email has an account (D75); sent outbox events go
+    after 30 days (D76); Edge Functions with Deno tests in CI (A19); Delete account (D74).
+  - **Waiting for the owner:** deploy `delete-account` (DEPLOYMENT.md). No db push in this prompt.
+  - Not verified on this PC: the Deno tests (CI only), the pgTAP tests (CI only), the real function and the
+    real deletion (the PROMPT 023 phone steps in TESTING.md).
 - **Pending, the owner is doing these now (stated 2026-12-21):** the db push of
   `20261222120000_answers_version.sql`, the Resend test sender, and the restore test of PROMPT 022 on the iPhone.
   The merge of PROMPT 023 waits for the result. If the test finds a problem in PROMPT 022, work stops.

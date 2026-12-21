@@ -75,9 +75,9 @@ M7 content notes (owner, PROMPT 016 review):
 | 024    | Merging guest progress (D70), Report a problem, M6 phone check                       |
 
 PROMPT 019 (662aa20), PROMPT 020 (a7c726a), PROMPT 020.1 (4c97261), PROMPT 021 with 021.1 (2b0ac34) and
-PROMPT 022 (d4a0e0e) are merged. PROMPT 023 is being built. Its merge waits for the owner's restore test of
-PROMPT 022. Account deletion (PROMPT 023) and the merge of guest progress (PROMPT 024) each need an Edge
-Function.
+PROMPT 022 (d4a0e0e) are merged. PROMPT 023 (Edge Functions, account deletion) is waiting for review. Its merge
+waits for the owner's restore test of PROMPT 022. The merge of guest progress (PROMPT 024) will be the second
+Edge Function.
 
 Sign in with Apple and Google are in M8 (A13). Resend replaces the default auth emails now, not in M11
 (A14, changed on 2026-12-21). M11 needs a real email domain and sender: today's sender reaches only the
@@ -97,6 +97,8 @@ M10 (owner decision, 2026-12-17); M4 closes with a full-journey Jest test.
 - M10: Maestro end-to-end tests (moved from M4).
 - M10 (owner, PROMPT 021): a server job that removes inactive anonymous accounts, for example after 30
   days with no activity. The rule is decided before the beta.
+- M10 (PROMPT 023): finish unfinished account deletions automatically (today the owner checks weekly,
+  DEPLOYMENT.md), and move the functions to the new secret keys before `service_role` is retired in 2027.
 - v1.1: average time per question (per-question timing is not recorded).
 
 Deferred to v1.1: Random Exam generator, study reminders, "Notify me", web app, tablet layouts.

@@ -94,6 +94,43 @@ Rules:
   comes first. Fix a mistake with a new migration.
 - Never change a hosted database by hand in the dashboard: the files would no longer match it.
 
+## Edge Functions (PROMPT 023)
+
+The functions are in `supabase/functions`. Supabase gives them `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`
+at run time: no secret is set by hand, and none is in the repository.
+
+### Waiting for the owner: deploy delete-account
+
+Do this once the **Edge Functions** job in CI is green for `prompt-023-account-deletion`, and **before trying
+Delete account in the app**. No Docker is needed (A11): `--use-api` bundles the function on Supabase's side.
+
+1. `npx supabase functions deploy delete-account --remote --use-api`. Always name the function: without a
+   name the CLI tries to deploy every folder, `tests` included.
+2. `npx supabase functions list --remote`: `delete-account` is listed as ACTIVE.
+3. Dashboard > Edge Functions > delete-account > Details: "Verify JWT" (or "Enforce JWT verification") is on.
+   `config.toml` sets it, and the CLI sends it with the deploy.
+
+There is no server migration in PROMPT 023, so no `db push`. (`20261222120000_answers_version.sql` of
+PROMPT 022 is still needed first, see above.)
+
+If the app is used before the deploy, Delete account says "We couldn't finish deleting your account…". The
+request stays and Try again finishes it after the deploy.
+
+### Weekly: unfinished account deletions
+
+A request that worked is gone with the account. A row still in `deletion_requests` is one the app could not
+finish. Once a week, in Dashboard > SQL Editor:
+
+```sql
+select user_id, requested_at, status
+from public.deletion_requests
+order by requested_at;
+```
+
+For each row: Dashboard > Authentication > Users, search for the `user_id`, and delete that user. Every row of
+the user goes with it, the request too. It must be done within 30 days of `requested_at`. Running the query
+again shows no row for it. Automating this is an M10 item.
+
 ## Sign-in settings of examtwin-dev (owner, dashboard)
 
 `supabase/config.toml` is not sent to the hosted project, so these are set by hand under

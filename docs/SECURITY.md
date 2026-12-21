@@ -61,7 +61,8 @@ open nothing else.
   (`shouldCreateUser: false`).
 - Shown errors: a wrongly written address, no connection, too many requests. The server decides these
   before it looks for the account. All others are treated as "sent".
-- Known gap: "Save your progress with email" (PROMPT 020) still says when an email already has an account.
+- "Save your progress with email" does not tell either (D75, PROMPT 023): every address gets the same text
+  and the same 60 seconds, apart from the three errors above.
 - Not covered: how long the server takes to answer.
 - Signing out, and signing in to another account, delete from the phone: simulations with their results,
   practice answers, flashcard reviews, My cards, the exam choice and date, the outbox, and the sync's own
@@ -94,8 +95,9 @@ open nothing else.
 - Anonymous accounts are signed-in users to the database (role `authenticated`), with the same
   rules. A request with no account (role `anon`) can do nothing.
 - Logs (`practice_answers`, `flashcard_reviews`) can be added and read, never changed.
-- No user can delete rows. Deleting an account goes through `deletion_requests` and a server job
-  (PROMPT 023). A user can only add their own user id there; the server fills in the rest.
+- No user can delete rows. Deleting an account goes through `deletion_requests` and the Edge Function
+  `delete-account` (PROMPT 023, D74). A user can only add their own user id there; the server fills in the
+  rest.
 - A row's `user_id` can never be changed, not even by the server key (a trigger refuses it).
 - Users read and write only their own rows. The app can read `entitlements` but never write it (D2).
 - Book challenge answers never leave the server; checking happens in an edge function with rate
@@ -103,6 +105,27 @@ open nothing else.
 - Premium content is delivered only after a server-side access check, by short-lived signed URL
   from a private bucket, and deleted from the phone when access ends (D1).
 - Database tests verify these rules in CI (see TESTING.md).
+
+## The server key and Edge Functions (PROMPT 023)
+
+- The server key (`service_role`) exists only inside Edge Functions, at run time, where Supabase puts it.
+  It is not in the repository, `config.toml`, the tests, CI or a log. The app uses only the publishable key.
+- A function takes the user id only from the checked token, never from the body, the address or a header
+  of its own. `delete-account` does not read the body at all (tested in Deno and checked by Jest).
+- Answers and logs hold fixed codes only: never an email, a token, a key or a user id (tested).
+- An unknown or expired token gets 401. A sign-in server that does not answer gets 503: nothing is deleted.
+- Supabase plans to retire the `service_role` key in early 2027 for new secret keys. The function then
+  needs `SUPABASE_SECRET_KEYS`; open item for M10.
+
+## Account deletion (PROMPT 023, D74)
+
+- Deletes the sign-in user; every user table is linked to it with ON DELETE CASCADE (pgTAP checks every
+  table, so a new table without the link fails in CI).
+- Only the signed-in user can delete their own account, from their phone. Typing DELETE is the confirmation;
+  no email code is asked, because the session already proves who it is.
+- A request that the function could not finish stays in `deletion_requests`. The owner finishes it within
+  30 days (weekly check, DEPLOYMENT.md).
+- Not deleted: a subscription with Apple or Google. The screen says so.
 
 ## Input and webhooks
 
@@ -114,8 +137,9 @@ open nothing else.
 - No personal data or question text in analytics or crash reports. Sentry scrubs emails.
 - Collect only email, name and study data. No ads, no selling of data, no cross-app tracking.
 - Resolved error reports are kept 12 months. Analytics contain no personal data.
-- Account deletion: one server function deletes all user rows and the auth user, reachable from the
-  app and the website, completed within 30 days of the request.
+- Account deletion: one server function deletes all user rows and the auth user, completed within 30 days
+  of the request. From the app since PROMPT 023; the website follows.
+- Sent outbox events, which hold copies of study data, are deleted from the phone after 30 days (D76).
 
 ## Development content (D18, D33)
 
@@ -147,6 +171,9 @@ premium content is removed from the phone.
 - Run `npm audit --omit=dev` regularly. Never use `npm audit fix --force` without owner approval.
 
 ## Status
+
+PROMPT 023: accounts can be deleted from the app, through the Edge Function `delete-account`, once the owner
+has deployed it. The server key is used there and nowhere else.
 
 PROMPT 022: development builds connect to `examtwin-dev` as guests, or with an email, and upload and
 download study progress there, including progress on development content. Removing the development content from the
