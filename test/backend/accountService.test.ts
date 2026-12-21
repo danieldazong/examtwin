@@ -13,7 +13,7 @@ import {
 import { createBackendClient, SESSION_STORAGE_KEY } from '@/data/backend/client';
 import type { BackendConfig } from '@/data/backend/config';
 
-import { authError, createFakeServer, FAKE_KEY, FAKE_URL } from './fakeServer';
+import { authError, createFakeServer, databaseError, FAKE_KEY, FAKE_URL } from './fakeServer';
 import { memoryPhone } from './memoryStores';
 
 /*
@@ -26,6 +26,8 @@ const UPDATE_USER = 'PUT /auth/v1/user';
 const VERIFY = 'POST /auth/v1/verify';
 const OTP = 'POST /auth/v1/otp';
 const LOGOUT = 'POST /auth/v1/logout';
+const REQUEST_DELETION = 'POST /rest/v1/deletion_requests';
+const DELETE_ACCOUNT = 'POST /functions/v1/delete-account';
 const READ_PROFILE = 'GET /rest/v1/profiles';
 const WRITE_PROFILE = 'POST /rest/v1/profiles';
 
@@ -732,6 +734,72 @@ describe('signing out (PROMPT 022)', () => {
     server.setOffline(true);
     expect(await account.signOut()).toBe(true);
     expect(account.getState()).toEqual({ kind: 'signed_out' });
+  });
+});
+
+describe('deleting the account (PROMPT 023)', () => {
+  it('stores the request with the user id only, and asking twice is harmless', async () => {
+    const { account, server } = setUp();
+    await started(account);
+    expect(await account.requestDeletion()).toBe('stored');
+    expect(await account.requestDeletion()).toBe('stored');
+    const state = account.getState();
+    const userId = state.kind === 'guest' ? state.userId : '';
+    expect(server.last(REQUEST_DELETION)?.body).toEqual({ user_id: userId });
+    expect([...server.deletionRequests]).toEqual([userId]);
+  });
+
+  it('calls the function as the signed-in user, and sends no user id', async () => {
+    const { account, server } = setUp();
+    await started(account);
+    expect(await account.deleteAccount()).toBe(true);
+    const request = server.last(DELETE_ACCOUNT);
+    expect(request?.body).toBeNull();
+    expect(request?.path).toBe('/functions/v1/delete-account');
+    expect(request?.headers.get('authorization')).toMatch(/^Bearer eyJaccess/);
+    expect(request?.headers.get('apikey')).toBe(FAKE_KEY);
+    // Now the account is gone, and a second request says so.
+    expect(await account.requestDeletion()).toBe('gone');
+  });
+
+  it.each([
+    ['is refused', databaseError(403, '42501')],
+    ['fails on the server', databaseError(500, 'XX000')],
+    ['meets a server without the table', databaseError(404, 'PGRST205')],
+  ])('counts as not stored when the request %s', async (_name, answer) => {
+    const { account, server } = setUp();
+    await started(account);
+    server.override(REQUEST_DELETION, answer);
+    expect(await account.requestDeletion()).toBe('not_stored');
+  });
+
+  it.each([
+    ['401', { status: 401, body: { error: 'not_signed_in' } }],
+    ['404: the function is not deployed', { status: 404, body: { code: 'NOT_FOUND' } }],
+    ['500', { status: 500, body: { error: 'delete_failed' } }],
+    ['200 without the word', { status: 200, body: {} }],
+    ['200 with something else', { status: 200, body: { deleted: 'yes' } }],
+  ])('is not deleted when the function answers %s', async (_name, answer) => {
+    const { account, server } = setUp();
+    await started(account);
+    server.override(DELETE_ACCOUNT, answer);
+    expect(await account.deleteAccount()).toBe(false);
+    expect(account.getState().kind).toBe('guest');
+  });
+
+  it('does nothing without a connection, a session or a backend', async () => {
+    const { account, server } = setUp();
+    expect(await account.requestDeletion()).toBe('not_stored');
+    expect(await account.deleteAccount()).toBe(false);
+    expect(server.requests).toEqual([]);
+    await started(account);
+    server.setOffline(true);
+    expect(await account.requestDeletion()).toBe('not_stored');
+    expect(await account.deleteAccount()).toBe(false);
+
+    const off = setUp({ config: { kind: 'off', reason: 'not_configured' } });
+    expect(await off.account.requestDeletion()).toBe('not_stored');
+    expect(await off.account.deleteAccount()).toBe(false);
   });
 });
 

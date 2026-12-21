@@ -11,6 +11,7 @@ import { DevContentError } from '@/data/devContent';
 
 import { ExamDateField } from './ExamDateField';
 import { BackupLine } from './settings/BackupLine';
+import { DeleteAccount } from './settings/DeleteAccount';
 import { SaveProgress } from './settings/SaveProgress';
 import { SignIn } from './settings/SignIn';
 import { SignOut } from './settings/SignOut';
@@ -130,11 +131,13 @@ export function SettingsScreen() {
   const { current, refresh } = useCurrentExam();
   const [saveError, setSaveError] = useState(false);
   const [confirming, setConfirming] = useState<
-    'reset' | 'remove-dev' | 'save-progress' | 'sign-in' | 'sign-out' | null
+    'reset' | 'remove-dev' | 'save-progress' | 'sign-in' | 'sign-out' | 'delete-account' | null
   >(null);
-  /** Signed in to another account: the screens below still show the old one, so leaving starts again. */
-  const [signedIn, setSignedIn] = useState(false);
+  /** Signed in elsewhere or deleted: the screens below still show the old account, so leaving starts again. */
+  const [accountChanged, setAccountChanged] = useState(false);
   const [devResult, setDevResult] = useState<{ ok: boolean; text: string } | null>(null);
+  /** Kept while the account is being deleted, when there is no signed-in state to read it from. */
+  const [deletingGuest, setDeletingGuest] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [resetFailed, setResetFailed] = useState(false);
   const showDeveloper = __DEV__ && resetLocalData !== null;
@@ -191,7 +194,7 @@ export function SettingsScreen() {
         <IconButton
           icon="back"
           label={st.back}
-          onPress={() => (signedIn ? void restartApp() : router.back())}
+          onPress={() => (accountChanged ? void restartApp() : router.back())}
           testID="settings-back"
         />
         <Text variant="headlineMd" color="primary" accessibilityRole="header">
@@ -207,7 +210,7 @@ export function SettingsScreen() {
           accountSwitch={accountSwitch}
           clock={clock}
           onClose={() => setConfirming(null)}
-          onSignedIn={() => setSignedIn(true)}
+          onSignedIn={() => setAccountChanged(true)}
           onDone={() => void restartApp()}
         />
       ) : confirming === 'sign-out' ? (
@@ -216,6 +219,14 @@ export function SettingsScreen() {
           backup={backup}
           clock={clock}
           onClose={() => setConfirming(null)}
+          onDone={() => void restartApp()}
+        />
+      ) : confirming === 'delete-account' ? (
+        <DeleteAccount
+          accountSwitch={accountSwitch}
+          isGuest={deletingGuest}
+          onClose={() => setConfirming(null)}
+          onDeleted={() => setAccountChanged(true)}
           onDone={() => void restartApp()}
         />
       ) : confirming === 'reset' ? (
@@ -305,6 +316,23 @@ export function SettingsScreen() {
                   onPress={() => setConfirming('sign-out')}
                   fullWidth
                   testID="settings-sign-out"
+                />
+              ) : null}
+              {/* Before the first contact there is no account, and nothing on the server to delete. */}
+              {accountState.kind === 'email' || accountState.kind === 'guest' ? (
+                <Button
+                  label={
+                    accountState.kind === 'guest'
+                      ? st.account.deletion.guest.link
+                      : st.account.deletion.email.link
+                  }
+                  variant="text"
+                  onPress={() => {
+                    setDeletingGuest(accountState.kind === 'guest');
+                    setConfirming('delete-account');
+                  }}
+                  fullWidth
+                  testID="settings-delete-account"
                 />
               ) : null}
             </Card>

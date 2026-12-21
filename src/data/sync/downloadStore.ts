@@ -78,9 +78,16 @@ export interface DownloadStore {
    * Makes sure that the data on this phone belongs to this account before anything is sent or saved.
    * The first account seen takes the data that is there. After that, another email account means that the
    * old data is cleared (the user agreed to that when signing in), and another guest account means that
-   * the old one was lost, so everything is queued again for the new one. True when something was done.
+   * the old one was lost, so everything is queued again for the new one, unless its deletion was asked
+   * for: then it is cleared. True when something was done.
    */
   claim(userId: string, isGuest: boolean, now: number): boolean;
+  /**
+   * Remembers that the server has a request to delete this account (PROMPT 023, D74). If the account is
+   * gone at a later start, claim then clears its data instead of sending it again as a new guest's.
+   */
+  markDeletionRequested(now: number): void;
+  deletionRequested(): boolean;
   /** Clears the user's data for this account, whatever is there. */
   startOver(userId: string): void;
   /** Clears the user's data; it belongs to nobody afterwards. */
@@ -261,17 +268,25 @@ export function createDownloadStore(deps: DownloadStoreDeps): DownloadStore {
 
   return {
     claim(userId, isGuest, now) {
-      const owner = account()?.userId ?? null;
+      const before = account();
+      const owner = before?.userId ?? null;
       if (owner === userId) return false;
+      const deleted = (before?.deletionRequestedAt ?? null) !== null;
       write((tx) => {
         if (owner !== null) {
-          if (isGuest) moveToNewAccount(tx, newId, now);
+          if (isGuest && !deleted) moveToNewAccount(tx, newId, now);
           else clearUserData(tx);
         }
         setOwner(tx, userId);
       });
       return true;
     },
+
+    markDeletionRequested(now) {
+      write((tx) => tx.update(syncAccount).set({ deletionRequestedAt: now }).run());
+    },
+
+    deletionRequested: () => (account()?.deletionRequestedAt ?? null) !== null,
 
     startOver(userId) {
       write((tx) => {

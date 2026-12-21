@@ -4,6 +4,7 @@ import type {
   AccountService,
   AccountState,
   BackendDiagnostics,
+  DeletionRequest,
   EmailStepResult,
   ProfileSeed,
 } from '@/data/backend/accountService';
@@ -41,6 +42,8 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     async () => ({ ok: true }),
   );
   const signOut = jest.fn<() => Promise<boolean>>(async () => true);
+  const requestDeletion = jest.fn<() => Promise<DeletionRequest>>(async () => 'stored');
+  const deleteAccount = jest.fn<() => Promise<boolean>>(async () => true);
   const start = jest.fn<(readProfile: () => ProfileSeed) => () => void>(() => stop);
   const diagnostics = jest.fn<() => Promise<BackendDiagnostics>>(async () => OFF_DIAGNOSTICS);
   /** No server unless a test gives one: the sync then finds no connection. */
@@ -60,6 +63,8 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     sendSignInCode,
     verifySignInCode,
     signOut,
+    requestDeletion,
+    deleteAccount,
     resendAllowedAt: () => resendAt,
     diagnostics,
     serverPort,
@@ -74,6 +79,8 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     sendSignInCode,
     verifySignInCode,
     signOut,
+    requestDeletion,
+    deleteAccount,
     diagnostics,
     setState(next: AccountState) {
       state = next;

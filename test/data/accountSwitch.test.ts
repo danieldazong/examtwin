@@ -338,6 +338,152 @@ describe('signing out', () => {
   });
 });
 
+describe('deleting the account (PROMPT 023, D74)', () => {
+  const serverRows = (p: SyncPhone, userId: string) =>
+    Object.entries(p.server.tables).flatMap(([table, stored]) =>
+      [...stored.values()].filter((row) => row[table === 'profiles' ? 'id' : 'user_id'] === userId),
+    ).length;
+  const DELETE = 'POST /functions/v1/delete-account';
+  const REQUEST = 'POST /rest/v1/deletion_requests';
+
+  it.each([
+    ['an account with an email', true],
+    ['a guest', false],
+  ])('%s: the server and this phone lose everything, and a new guest starts', async (_n, email) => {
+    const p = await (email ? accountWithProgress() : phone());
+    if (!email) {
+      makeProgress(p);
+      await p.start();
+    }
+    const content = contents(p, CONTENT_TABLES);
+    expect(serverRows(p, USER)).toBeGreaterThan(4);
+    expect(await p.accountSwitch.deleteAccount()).toBe('deleted');
+    // The request is stored before the function is called.
+    const order = p.server.requests.map((r) => `${r.method} ${r.path.split('?')[0]}`);
+    expect(order.indexOf(REQUEST)).toBeGreaterThan(-1);
+    expect(order.indexOf(REQUEST)).toBeLessThan(order.indexOf(DELETE));
+    expect(serverRows(p, USER)).toBe(0);
+    expect(p.server.deletionRequests.size).toBe(0);
+    for (const table of USER_DATA_TABLES) expect(count(p, getTableName(table))).toBe(0);
+    expect(contents(p, CONTENT_TABLES)).toEqual(content);
+    expect(p.account.getState()).toEqual({ kind: 'signed_out' });
+
+    p.stop();
+    await p.start();
+    await p.advance(10 * MINUTE);
+    const state = p.account.getState();
+    expect(state).toMatchObject({ kind: 'guest' });
+    expect(state).not.toMatchObject({ userId: USER });
+    expect(serverRows(p, USER)).toBe(0);
+    expect(p.server.tables.practice_answers.size).toBe(0);
+    expect(p.accountSwitch.deletionRequested()).toBe(false);
+  });
+
+  it('only the caller’s account is deleted', async () => {
+    const a = await accountWithProgress();
+    const b = await phone({ server: a.server, device: 1 });
+    makeProgress(b, 3);
+    await b.start();
+    const rowsOfA = serverRows(a, USER);
+    expect(await b.accountSwitch.deleteAccount()).toBe('deleted');
+    expect(serverRows(a, USER)).toBe(rowsOfA);
+    expect(a.server.tables.practice_answers.size).toBe(1);
+  });
+
+  it('when the request cannot be stored, nothing changes and the function is not called', async () => {
+    const p = await accountWithProgress();
+    // The study data. The sync's own notes may change: it starts again.
+    const study = USER_DATA_TABLES.map(getTableName).filter((name) => !name.startsWith('sync_'));
+    const before = contents(p, study);
+    p.server.setOffline(true);
+    expect(await p.accountSwitch.deleteAccount()).toBe('not_requested');
+    p.server.setOffline(false);
+    p.server.override(REQUEST, databaseError(500, 'XX000'));
+    expect(await p.accountSwitch.deleteAccount()).toBe('not_requested');
+    expect(p.server.count(DELETE)).toBe(0);
+    expect(p.accountSwitch.deletionRequested()).toBe(false);
+    expect(contents(p, study)).toEqual(before);
+    // The sync goes on.
+    answerQuestion(p, 9);
+    await p.advance(SAVE_DEBOUNCE_MS);
+    expect(p.server.tables.practice_answers.size).toBe(2);
+  });
+
+  it('when the function fails, the request stays, the phone keeps its data, and trying again works', async () => {
+    const p = await accountWithProgress();
+    p.server.override(DELETE, { status: 500, body: { error: 'delete_failed' } });
+    expect(await p.accountSwitch.deleteAccount()).toBe('requested');
+    expect([...p.server.deletionRequests]).toEqual([USER]);
+    expect(p.accountSwitch.deletionRequested()).toBe(true);
+    expect(p.account.getState()).toMatchObject({ kind: 'email', userId: USER });
+    expect(count(p, 'practice_answers')).toBe(1);
+    p.server.override(DELETE, null);
+    expect(await p.accountSwitch.deleteAccount()).toBe('deleted');
+    expect(serverRows(p, USER)).toBe(0);
+    expect(count(p, 'practice_answers')).toBe(0);
+  });
+
+  it('when the answer gets lost, trying again finds the account gone and finishes', async () => {
+    const p = await accountWithProgress();
+    p.server.override(DELETE, { status: 504, body: {} });
+    expect(await p.accountSwitch.deleteAccount()).toBe('requested');
+    p.server.deleteUser(USER); // the server did it after all
+    p.server.override(DELETE, null);
+    expect(await p.accountSwitch.deleteAccount()).toBe('deleted');
+    expect(count(p, 'practice_answers')).toBe(0);
+  });
+
+  it('an account deleted later by the owner is never sent again as a new guest’s', async () => {
+    const p = await accountWithProgress();
+    p.server.override(DELETE, { status: 500, body: {} });
+    expect(await p.accountSwitch.deleteAccount()).toBe('requested');
+    p.stop();
+    p.server.deleteUser(USER);
+    // The old session is no longer valid, so the next start makes a new guest.
+    const { database, server } = p;
+    const next = await phone({ database, server, device: 1, now: NOW + MINUTE });
+    await next.start();
+    await next.advance(10 * MINUTE);
+    expect(next.account.getState().kind).toBe('guest');
+    expect(count(next, 'practice_answers')).toBe(0);
+    expect(count(next, 'attempts')).toBe(0);
+    expect(server.tables.practice_answers.size).toBe(0);
+    expect(server.tables.attempts.size).toBe(0);
+    expect(next.accountSwitch.deletionRequested()).toBe(false);
+  });
+
+  it('the app closed after the account was deleted, before the phone was cleared: the next start clears it', async () => {
+    const p = await accountWithProgress();
+    const clear = jest.spyOn(p.data.downloadStore, 'clear').mockImplementation(() => {
+      throw new Error('closed');
+    });
+    expect(await p.accountSwitch.deleteAccount()).toBe('deleted');
+    clear.mockRestore();
+    expect(count(p, 'practice_answers')).toBe(1);
+    p.stop();
+    await p.start();
+    await p.advance(10 * MINUTE);
+    expect(count(p, 'practice_answers')).toBe(0);
+    expect(p.server.tables.practice_answers.size).toBe(0);
+  });
+
+  it('a phone whose database refuses asks for nothing', async () => {
+    const p = await accountWithProgress();
+    const claim = jest.spyOn(p.data.downloadStore, 'claim').mockImplementation(() => {
+      throw new Error('disk full');
+    });
+    expect(await p.accountSwitch.deleteAccount()).toBe('not_requested');
+    claim.mockRestore();
+    expect(p.server.count(REQUEST)).toBe(0);
+  });
+
+  it('without an account there is nothing to delete', async () => {
+    const p = await phone();
+    expect(await p.accountSwitch.deleteAccount()).toBe('not_requested');
+    expect(p.server.requests).toEqual([]);
+  });
+});
+
 describe('the revision after a reset (PROMPT 021.1, note a)', () => {
   /** "Reset local data": a new database, the same account on the server at revision 7. */
   async function afterReset() {

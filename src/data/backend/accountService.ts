@@ -7,7 +7,7 @@ import { maskEmail } from '@/lib/maskEmail';
 import { codeRequestError, emailErrorCode, type EmailErrorCode } from './authErrors';
 import { createBackendClient, SESSION_STORAGE_KEY } from './client';
 import type { BackendConfig, BackendOffReason } from './config';
-import { createServerPort, type ServerPort } from './serverPort';
+import { answered, createServerPort, type ServerPort } from './serverPort';
 import type { EncryptedStorage } from './sessionStorage';
 
 /** Who the app is signed in as. Never holds a token or a full email address. */
@@ -29,6 +29,12 @@ export interface ProfileSeed {
 
 export type EmailStepResult =
   { readonly ok: true } | { readonly ok: false; readonly code: EmailErrorCode };
+
+/**
+ * stored: the server has the request to delete this account. not_stored: it has not, so nothing will be
+ * deleted. gone: the account does not exist any more.
+ */
+export type DeletionRequest = 'stored' | 'not_stored' | 'gone';
 
 export interface BackendDiagnostics {
   /** Why the backend is off, or null when it is configured. */
@@ -90,6 +96,13 @@ export interface AccountService {
    * service is started again. False when the phone could not remove the session.
    */
   signOut(): Promise<boolean>;
+  /** Asks the server to delete the signed-in account (PROMPT 023, D74). Asking twice is harmless. */
+  requestDeletion(): Promise<DeletionRequest>;
+  /**
+   * Deletes the signed-in account on the server, now. The server knows who is asking from the session
+   * alone. True only when the server said that the account is gone.
+   */
+  deleteAccount(): Promise<boolean>;
   /** When another code may be asked for (epoch ms), or null when it may be now. */
   resendAllowedAt(): number | null;
   diagnostics(): Promise<BackendDiagnostics>;
@@ -114,6 +127,9 @@ const storedSessionSchema = z.object({
 });
 
 const emailSchema = z.email().max(254);
+const deletedSchema = z.object({ deleted: z.literal(true) });
+/** Postgres: the row points to a user that does not exist. */
+const NO_SUCH_USER = 'code_23503';
 const codeSchema = z.string().regex(/^\d{6}$/);
 
 interface Identity {
@@ -412,6 +428,33 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       codeSentAt = null;
       setState({ kind: 'signed_out' });
       return true;
+    },
+
+    async requestDeletion() {
+      if (config.kind === 'off') return 'not_stored';
+      if (connecting !== null) await connecting;
+      const user = signedIn();
+      if (user === null) return 'not_stored';
+      const result = await answered(
+        getClient(config)
+          .from('deletion_requests')
+          .upsert({ user_id: user.userId }, { onConflict: 'user_id', ignoreDuplicates: true })
+          .retry(false),
+      );
+      if (result.ok) return 'stored';
+      return result.kind === 'refused' && result.code === NO_SUCH_USER ? 'gone' : 'not_stored';
+    },
+
+    async deleteAccount() {
+      if (config.kind === 'off' || signedIn() === null) return false;
+      try {
+        const { data, error } = await getClient(config).functions.invoke('delete-account', {
+          method: 'POST',
+        });
+        return error === null && deletedSchema.safeParse(data).success;
+      } catch {
+        return false;
+      }
     },
 
     resendAllowedAt: () => (resendAt !== null && clock() < resendAt ? resendAt : null),

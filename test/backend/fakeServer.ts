@@ -97,6 +97,9 @@ export function createFakeServer() {
   const pendingEmails = new Map<string, FakeUser>();
   /** Accounts that have an email. */
   const accounts = new Map<string, FakeUser>();
+  /** Users whose deletion was asked for, and users that are deleted. */
+  const deletionRequests = new Set<string>();
+  const gone = new Set<string>();
   /** The server's time for changed_at, and when each row was last stored (D66). */
   let serverNow = () => 1_800_000_000_000;
   const changedAt = new Map<string, string>();
@@ -135,6 +138,27 @@ export function createFakeServer() {
       changedAt.set(key, at);
     }
     return at;
+  }
+
+  /** As the delete-account function: the caller only, and with the user every row of theirs. */
+  function deleteUser(id: string): void {
+    gone.add(id);
+    deletionRequests.delete(id);
+    for (const [table, rows] of Object.entries(tables)) {
+      for (const [key, row] of rows) {
+        if (row[table === 'profiles' ? 'id' : 'user_id'] === id) rows.delete(key);
+      }
+    }
+    for (const [email, user] of accounts) if (user.id === id) accounts.delete(email);
+  }
+
+  function answerDeletionRequest(request: RecordedRequest): FakeAnswer {
+    const { user_id: id, ...rest } = request.body as Row;
+    // The user may write nothing but the id, and only their own.
+    if (Object.keys(rest).length > 0 || id !== current?.id) return databaseError(403, '42501');
+    if (gone.has(String(id))) return databaseError(409, '23503');
+    deletionRequests.add(String(id));
+    return { status: 201, body: null };
   }
 
   /** The rows a query may see: the user's own (Row Level Security), narrowed by its filters. */
@@ -180,6 +204,10 @@ export function createFakeServer() {
     const guarded = table === 'profiles' || table === 'attempts';
     const newer = (old: Row, next: Row) => !guarded || Number(next.revision) > Number(old.revision);
     const written: Row[] = [];
+    // Every row points to its user.
+    if (current !== null && gone.has(current.id)) {
+      return request.method === 'PATCH' ? { status: 200, body: [] } : databaseError(409, '23503');
+    }
     if (request.method === 'PATCH') {
       const changes = asStored(request.body as Row);
       for (const old of select(table, query)) {
@@ -251,12 +279,22 @@ export function createFakeServer() {
         accounts.set(email, user);
         return { status: 200, body: session(user) };
       }
+      case 'POST /rest/v1/deletion_requests':
+        return answerDeletionRequest(request);
+      case 'POST /functions/v1/delete-account':
+        if (current === null) return { status: 401, body: { error: 'not_signed_in' } };
+        deleteUser(current.id);
+        return { status: 200, body: { deleted: true } };
       case 'POST /auth/v1/token':
+        if (gone.has(byToken.get(String(body.refresh_token))?.id ?? '')) {
+          return authError(400, 'refresh_token_not_found');
+        }
         return {
           status: 200,
           body: session(byToken.get(String(body.refresh_token)) ?? current),
         };
       case 'POST /auth/v1/logout':
+        if (current !== null && gone.has(current.id)) return authError(403, 'user_not_found');
         return { status: 204, body: null };
       default:
         throw new Error(`the fake server does not know ${key}`);
@@ -292,6 +330,9 @@ export function createFakeServer() {
     requests,
     profiles,
     tables,
+    deletionRequests,
+    /** The owner deletes an account by hand, days later. */
+    deleteUser,
     refuse(rule: (table: FakeTable, row: Row) => FakeAnswer | null) {
       refuse = rule;
     },

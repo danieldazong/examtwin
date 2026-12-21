@@ -85,7 +85,8 @@ export function serverAnswer({ error, status, data }: Response): ServerAnswer {
   return { ok: false, kind: temporary ? 'temporary' : 'refused', code: safeCode };
 }
 
-async function answered(request: PromiseLike<Response>): Promise<ServerAnswer> {
+/** Waits for one request and sorts its answer. */
+export async function answered(request: PromiseLike<Response>): Promise<ServerAnswer> {
   try {
     return serverAnswer(await request);
   } catch {

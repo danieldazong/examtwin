@@ -753,6 +753,38 @@ export const appStrings = {
         confirm: 'Sign out',
         failed: 'Signing out did not work. Please try again.',
       },
+      /** Deleting the account (PROMPT 023, D74). "word" must be typed exactly as it is here. */
+      deletion: {
+        email: {
+          link: 'Delete account',
+          title: 'Delete your account?',
+          account: 'Your account',
+          doneTitle: 'Your account is deleted',
+        },
+        guest: {
+          link: 'Delete my data',
+          title: 'Delete your data?',
+          account: 'Your guest account',
+          doneTitle: 'Your data is deleted',
+        },
+        whatGoes: 'This will be deleted:',
+        online: 'All your progress saved online',
+        phone: "This phone's progress",
+        forever: 'This cannot be undone.',
+        whatStays: 'This will not be deleted:',
+        subscription:
+          'Deleting your account does not cancel a subscription. Cancel it in your App Store or Google Play settings.',
+        word: 'DELETE',
+        typeWord: 'Type DELETE to confirm',
+        unfinished:
+          "We couldn't finish deleting your account. It will be completed within 30 days, or tap Try again.",
+        notRequested:
+          "We couldn't reach the server, so your account has not been deleted. Check your connection and try again.",
+        again: 'Try again',
+        close: 'Close',
+        done: 'You can go on as a new guest.',
+        continue: 'Continue',
+      },
       emailHelp: 'We will send a 6-digit code to this address. There is no password.',
       emailLabel: 'Email address',
       send: 'Send code',

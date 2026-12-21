@@ -5,7 +5,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 export interface AccountFieldProps extends Pick<
   TextInputProps,
-  'autoComplete' | 'keyboardType' | 'maxLength' | 'textContentType'
+  'autoCapitalize' | 'autoComplete' | 'keyboardType' | 'maxLength' | 'textContentType'
 > {
   readonly label: string;
   readonly value: string;
@@ -35,9 +35,9 @@ export function AccountField({
         {label}
       </Text>
       <TextInput
+        autoCapitalize="none"
         {...input}
         accessibilityLabel={label}
-        autoCapitalize="none"
         autoCorrect={false}
         editable={!disabled}
         maxFontSizeMultiplier={theme.layout.maxFontSizeMultiplier}

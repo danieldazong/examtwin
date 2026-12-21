@@ -4,7 +4,8 @@ import type { DownloadStore } from './downloadStore';
 import type { RestoreResult, SyncService } from './syncService';
 
 /*
- * Changing the account on this phone (PROMPT 022): signing in to an existing one and signing out. In both,
+ * Changing the account on this phone: signing in to an existing one and signing out (PROMPT 022), and
+ * deleting the account (PROMPT 023, D74). In each,
  * the sync is stopped first, so nothing of one account can be sent to the other. The phone also stores
  * whose data it holds: if the app is closed halfway, the sync finishes the job at the next start
  * (DownloadStore.claim).
@@ -17,6 +18,12 @@ export interface WhatIsAtStake {
   /** A running simulation is only on this phone (D62). */
   readonly simulationInProgress: boolean;
 }
+
+/**
+ * deleted: the account is gone, this phone is cleared and has no session. requested: the server has the
+ * request but could not finish it now. not_requested: the server has nothing; nothing has changed.
+ */
+export type DeletionOutcome = 'deleted' | 'requested' | 'not_requested';
 
 export interface AccountSwitch {
   /** The progress on this phone, for the warning before it is replaced. */
@@ -35,10 +42,17 @@ export interface AccountSwitch {
    * that was backed up.
    */
   signOut(): Promise<boolean>;
+  /** Deletes the account on the server and then this phone's data. It may be called again. */
+  deleteAccount(): Promise<DeletionOutcome>;
+  /** True while the server has a request to delete this account that is not finished yet. */
+  deletionRequested(): boolean;
 }
 
 export interface AccountSwitchDeps {
-  readonly account: Pick<AccountService, 'getState' | 'verifySignInCode' | 'signOut'>;
+  readonly account: Pick<
+    AccountService,
+    'getState' | 'verifySignInCode' | 'signOut' | 'requestDeletion' | 'deleteAccount'
+  >;
   readonly sync: SyncService;
   readonly downloads: DownloadStore;
   readonly clock: () => number;
@@ -102,6 +116,48 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
       // Still signed in: the sync downloads everything again.
       sync.start();
       return false;
+    },
+
+    async deleteAccount() {
+      const user = userId();
+      if (user === null) return 'not_requested';
+      // Nothing may be sent while the account is being deleted.
+      sync.stop();
+      try {
+        // The note below belongs to this account, so the phone must know whose data it holds.
+        downloads.claim(user, account.getState().kind === 'guest', clock());
+      } catch {
+        sync.start();
+        return 'not_requested';
+      }
+      if ((await account.requestDeletion()) === 'not_stored') {
+        sync.start();
+        return 'not_requested';
+      }
+      try {
+        downloads.markDeletionRequested(clock());
+      } catch {
+        // Only needed if the answer below gets lost. The deletion itself goes on.
+      }
+      if (!(await account.deleteAccount())) {
+        sync.start();
+        return 'requested';
+      }
+      try {
+        downloads.clear();
+      } catch {
+        // The account is gone. The next start clears this data, because of the note above.
+      }
+      await account.signOut();
+      return 'deleted';
+    },
+
+    deletionRequested() {
+      try {
+        return downloads.deletionRequested();
+      } catch {
+        return false;
+      }
     },
   };
 }
