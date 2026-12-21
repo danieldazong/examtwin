@@ -667,7 +667,7 @@ Maestro (moved to M10) is not set up yet.
   - **2g timing:** 20 simulations, 2,000 answers and 5,000 reviews. Until PROMPT 018 the test
     asserted a median under 300 ms; seen about 70 ms alone and 86 to 279 ms in full parallel runs.
     PROMPT 018 moved the precise timing to `npm run bench` and left a 1,000 ms guard (see
-    "Performance bench").
+    "Performance bench"). PROMPT 023.1 raised the guard to 3,000 ms.
 - **Screens:** `test/app/progress.test.tsx`: every section empty with its hint; readiness, the
   trend's text alternative ("Simulation scores, oldest to newest: 50.0%, 62.5%"), Questions done
   and To exam; domain values with the weakest in words; "Not enough data" then a value; the 7-day
@@ -751,7 +751,13 @@ Maestro (moved to M10) is not set up yet.
 
 - **Guards in the normal suite:** `test/data/progressService.test.ts` "performance guards"
   builds the same data and asserts one Progress build, and one decks plus session read, each
-  under 1,000 ms. That catches a real regression (a query per item, say), not machine load.
+  under 3,000 ms. That catches a real regression (a query per item, say), not machine load.
+- **Raised from 1,000 to 3,000 ms (PROMPT 023.1, reviewer):** on 2026-12-21 a full `npm run check`
+  failed once because the Progress build measured 1,044 ms (`.logs/check-023-0-FAILED.log`). The PC was
+  busy: the whole Jest run took 304 s against about 205 s normally. The file alone passed, and the next
+  full run on the same code passed. The bench measures this build at 72 to 246 ms, so 1,000 ms was
+  within reach of machine load alone. 3,000 ms still catches a real regression. The precise numbers stay
+  in `npm run bench`. No other guard was changed.
 - **When:** run `npm run bench` at each milestone check, with the machine otherwise idle, and
   add the numbers to the table below.
 - **Results (development PC, i5-8250U, 7.9 GB RAM; median and range over 15 runs):**
@@ -764,8 +770,8 @@ Maestro (moved to M10) is not set up yet.
 
   The two later rows were measured one after the other, a few hours after the first: the step 1
   code itself was as slow then, so the rise is the machine's state (temperature or background
-  work), not the PROMPT 018 code. This is why the numbers are read as a range and only a 1,000 ms
-  guard runs in the suite. Logs: `.logs/bench-018-*.log` (not committed).
+  work), not the PROMPT 018 code. This is why the numbers are read as a range and only a loose
+  guard (3,000 ms since PROMPT 023.1) runs in the suite. Logs: `.logs/bench-018-*.log` (not committed).
 
   M5 milestone check (2026-12-18): the owner reported "M5 phone check passed" without the bench
   lines, so no row is recorded for it. Add one when the numbers are sent.

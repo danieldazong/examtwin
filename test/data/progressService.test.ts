@@ -523,13 +523,14 @@ describe("simulation days for today's plan (PROMPT 018, D59)", () => {
 /*
  * PROMPT 018 (step 1b): a loose regression guard only. The precise timing (medians and ranges) is in
  * `npm run bench` (bench/progress.bench.ts), outside `npm run check` and CI, because tight timing
- * assertions failed at random under load. 1,000 ms catches a real regression (an accidental
- * query per item, say), never ordinary machine load.
+ * assertions failed at random under load. 3,000 ms catches a real regression (an accidental
+ * query per item, say), never ordinary machine load. PROMPT 023.1 raised it from 1,000 ms after a run
+ * under load measured 1,044 ms (docs/TESTING.md).
  */
 describe('performance guards (2g data: 20 simulations, 2,000 answers, 5,000 reviews)', () => {
-  const GUARD_MS = 1000;
+  const GUARD_MS = 3000;
 
-  it('builds the whole Progress data and the Leitner deck reads in under 1,000 ms each', async () => {
+  it('builds the whole Progress data and the Leitner deck reads in under 3,000 ms each', async () => {
     const t = await setup();
     seedLargeProgressData(t);
     progressOf(t); // warms the code paths
