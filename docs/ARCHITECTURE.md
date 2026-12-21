@@ -175,7 +175,7 @@ migrations. Only `src/data` touches it, and lint enforces that (D20).
 | `src/data/diagnostics.ts`   | Developer-only database checks; `deviceDiagnostics.ts` runs them on the phone        |
 | `src/data/ids.ts`           | `uuidGenerator` (expo-crypto `randomUUID`); tests inject deterministic ids           |
 
-### Tables (migrations 0000_init to 0006_sync_revisions)
+### Tables (migrations 0000_init to 0007_failed_rounds)
 
 Column names are snake_case, times are epoch-millisecond integers, structured fields are TEXT JSON
 and booleans are 0/1 integers with CHECK constraints.
@@ -210,7 +210,8 @@ Migration 0005 added three new tables only: `flashcards` (`exam_id`, `domain`, `
 ms) and `source` (`deck` or `my-cards`), with indexes on (`exam_id`, `reviewed_at`) and `card_id`)
 and `personal_cards` (`exam_id`, `question_id`, `created_at`).
 Migration 0006 only adds: `outbox.revision` and `attempts.revision` (integers, 1 for every existing
-row) and the `sync_profile` table (PROMPT 021).
+row) and the `sync_profile` table (PROMPT 021). Migration 0007 adds `outbox.failed_rounds` and
+`outbox.failed_version` (PROMPT 021.1, D69).
 
 `questions` also stores `reviewed_by`, so a stored question can be re-validated with the
 question schema (reviewed and live questions need a reviewer).
@@ -746,7 +747,7 @@ Sends the outbox to the server. It only uploads; downloading and restoring is PR
 4. Each event becomes a server row and is checked by its schema. The mapping is D67.
 5. The rows the server took are marked as sent. For a simulation or the profile, a row that does not
    come back was ignored by its revision: the server row is read and D61 applied.
-6. Failures follow D68.
+6. Failures follow D68. Failed changes get new rounds of tries, or are sent by "Try again" (D69).
 
 `AppBootstrap` starts the sender after the account. "Reset local data" stops it first. Screens read
 `useServices().backup`: `getStatus()` for Settings and `diagnostics()` for Diagnostics, neither of which

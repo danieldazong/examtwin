@@ -8,6 +8,13 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Changed (PROMPT 021.1)
+
+- Changes the server refused are tried again: a day later, after an app update, or with "Try again" in
+  Settings. App database migration 0007 (only adds).
+- New text for guests, and backup times in the phone's own format (new dependency: expo-localization).
+- Diagnostics: why the backup is paused, and each failed change with its rounds and next retry.
+
 ### Added (PROMPT 021)
 
 - Progress is uploaded in the background: practice answers, the Question of the Day, flashcard reviews, My

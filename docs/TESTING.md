@@ -978,13 +978,23 @@ which tests it would run.
   simulations in progress) had a second guard behind it, so a check was added that no refusal is counted.
 - The app's tests use a fake account with no server unless a test gives it one.
 
+### Failed changes and wording (PROMPT 021.1)
+
+- `syncService.test.ts`: a new round after a day (only on the foreground) and after an app update, 3 tries a
+  round, the stop after 7 rounds, "Try again", the server-update errors, and an answer from a clock 3 days
+  ahead that is accepted on a later round.
+- `outboxRepository.test.ts`: the same rules at the level of the table; `migrationDataSafety.test.ts`:
+  migration 0007.
+- `backup.test.tsx`: the button, the Diagnostics rows, and the times for US, British and German phones and
+  for a US phone set to 24 hours. The 12/24-hour setting is a mock there: the phone check is the proof.
+
 ## M6 phone check (PROMPTs 019 to 023)
 
 One check closes M6. Each prompt of the milestone adds its steps here.
 
 - [x] PROMPT 020.1: "Open Diagnostics twice (every check passes both times), then answer a practice
       question, close and reopen the app, and confirm the answer was saved." PASSED (owner, 2026-12-21).
-- [ ] PROMPT 021, after the owner's `db push` (DEPLOYMENT.md). Restart Metro with `npx expo start --clear`.
+- [ ] PROMPT 021 and 021.1, after the owner's `db push` (DEPLOYMENT.md). Restart Metro with `npx expo start --clear`.
   1. Answer 3 practice questions, rate 3 flashcards, submit a short simulation (answer a few questions
      and submit) and change the exam date in Settings.
   2. Wait 10 seconds. Settings > Account shows "Backed up just now".
@@ -995,6 +1005,9 @@ One check closes M6. Each prompt of the milestone adds its steps here.
   5. Turn airplane mode off, leave the app and return to it. Settings shows "Backed up just now", and the
      answer is in `practice_answers` once.
   6. Diagnostics > Outbox: 0 waiting, 0 failed, and the time of the last send.
+  7. Settings > Account shows the new guest text. After two minutes the line reads "Backed up today at"
+     with the time as the phone writes it. Switch the phone between 12 and 24 hours, wait half a minute
+     and look again.
 
 ## "A worker process has failed to exit gracefully" (PROMPT 020)
 

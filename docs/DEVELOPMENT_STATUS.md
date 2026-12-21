@@ -4,13 +4,19 @@
   on `prompt-021-upload-sync` and waits for the review, CI and the owner's `db push`.
 - PROMPT 021, what it does: uploads practice answers, Question of the Day, flashcard reviews, My cards,
   finished simulations and the exam choice and date to `examtwin-dev`, for guests too. D66 to D68.
-  - `npm run check` before each commit: exit 0. The last code commit: 1,776 tests in 104 suites.
+  - The review asked for changes (2026-12-21): PROMPT 021.1, on the same branch. Failed changes are tried
+    again (D69), new words for guests and backup times, and the server before the app (DEPLOYMENT.md).
+  - `npm run check` before each commit: exit 0. The last code commit: 1,804 tests in 104 suites.
   - Not verified on the PC: the 46 new pgTAP tests (they run only in CI) and any request to the real
     server. The sync was tested against a fake server only.
-  - Open for the owner: the words for a backup on another day, and the guest text, which will no longer
-    be true once a guest's progress is uploaded (DECISIONS.md, "PROMPT 021 choices").
-  - After the merge the owner applies the server migration (DEPLOYMENT.md). Until then a finished
-    simulation, and whatever was queued after it, waits on the phone.
+  - The owner applies the server migration before starting the app on this branch (DEPLOYMENT.md). Until
+    then a finished simulation, and whatever was queued after it, waits on the phone.
+- Notes for PROMPT 022 (reviewer, PROMPT 021.1):
+  - (a) After "Reset local data" or with a new guest account, the local profile revision must start above
+    the server's: fetch the server's first. An older choice on the server must never replace a newer one
+    on the phone.
+  - (b) A lost guest account means a new guest ID. Changes already sent under the old ID must be uploaded
+    again under the new one, or the restore rules must cover it.
 - PROMPT 020 (guest sign-in, saving progress with an email, backend diagnostics) was approved and
   merged to `main` by fast-forward at a7c726a on 2026-12-19. The owner's words: "PROMPT 020 approved,
   CI green, merge it". `npm run check` on main before the push: exit 0, 1,644 tests in 98 suites.

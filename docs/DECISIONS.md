@@ -26,6 +26,7 @@ them; if one looks wrong, raise it and ask.
 | A17          | 2026-12-19 | Approved (owner, PROMPT 020)                  |
 | D66          | 2026-12-21 | Approved (owner, PROMPT 021)                  |
 | D67, D68     | 2026-12-21 | Rules set by PROMPT 021; details to review    |
+| D69          | 2026-12-21 | Approved (reviewer, PROMPT 021.1)             |
 
 ## D1. Only free content ships in the app
 
@@ -1248,17 +1249,39 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - No connection, or a server error (5xx): the sender stops and tries again after 30 seconds, doubling to
   30 minutes. Nothing is counted against an event, and the app is never blocked.
 - A refusal that will not change (a constraint, Row Level Security, an invalid payload): that event is
-  tried 3 times, then marked `failed`. It stays on the phone. The rest of the queue continues.
+  tried 3 times, then marked `failed`. It stays on the phone and is tried again later (D69). The rest of
+  the queue continues.
 - If a request with several rows is refused, its rows are sent one by one, so one bad row does not
   hold back the others.
 - An event that changes while it is being sent stays pending and is sent again: `markSent` needs the
   revision that was sent.
-- (detail) 401, 404, 408, 429 and "table or column unknown" count as "try later", not as refusals. The
-  last one is what a phone sees when the app is newer than the server.
+- A table or column the server does not know (PGRST204, PGRST205, 42703, 42P01) means that its migration
+  is not applied yet. It is handled like a server error, and Diagnostics says "Backup paused: server
+  update pending" (PROMPT 021.1).
+- (detail) 401, 404, 408 and 429 count as "try later", not as refusals.
 - (detail) Coming back to the foreground tries again at once after "no connection", but still waits
   after a server error.
-- Limits, accepted for now: a failed event is not sent again by itself, and a phone whose clock is more
-  than one day ahead gets its events refused, so they end up as failed.
+
+## D69. Failed changes are never stuck
+
+- Date: 2026-12-21. Status: Approved (reviewer, PROMPT 021.1). Points marked (detail) wait for the review.
+- Three refusals are one round, and the change is then marked `failed`. It gets a new round when the app
+  comes to the foreground (or starts) 24 hours or more after its last try, or at once when the app version
+  is another one than the version that gave up.
+- After 7 rounds nothing is tried automatically any more. The change is kept.
+- Settings > Account shows "Try again" next to "Some changes could not be backed up (n)". It makes every
+  failed change pending and sends now.
+- Diagnostics lists each failed change: type, error code, rounds and next retry time. No payload.
+- Reason: some refusals pass by themselves. A time from a phone whose clock was ahead is accepted once
+  that time has come, and a new app version may send a corrected row.
+- (detail) After 7 rounds a new app version does not try again either; only "Try again" does.
+- (detail) "Try again" starts the count from zero, so 7 new rounds are possible.
+- (detail) A failed profile change that a newer choice has replaced is removed from the queue when the
+  next round starts: the newer change holds the whole choice.
+- (detail) If the phone's clock is set back, waiting times from the wrong date are ignored.
+- (detail) Diagnostics lists at most 50 failed changes; the counts are always complete.
+- App database migration 0007 only adds `outbox.failed_rounds` and `outbox.failed_version`. It is a new
+  file because 0006 was already pushed and may be on a phone.
 
 ## A17. expo-crypto and aes-js for the encrypted session
 
@@ -1318,13 +1341,17 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## PROMPT 021 choices and design differences (for the review)
 
-- One line under the account status, with the approved words. Not approved yet: when the last backup was
-  on another day it reads "Backed up on December 20, 2026 at 22:15", because a time alone would mislead.
-- "Just now" means less than a minute ago. The time uses a 24-hour clock.
+- One line under the account status, with the words approved in PROMPT 021.1: "Backed up just now",
+  "Backed up today at 10:15 PM", "Backed up yesterday at 10:15 PM", "Backed up on Dec 20 at 10:15 PM".
+- "Just now" means less than a minute ago. Time and date follow the phone's locale and its 12/24-hour
+  setting. A date in another year also shows the year.
+- New dependency `expo-localization` (PROMPT 021.1): JavaScript knows the locale but not the phone's own
+  12/24-hour switch. It is part of Expo Go.
 - One change is written "1 change waiting to back up".
 - Which line is shown first: waiting or paused, then failed, then backed up. So failed changes are only
   mentioned once nothing else waits. Without a backend, or before anything was sent, there is no line.
-- Guests see this line under "Guest: your progress is saved on this phone only", as the prompt asks. Once
-  a guest's progress is uploaded the two lines contradict each other: the owner may want new words.
+- Guests read "You're using a guest account. Add your email to keep your progress if you change or lose
+  your phone." (PROMPT 021.1). A build without a backend has no account and no email button, so it
+  keeps "Guest: your progress is saved on this phone only", which is true there.
 - App database migration 0006 was needed: without a stored revision the outbox cannot tell that an event
   changed while it was being sent, and the profile and attempt revisions had nowhere to live.

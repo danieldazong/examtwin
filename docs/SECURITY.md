@@ -52,7 +52,7 @@ open nothing else.
 - A server error becomes a short code (`code_23514`, `http_403`). Its text is dropped, because it can
   quote the row.
 - Requests go through the signed-in user's session and the publishable key, so Row Level Security applies.
-- Settings and Diagnostics show counts, times, event types and codes, never a payload.
+- Settings and Diagnostics show counts, times, rounds, event types and codes, never a payload.
 
 ## Logging
 

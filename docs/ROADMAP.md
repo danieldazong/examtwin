@@ -76,9 +76,8 @@ M7 content notes (owner, PROMPT 016 review):
 PROMPT 019 (662aa20), PROMPT 020 (a7c726a) and PROMPT 020.1 (4c97261) are merged. PROMPT 021 is built
 and waits for its review. The carried outbox revision number is part of it.
 
-For PROMPT 022: download by `changed_at` (D66). Also to decide there: whether failed events can be sent
-again, when old sent events are removed from the phone, and whether a new guest account made after the
-old one was lost uploads the history again.
+For PROMPT 022: download by `changed_at` (D66), and the two notes in DEVELOPMENT_STATUS.md (the profile
+revision, and a lost guest account). Also to decide there: when old sent events are removed from the phone.
 
 Sign in with Apple and Google are in M8 (A13). Resend replaces the default auth emails now, not in M11
 (A14, changed on 2026-12-21).

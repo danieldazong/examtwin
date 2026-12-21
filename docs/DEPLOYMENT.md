@@ -47,9 +47,22 @@ put either in the repository or a log. The owner runs it on the development PC (
 2026-12-19), always with `--remote`. The settings in `supabase/config.toml` (anonymous sign-ins, email
 codes, email templates) are not part of `db push` and are set on the project separately.
 
+### The order: the server first, then the app (PROMPT 021.1)
+
+**A server migration is always applied before any app build that needs it is used.** This holds for
+`examtwin-dev` now and for `examtwin-prod` later.
+
+- `examtwin-dev`: when a branch adds a server migration, the owner runs `db push` **before starting the
+  app on that branch**, once the Database job in CI is green for it.
+- `examtwin-prod`: the migration is applied before the build is released to anyone.
+- So a migration must also work with the app version before it: it adds, it does not remove or rename.
+- If the order goes wrong, nothing is lost: the app keeps its changes, and Diagnostics > Outbox says
+  "Backup paused: server update pending" (D68).
+
 ### Waiting for the owner: 20261221120000_sync_columns.sql (PROMPT 021)
 
-After PROMPT 021 is merged, on the PC, in the project folder, on `main`:
+Before starting the app on `prompt-021-upload-sync`, with that branch checked out on the PC and its
+Database job green:
 
 1. `npx supabase db push --remote --dry-run`. It must list exactly `20261221120000_sync_columns.sql` and nothing else.
    If it lists anything else, or another project, stop.
@@ -63,7 +76,8 @@ and whatever was queued after it, waits in its outbox until `ended_at` exists.
 
 Rules:
 
-- **A migration is never edited after it is merged to `main`.** Fix a mistake with a new migration.
+- **A migration is never edited after it is merged to `main` or applied to a hosted project**, whichever
+  comes first. Fix a mistake with a new migration.
 - Never change a hosted database by hand in the dashboard: the files would no longer match it.
 
 ## Sign-in settings of examtwin-dev (owner, dashboard)
