@@ -310,8 +310,8 @@ export interface OutboxRepository {
   /** Deletes sent rows sent before `olderThan`. Returns how many were deleted. */
   purgeSent(olderThan: number): { readonly ok: true; readonly deleted: number } | OutboxFailure;
   /**
-   * Development content only (D33): deletes every event of these attempts, whatever its status, so
-   * attempts on development content are never sent. Returns how many were deleted.
+   * Development content only (D33): deletes every event of these attempts, whatever its status.
+   * One that was sent before stays on the server (PROMPT 021). Returns how many were deleted.
    */
   deleteForAttempts(
     attemptIds: readonly string[],

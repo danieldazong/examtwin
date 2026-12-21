@@ -61,6 +61,14 @@ export async function createTestDatabaseAt(count: number): Promise<TestDatabase>
   return { db, raw };
 }
 
+/** A new database from the bytes of an earlier one (`raw.export()`), with the same settings. */
+export async function openTestDatabaseCopy(bytes: Uint8Array): Promise<TestDatabase> {
+  const SQL = await loadSqlJs();
+  const raw = new SQL.Database(bytes);
+  raw.run('PRAGMA foreign_keys = ON;');
+  return { db: drizzleSqlJs(raw, { schema }), raw };
+}
+
 /** Runs a read-only query on the raw database and returns rows as objects. */
 export function rows(
   raw: Database,

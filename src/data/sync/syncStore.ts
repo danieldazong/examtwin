@@ -1,0 +1,173 @@
+import type { AppDatabase } from '../db/database';
+import type { IdGenerator } from '../ids';
+import {
+  createAttemptSyncRepository,
+  type AttemptForSync,
+} from '../repositories/attemptSyncRepository';
+import {
+  createOutboxRepository,
+  type OutboxCounts,
+  type OutboxEvent,
+  type OutboxFailureGroup,
+  type SendableEvent,
+  type SentRef,
+} from '../repositories/outboxRepository';
+import {
+  currentProfile,
+  profileRevision,
+  queueProfile,
+  setProfileRevision,
+} from '../repositories/profileQueue';
+import { createUserExamRepository } from '../repositories/userExamRepository';
+import type { ExamSessionService } from '../services/examSessionService';
+import type { SaveListeners } from './saveListeners';
+import type { ServerAttempt, ServerProfile } from './serverRows';
+
+/** Tries before an event the server refuses is given up on (PROMPT 021). */
+export const MAX_REFUSALS = 3;
+/** Events per batch, oldest first. */
+export const BATCH_SIZE = 50;
+
+/** The database refused a read or a write: the sender stops and tries again later. */
+export class SyncStorageError extends Error {}
+
+/** What became of a server copy: used, too late (the event changed meanwhile), or not usable. */
+export type ApplyOutcome = 'applied' | 'changed' | 'unusable';
+
+export interface SyncStore {
+  /** Calls back after every local save; returns the function that stops it. */
+  onSaved(listener: () => void): () => void;
+  counts(): OutboxCounts;
+  failures(): readonly OutboxFailureGroup[];
+  /** The next batch that is due, oldest first. Simulations in progress are never in it (D62). */
+  next(now: number): {
+    readonly events: readonly SendableEvent[];
+    readonly invalid: readonly SentRef[];
+  };
+  /**
+   * Queues the current exam once if no change of it was ever queued: choices made before PROMPT 021
+   * were saved without an event.
+   */
+  queueFirstProfile(now: number): void;
+  /** The attempt as it is now, with its result worked out if it is an old one. */
+  readAttempt(id: string): AttemptForSync | null;
+  /** When the phone removed this personal card, or null if it did not. */
+  cardRemovedAt(cardId: string): number | null;
+  markSent(refs: readonly SentRef[], now: number): void;
+  /** Counts a refusal. After MAX_REFUSALS the event is failed and stays on the phone. */
+  markRefused(ref: SentRef, code: string, now: number): void;
+  applyAttempt(ref: SentRef, copy: ServerAttempt, now: number): ApplyOutcome;
+  applyProfile(ref: SentRef, copy: ServerProfile, fieldId: string, now: number): ApplyOutcome;
+}
+
+export interface SyncStoreDeps {
+  readonly db: AppDatabase;
+  readonly newId: IdGenerator;
+  readonly getExamConfig: (examId: string) => unknown;
+  readonly sessions: Pick<ExamSessionService, 'getAttemptResult'>;
+  readonly saves: SaveListeners;
+}
+
+/** Thrown inside a transaction to roll it back with an outcome. */
+class Stop extends Error {
+  constructor(readonly outcome: ApplyOutcome) {
+    super(outcome);
+  }
+}
+
+/** Takes the value out of a repository's answer, or stops the sender. */
+function must<T extends { readonly ok: boolean }>(result: T): Extract<T, { readonly ok: true }> {
+  if (!result.ok) throw new SyncStorageError('the database refused the sync');
+  return result as Extract<T, { readonly ok: true }>;
+}
+
+/** The sender's side of the database. It uses `db` directly, so its own writes are no "local save". */
+export function createSyncStore(deps: SyncStoreDeps): SyncStore {
+  const { db, newId } = deps;
+  const outbox = createOutboxRepository({ db });
+  const attempts = createAttemptSyncRepository({ db });
+
+  /**
+   * D61, in one transaction: writes the server's copy and marks the event as sent, unless the event
+   * changed while it was being sent. No new event is queued.
+   */
+  function apply(ref: SentRef, now: number, write: (tx: AppDatabase) => boolean): ApplyOutcome {
+    try {
+      db.transaction((tx) => {
+        const queue = createOutboxRepository({ db: tx });
+        if (!queue.isUnchanged(ref)) throw new Stop('changed');
+        if (!write(tx)) throw new Stop('unusable');
+        must(queue.markSent([ref], now));
+      });
+      return 'applied';
+    } catch (error) {
+      if (error instanceof Stop) return error.outcome;
+      throw new SyncStorageError('the server copy could not be saved');
+    }
+  }
+
+  return {
+    onSaved: deps.saves.subscribe,
+
+    counts: () => outbox.counts(),
+    failures: () => outbox.failures(),
+
+    next(now) {
+      const { events, invalid } = must(outbox.listSendable(now, BATCH_SIZE));
+      return { events, invalid };
+    },
+
+    queueFirstProfile(now) {
+      if (profileRevision(db) !== null) return;
+      const profile = currentProfile(db);
+      if (profile === null) return;
+      try {
+        db.transaction((tx) => queueProfile(tx, profile, now, newId()));
+      } catch {
+        throw new SyncStorageError('the profile could not be queued');
+      }
+    },
+
+    readAttempt(id) {
+      const attempt = attempts.read(id);
+      if (attempt === null || attempt.result !== null) return attempt;
+      if (attempt.session.submittedAt === null) return attempt;
+      // Submitted before results were stored (PROMPT 013). Without its questions there is none.
+      const computed = deps.sessions.getAttemptResult(id);
+      return computed.ok ? { ...attempt, result: computed.result } : attempt;
+    },
+
+    cardRemovedAt: (cardId) => outbox.cardRemovedAt(cardId),
+
+    markSent(refs, now) {
+      if (refs.length > 0) must(outbox.markSent(refs, now));
+    },
+
+    markRefused(ref, code, now) {
+      const marked = outbox.markFailed(ref.id, code, now, {
+        maxAttempts: MAX_REFUSALS,
+        revision: ref.revision,
+      });
+      // not_found: the event changed while it was being sent, so this refusal is not about it.
+      if (!marked.ok && marked.error.code !== 'not_found') must(marked);
+    },
+
+    applyAttempt: (ref, copy, now) =>
+      apply(ref, now, (tx) =>
+        createAttemptSyncRepository({ db: tx }).applyServerCopy(copy.id, copy, now),
+      ),
+
+    applyProfile: (ref, copy, fieldId, now) =>
+      apply(ref, now, (tx) => {
+        const { current_exam_id: examId, exam_date: examDate } = copy;
+        const known = examId !== null && deps.getExamConfig(examId) !== undefined;
+        if (copy.field_id !== fieldId || !known) return false;
+        // Without newId this repository queues nothing.
+        must(createUserExamRepository({ db: tx }).saveExamSelection(examId, examDate, now));
+        setProfileRevision(tx, copy.revision);
+        return true;
+      }),
+  };
+}
+
+export type { OutboxEvent, SendableEvent, SentRef };

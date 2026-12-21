@@ -95,6 +95,45 @@ async function started(account: AccountService, seed: () => ProfileSeed = () => 
   return stop;
 }
 
+describe('serverPort (PROMPT 021)', () => {
+  it('signs in first when there is no session yet, and works as the signed-in user', async () => {
+    const { account, server } = setUp();
+    stops.push(account.start(() => SEED));
+    // Asked while the first attempt is still running: it waits for that one.
+    const port = await account.serverPort();
+    expect(port?.userId).toBe(USER_1);
+    expect(server.count(SIGNUP)).toBe(1);
+  });
+
+  it('is null without a backend, and asks nobody', async () => {
+    const { account, server } = setUp({ config: { kind: 'off', reason: 'not_configured' } });
+    expect(await account.serverPort()).toBeNull();
+    expect(server.requests).toEqual([]);
+  });
+
+  it('is null while offline, waits as long as the sign-in does, then works', async () => {
+    const { account, server, advance } = setUp();
+    server.setOffline(true);
+    await started(account);
+    const tries = server.requests.length;
+    expect(await account.serverPort()).toBeNull();
+    // Too early for another try, so no request was made.
+    expect(server.requests).toHaveLength(tries);
+    server.setOffline(false);
+    advance(RETRY_BASE_MS);
+    expect((await account.serverPort())?.userId).toBe(USER_1);
+  });
+
+  it('is null until the profile row is on the server', async () => {
+    const { account, server } = setUp();
+    server.override(WRITE_PROFILE, { status: 400, body: { code: '23514' } });
+    await started(account);
+    expect(account.getState().kind).toBe('guest');
+    expect(await account.serverPort()).toBeNull();
+    expect(account.profileSaveFailed()).toBe(true);
+  });
+});
+
 describe('guest sign-in (D3)', () => {
   it('signs in as a guest in the background and tells its listeners', async () => {
     const { account, server } = setUp();

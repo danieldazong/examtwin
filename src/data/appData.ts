@@ -17,6 +17,8 @@ import { createExamSessionService, type ExamSessionService } from './services/ex
 import { createFlashcardService, type FlashcardService } from './services/flashcardService';
 import { createPracticeService, type PracticeService } from './services/practiceService';
 import { createProgressService, type ProgressService } from './services/progressService';
+import { createSaveListeners, withSaveListener } from './sync/saveListeners';
+import { createSyncStore, type SyncStore } from './sync/syncStore';
 
 /** What the data layer needs from the app to build its repositories and services. */
 export interface AppDataDeps {
@@ -54,6 +56,8 @@ export interface AppData {
   readonly progress: ProgressService;
   /** Load and remove development content (D33). Null outside development builds. */
   readonly devContent: DevContentService | null;
+  /** The sync's side of this database (PROMPT 021). Only the sync service uses it. */
+  readonly syncStore: SyncStore;
 }
 
 /** AppData plus the way to close its database connection. */
@@ -62,7 +66,10 @@ export interface OpenedAppData extends AppData {
 }
 
 /** Builds the repositories and the session service on a database that is already open. */
-export function createAppData(db: AppDatabase, deps: AppDataDeps): AppData {
+export function createAppData(plainDb: AppDatabase, deps: AppDataDeps): AppData {
+  // Everything the app saves goes through `db`, so the sync hears about it (PROMPT 021).
+  const saves = createSaveListeners();
+  const db = withSaveListener(plainDb, saves.notify);
   const sessions = createExamSessionService({
     db,
     clock: deps.clock,
@@ -118,6 +125,13 @@ export function createAppData(db: AppDatabase, deps: AppDataDeps): AppData {
             bundle: deps.devContentBundle === undefined ? bundledContent : deps.devContentBundle,
           })
         : null,
+    syncStore: createSyncStore({
+      db: plainDb,
+      newId: deps.newId,
+      getExamConfig: deps.getExamConfig,
+      sessions,
+      saves,
+    }),
   };
 }
 

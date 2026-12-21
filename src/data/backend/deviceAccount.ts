@@ -5,7 +5,7 @@ import { AppState } from 'react-native';
 
 import type { Clock } from '@/lib/clock';
 
-import { createAccountService, type AccountService } from './accountService';
+import { createAccountService, type AccountService, type AppStateSource } from './accountService';
 import { bundledBackendConfig } from './config';
 import { createEncryptedStorage } from './sessionStorage';
 
@@ -15,6 +15,15 @@ import { createEncryptedStorage } from './sessionStorage';
  */
 const SECURE_OPTIONS: SecureStore.SecureStoreOptions = {
   keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY,
+};
+
+/** Whether the app is in the foreground, from React Native. */
+export const deviceAppState: AppStateSource = {
+  isActive: () => AppState.currentState === 'active',
+  subscribe(onChange) {
+    const subscription = AppState.addEventListener('change', (next) => onChange(next === 'active'));
+    return () => subscription.remove();
+  },
 };
 
 /** The account service on the real phone: its storage, network and app state. */
@@ -31,14 +40,6 @@ export function createDeviceAccountService(clock: Clock): AccountService {
     }),
     fetch: (input, init) => fetch(input, init),
     clock,
-    appState: {
-      isActive: () => AppState.currentState === 'active',
-      subscribe(onChange) {
-        const subscription = AppState.addEventListener('change', (next) =>
-          onChange(next === 'active'),
-        );
-        return () => subscription.remove();
-      },
-    },
+    appState: deviceAppState,
   });
 }

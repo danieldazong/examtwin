@@ -7,6 +7,7 @@ import { maskEmail } from '@/lib/maskEmail';
 import { emailErrorCode, type EmailErrorCode } from './authErrors';
 import { createBackendClient, SESSION_STORAGE_KEY } from './client';
 import type { BackendConfig, BackendOffReason } from './config';
+import { createServerPort, type ServerPort } from './serverPort';
 import type { EncryptedStorage } from './sessionStorage';
 
 /** Who the app is signed in as. Never holds a token or a full email address. */
@@ -18,7 +19,7 @@ export type AccountState =
   | { readonly kind: 'guest'; readonly userId: string }
   | { readonly kind: 'email'; readonly userId: string; readonly maskedEmail: string };
 
-/** The first profile row (D61: revision 1). Later changes sync in PROMPT 021. */
+/** The first profile row (D61: revision 1). Later changes are sent by src/data/sync (PROMPT 021). */
 export interface ProfileSeed {
   readonly fieldId: string;
   readonly currentExamId: string | null;
@@ -74,6 +75,11 @@ export interface AccountService {
   /** When another code may be asked for (epoch ms), or null when it may be now. */
   resendAllowedAt(): number | null;
   diagnostics(): Promise<BackendDiagnostics>;
+  /**
+   * What the sync may ask the server as the signed-in user (PROMPT 021), once there is a session and a
+   * profile row; tries to get them first. Null without a backend, or when that did not work yet.
+   */
+  serverPort(): Promise<ServerPort | null>;
 }
 
 /** The server accepts one code request per minute. */
@@ -336,6 +342,16 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     },
 
     resendAllowedAt: () => (resendAt !== null && clock() < resendAt ? resendAt : null),
+
+    async serverPort() {
+      if (config.kind === 'off') return null;
+      if (connecting !== null) await connecting;
+      else if ((signedIn() === null || !profileReady) && clock() >= retryAt) await connect();
+      const user = signedIn();
+      return user !== null && profileReady
+        ? createServerPort(getClient(config), user.userId)
+        : null;
+    },
 
     async diagnostics() {
       const user = signedIn();

@@ -9,6 +9,7 @@ import { ConfigValidationError } from '@/config/activeField';
 import { appStrings } from '@/strings';
 
 import { renderWithTheme } from '../components/renderWithTheme';
+import { fakeAccount } from '../helpers/account';
 import { createTestBootstrapDeps } from '../helpers/appServices';
 
 const configError = () => {
@@ -95,6 +96,42 @@ describe('bootstrap (start-up sequence)', () => {
     }
     await devOutcome.services.resetLocalData();
     expect(order).toEqual(['delete', 'restart']);
+  });
+
+  it('stops the sync before deleting the data, and starts it again if that fails (PROMPT 021)', async () => {
+    const watchers = new Set<unknown>();
+    const { deps, deleteData } = await createTestBootstrapDeps({
+      isDev: true,
+      account: fakeAccount({ kind: 'signed_out' }).account,
+      appState: {
+        isActive: () => false,
+        subscribe(onChange) {
+          watchers.add(onChange);
+          return () => watchers.delete(onChange);
+        },
+      },
+    });
+    const restart = jest.fn();
+    const outcome = await bootstrap(deps, { restart });
+    if (outcome.kind !== 'ready' || outcome.services.resetLocalData === null) {
+      throw new Error('expected a reset function in development');
+    }
+    outcome.services.backup.start();
+    expect(watchers.size).toBe(1);
+
+    const whileDeleting: number[] = [];
+    deleteData.mockImplementationOnce(async () => {
+      whileDeleting.push(watchers.size);
+      throw new Error('locked');
+    });
+    await expect(outcome.services.resetLocalData()).rejects.toThrow('locked');
+    expect(whileDeleting).toEqual([0]);
+    expect(watchers.size).toBe(1);
+    expect(restart).not.toHaveBeenCalled();
+
+    await outcome.services.resetLocalData();
+    expect(watchers.size).toBe(0);
+    expect(restart).toHaveBeenCalledTimes(1);
   });
 });
 

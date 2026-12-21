@@ -10,7 +10,7 @@ import { defaultRegistries, loadFieldConfig, type ConfigRegistries } from '@/con
 import { createAppData, type OpenedAppData } from '@/data/appData';
 import { freeFormsOnlyPolicy, type AccessPolicy } from '@/data/services/accessPolicy';
 
-import type { AccountService } from '@/data/backend/accountService';
+import type { AccountService, AppStateSource } from '@/data/backend/accountService';
 
 import { fakeBank, sequentialUuids } from '../data/fixtures';
 import { createTestDatabase, type TestDatabase } from '../data/testDb';
@@ -63,6 +63,8 @@ export interface TestDepsOptions {
   readonly devContent?: unknown;
   /** Replaces the default account, which has no backend (PROMPT 020). */
   readonly account?: AccountService;
+  /** Replaces the default app state: always in the foreground (PROMPT 021). */
+  readonly appState?: AppStateSource;
   /** Replaces the default access policy (free forms only, D25). */
   readonly accessPolicy?: AccessPolicy;
   /**
@@ -140,6 +142,7 @@ export async function createTestBootstrapDeps(options: TestDepsOptions = {}) {
     newId: sequentialUuids(options.database === undefined ? 0 : (reopened += 1)),
     accessPolicy: options.accessPolicy ?? freeFormsOnlyPolicy,
     account: options.account ?? fakeAccount().account,
+    appState: options.appState ?? { isActive: () => true, subscribe: () => () => undefined },
     appInfo: { name: 'Test App', version: '9.8.7' },
     isDev: options.isDev ?? true,
     logDev: jest.fn<(message: string) => void>(),

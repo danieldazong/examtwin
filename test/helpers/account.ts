@@ -7,6 +7,7 @@ import type {
   EmailStepResult,
   ProfileSeed,
 } from '@/data/backend/accountService';
+import type { ServerPort } from '@/data/backend/serverPort';
 
 export const OFF_DIAGNOSTICS: BackendDiagnostics = {
   offReason: 'not_configured',
@@ -35,6 +36,8 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
   );
   const start = jest.fn<(readProfile: () => ProfileSeed) => () => void>(() => stop);
   const diagnostics = jest.fn<() => Promise<BackendDiagnostics>>(async () => OFF_DIAGNOSTICS);
+  /** No server unless a test gives one: the sync then finds no connection. */
+  const serverPort = jest.fn<() => Promise<ServerPort | null>>(async () => null);
   const account: AccountService = {
     getState: () => state,
     profileSaveFailed: () => profileFailed,
@@ -49,9 +52,11 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     verifyEmailCode,
     resendAllowedAt: () => resendAt,
     diagnostics,
+    serverPort,
   };
   return {
     account,
+    serverPort,
     start,
     stop,
     sendEmailCode,

@@ -1,10 +1,11 @@
 import type { LoadedFieldConfig } from '@/config/activeField';
 import type { ExamConfig } from '@/config/schemas/examConfig';
 import type { AppDataDeps, OpenedAppData } from '@/data/appData';
-import type { AccountService } from '@/data/backend/accountService';
+import type { AccountService, AppStateSource } from '@/data/backend/accountService';
 import type { DiagnosticResult } from '@/data/diagnostics';
 import type { IdGenerator } from '@/data/ids';
 import type { AccessPolicy } from '@/data/services/accessPolicy';
+import { createSyncService } from '@/data/sync/syncService';
 import type { Clock } from '@/lib/clock';
 
 import type { AppInfo, Services } from './services';
@@ -20,6 +21,8 @@ export interface BootstrapDeps {
   readonly accessPolicy: AccessPolicy;
   /** Guest sign-in and saving progress with an email (PROMPT 020). Started by AppBootstrap. */
   readonly account: AccountService;
+  /** Whether the app is in the foreground: the sync sends only then (PROMPT 021). */
+  readonly appState: AppStateSource;
   readonly appInfo: AppInfo;
   /** True in development builds (__DEV__). Controls error details, logging and Reset. */
   readonly isDev: boolean;
@@ -82,13 +85,21 @@ export async function bootstrap(
     return { kind: 'database_error', devDetail: detail('database', error) };
   }
 
-  const { close: _close, ...data } = opened;
+  const { close: _close, syncStore, ...data } = opened;
+  const backup = createSyncService({
+    store: syncStore,
+    account: deps.account,
+    appState: deps.appState,
+    clock: deps.clock,
+    fieldId: loaded.field.id,
+  });
   const services: Services = {
     ...data,
     clock: deps.clock,
     newId: deps.newId,
     accessPolicy: deps.accessPolicy,
     account: deps.account,
+    backup,
     field: loaded.field,
     exams: loaded.exams,
     getExamConfig,
@@ -96,7 +107,14 @@ export async function bootstrap(
     runDiagnostics: () => deps.runDiagnostics(deps.clock),
     resetLocalData: deps.isDev
       ? async () => {
-          await deps.deleteData(opened);
+          // Nothing may use the database while it is deleted.
+          backup.stop();
+          try {
+            await deps.deleteData(opened);
+          } catch (error) {
+            backup.start();
+            throw error;
+          }
           options.restart();
         }
       : null,

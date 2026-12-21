@@ -62,7 +62,12 @@ export function AppBootstrap({ deps, onSettled, children }: AppBootstrapProps) {
   useEffect(() => {
     if (state.kind !== 'ready') return undefined;
     const { services } = state;
-    return services.account.start(() => profileSeed(services));
+    const stopAccount = services.account.start(() => profileSeed(services));
+    const stopBackup = services.backup.start();
+    return () => {
+      stopBackup();
+      stopAccount();
+    };
   }, [state]);
 
   switch (state.kind) {

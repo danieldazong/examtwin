@@ -1,7 +1,7 @@
 import Constants from 'expo-constants';
 
 import { loadActiveField } from '@/config/activeField';
-import { createDeviceAccountService } from '@/data/backend/deviceAccount';
+import { createDeviceAccountService, deviceAppState } from '@/data/backend/deviceAccount';
 import { deleteLocalData, openAppData } from '@/data/appData';
 import { runDeviceDiagnostics } from '@/data/deviceDiagnostics';
 import { uuidGenerator } from '@/data/ids';
@@ -29,6 +29,7 @@ export function createDefaultBootstrapDeps(): BootstrapDeps {
     newId: uuidGenerator,
     accessPolicy: freeFormsOnlyPolicy,
     account: createDeviceAccountService(systemClock),
+    appState: deviceAppState,
     appInfo: readAppInfo(),
     isDev: __DEV__,
     logDev: (message) => log.warn(message),
