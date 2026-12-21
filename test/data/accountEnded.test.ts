@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import { USER_DATA_TABLES } from '@/data/repositories/userDataRepository';
 import { SAVE_DEBOUNCE_MS } from '@/data/sync/syncService';
 import { getTableName } from 'drizzle-orm';
 
 import { authError } from '../backend/fakeServer';
+import { allowConsole } from '../setup/consoleGuard';
 import { EXAM, MINUTE, syncSetup, USER, type SyncPhone, type SyncSetupOptions } from './syncSetup';
 import { rows as readRows } from './testDb';
 
@@ -71,32 +72,46 @@ async function emailPhoneWithWaitingChange(expired: boolean) {
   await p.advance(SAVE_DEBOUNCE_MS);
   p.stop();
   p.server.setOffline(false);
-  // Real time: the library reads the clock itself to decide that the access token has expired.
-  if (expired) await new Promise((done) => setTimeout(done, 1100));
+  // Real time: the library reads the clock itself to decide that the access token has expired. Work
+  // still under way can refresh the session late, so it waits until the server has heard nothing for
+  // longer than a session lasts.
+  for (let heard = -1; expired && heard !== p.server.requests.length;) {
+    heard = p.server.requests.length;
+    await new Promise((done) => setTimeout(done, 1100));
+  }
   return p;
 }
 
-/** The same phone, opened again: its database and its stored session. */
-async function reopen(p: SyncPhone) {
+/**
+ * The same phone, opened again: its database and its stored session. supabase-js starts up with real
+ * timers, so a busy machine may need longer than the fake clock: it waits, up to 5 s, until `ready`.
+ */
+async function reopen(p: SyncPhone, ready: (phone: SyncPhone) => boolean = () => true) {
   const { database, server, storage } = p;
   const again = await phone({ database, server, storage });
   await again.start();
   await again.advance(MINUTE);
+  for (let waited = 0; !ready(again) && waited < 5000; waited += 20) {
+    await new Promise((done) => setTimeout(done, 20));
+    await again.advance(0);
+  }
   return again;
 }
+
+const kind = (expected: string) => (p: SyncPhone) => p.account.getState().kind === expected;
 
 describe('the server confirms that the email account was deleted', () => {
   it('clears this phone once, starts a new guest, says so once, and sends nothing of it anywhere', async () => {
     const before = await emailPhoneWithWaitingChange(false);
     before.server.deleteUser(USER);
-    const p = await reopen(before);
+    const p = await reopen(before, (q) => q.restarts() > 0);
     expect(p.restarts()).toBe(1);
     for (const table of USER_DATA_TABLES) expect(count(p, getTableName(table))).toBe(0);
     expect(p.account.notice()).toBe('account_deleted');
 
     // The app starts again: a new guest, with nothing of the old account.
     p.stop();
-    const next = await reopen(p);
+    const next = await reopen(p, kind('guest'));
     const state = next.account.getState();
     expect(state).toMatchObject({ kind: 'guest' });
     const guest = state.kind === 'guest' ? state.userId : '';
@@ -112,7 +127,7 @@ describe('the server confirms that the email account was deleted', () => {
 
   it('is found when the app comes back to the foreground, and clears the phone', async () => {
     const before = await emailPhoneWithWaitingChange(false);
-    const p = await reopen(before);
+    const p = await reopen(before, kind('email'));
     expect(p.account.getState().kind).toBe('email');
     p.server.deleteUser(USER);
     await p.setActive(false);
@@ -125,6 +140,10 @@ describe('the server confirms that the email account was deleted', () => {
 });
 
 describe('the server refuses the session, and deletion cannot be confirmed', () => {
+  // supabase-js warns about a refused refresh token when it meets one while starting up, depending on
+  // timing. Here that refusal is the point of the test.
+  beforeEach(() => allowConsole('warn', /^AuthApiError: server text for refresh_token_not_found$/));
+
   it.each([
     ['the account was deleted, but the access token is too old to ask', true],
     ['the account still exists', false],
@@ -135,7 +154,7 @@ describe('the server refuses the session, and deletion cannot be confirmed', () 
     else before.server.revokeSessions(USER);
     before.server.expireAccessTokens();
     const writesBefore = before.server.requests.length;
-    const p = await reopen(before);
+    const p = await reopen(before, kind('session_ended'));
     expect(p.account.getState()).toEqual({
       kind: 'session_ended',
       userId: USER,
@@ -153,7 +172,7 @@ describe('the server refuses the session, and deletion cannot be confirmed', () 
 
     // Still so after the app is opened again.
     p.stop();
-    const again = await reopen(p);
+    const again = await reopen(p, kind('session_ended'));
     expect(again.account.getState().kind).toBe('session_ended');
     expect(study(again)).toEqual(kept);
     expect(again.server.count(SIGN_UP)).toBe(1);
@@ -163,7 +182,7 @@ describe('the server refuses the session, and deletion cannot be confirmed', () 
     const before = await emailPhoneWithWaitingChange(true);
     before.server.revokeSessions(USER);
     before.server.expireAccessTokens();
-    const p = await reopen(before);
+    const p = await reopen(before, kind('session_ended'));
     expect(p.account.getState().kind).toBe('session_ended');
     expect(p.accountSwitch.isOwnAccount(' Dana@Example.com ')).toBe(true);
     expect(p.accountSwitch.isOwnAccount('other@example.com')).toBe(false);
@@ -181,7 +200,10 @@ describe('the server refuses the session, and deletion cannot be confirmed', () 
     // The mark is gone: the next start is an ordinary one.
     p.stop();
     p.server.setSessionLifetime(3600);
-    expect((await reopen(p)).account.getState()).toMatchObject({ kind: 'email', userId: USER });
+    expect((await reopen(p, kind('email'))).account.getState()).toMatchObject({
+      kind: 'email',
+      userId: USER,
+    });
   });
 
   it('signing in to another account clears this phone, and sends none of it there', async () => {
@@ -189,7 +211,7 @@ describe('the server refuses the session, and deletion cannot be confirmed', () 
     const other = before.server.addAccount('other@example.com');
     before.server.revokeSessions(USER);
     before.server.expireAccessTokens();
-    const p = await reopen(before);
+    const p = await reopen(before, kind('session_ended'));
     expect(await p.account.sendSignInCode('other@example.com')).toEqual({ ok: true });
     expect(await p.accountSwitch.signIn('other@example.com', CODE)).toEqual({ ok: true });
     expect(p.account.getState()).toMatchObject({ kind: 'email', userId: other });
@@ -205,12 +227,12 @@ describe('the server refuses the session, and deletion cannot be confirmed', () 
     const before = await emailPhoneWithWaitingChange(true);
     before.server.revokeSessions(USER);
     before.server.expireAccessTokens();
-    const p = await reopen(before);
+    const p = await reopen(before, kind('session_ended'));
     const onServer = [...p.server.tables.practice_answers.values()];
     expect(await p.accountSwitch.startFresh()).toBe(true);
     for (const table of USER_DATA_TABLES) expect(count(p, getTableName(table))).toBe(0);
     p.stop();
-    const next = await reopen(p);
+    const next = await reopen(p, kind('guest'));
     const state = next.account.getState();
     expect(state.kind).toBe('guest');
     const guest = state.kind === 'guest' ? state.userId : '';
@@ -223,6 +245,13 @@ describe('the server refuses the session, and deletion cannot be confirmed', () 
 });
 
 describe('a session that cannot be refreshed for another reason (D77 c)', () => {
+  // supabase-js reports a failed refresh while starting up, depending on timing: a network failure or a
+  // 502 to 504 as a warning, other errors as an error. Here that failure is the point of the test.
+  beforeEach(() => {
+    allowConsole('warn', /^AuthRetryableFetchError: /);
+    allowConsole('error', /^AuthApiError: server text for unexpected_failure$/);
+  });
+
   it.each([
     ['no connection', null],
     ['the sign-in server is unavailable', { status: 503, body: { msg: 'unavailable' } }],
