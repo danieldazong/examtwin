@@ -1242,7 +1242,7 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - "Your progress is backed up" is the approved wording, but study data is first sent in PROMPT 021. Kept
   (owner, 2026-12-21): nothing ships to users before that.
 
-## PROMPT 020.1 choices and design differences (awaiting review)
+## PROMPT 020.1 choices and design differences (approved with PROMPT 020.1, 2026-12-21)
 
 - New messages, in the existing styles and never blocking:
   - Results, when exam changes were still unsaved as the simulation ended (D37's banner): "Your last

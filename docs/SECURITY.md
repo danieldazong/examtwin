@@ -64,7 +64,7 @@ open nothing else.
   rules. A request with no account (role `anon`) can do nothing.
 - Logs (`practice_answers`, `flashcard_reviews`) can be added and read, never changed.
 - No user can delete rows. Deleting an account goes through `deletion_requests` and a server job
-  (PROMPT 022). A user can only add their own user id there; the server fills in the rest.
+  (PROMPT 023). A user can only add their own user id there; the server fills in the rest.
 - A row's `user_id` can never be changed, not even by the server key (a trigger refuses it).
 - Users read and write only their own rows. The app can read `entitlements` but never write it (D2).
 - Book challenge answers never leave the server; checking happens in an edge function with rate

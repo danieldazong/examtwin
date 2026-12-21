@@ -64,15 +64,16 @@ M7 content notes (owner, PROMPT 016 review):
 
 ## M6 Backend and accounts: prompts
 
-| Prompt | Scope                                                                                                       |
-| ------ | ----------------------------------------------------------------------------------------------------------- |
-| 019    | Supabase schema, Row Level Security, database tests in CI; Home order (D60)                                 |
-| 020    | Guest sign-in, saving progress with an email code, backend diagnostics (A13)                                |
-| 021    | Sync and restore (D61 to D63), signing in on another phone, signing out, the carried outbox revision number |
-| 022    | Account deletion, Report a problem and the M6 phone check                                                   |
+| Prompt | Scope                                                                                |
+| ------ | ------------------------------------------------------------------------------------ |
+| 019    | Supabase schema, Row Level Security, database tests in CI; Home order (D60)          |
+| 020    | Guest sign-in, saving progress with an email code, backend diagnostics (A13)         |
+| 020.1  | The Diagnostics database failure                                                     |
+| 021    | Upload sync: progress to the server (D61 to D63), the carried outbox revision number |
+| 022    | Signing in on another phone, with restore, and signing out                           |
+| 023    | Account deletion, Report a problem and the M6 phone check                            |
 
-PROMPT 019 is merged (662aa20) and PROMPT 020 too (a7c726a). PROMPT 020.1 fixes the Diagnostics
-database failure before PROMPT 021 starts.
+PROMPT 019 (662aa20), PROMPT 020 (a7c726a) and PROMPT 020.1 (4c97261) are merged.
 
 Carried into PROMPT 021 (mandatory): outbox rows get a revision number, and `markSent` only succeeds
 when the revision matches, so an unsent newer change is never marked as sent.
@@ -87,11 +88,13 @@ M10 (owner decision, 2026-12-17); M4 closes with a full-journey Jest test.
 
 - M5: Practise this domain, Practise weakest subtopic, Retake wrong answers, Add to flashcards,
   per-domain mini bars on the Home readiness card.
-- M6 (PROMPT 022): Report a problem: an insert-only table with a daily limit per user.
+- M6 (PROMPT 023): Report a problem: an insert-only table with a daily limit per user.
 - M7: source link in answer review; the D43 release-to-release content check and the answer
   review notice when a question changed after the attempt.
 - M8: Home upsell card for free users, with the real paywall.
 - M10: Maestro end-to-end tests (moved from M4).
+- M10 (owner, PROMPT 021): a server job that removes inactive anonymous accounts, for example after 30
+  days with no activity. The rule is decided before the beta.
 - v1.1: average time per question (per-question timing is not recorded).
 
 Deferred to v1.1: Random Exam generator, study reminders, "Notify me", web app, tablet layouts.

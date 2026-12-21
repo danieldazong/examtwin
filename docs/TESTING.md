@@ -949,12 +949,12 @@ isolation tests in `02_isolation.test.sql`. The first test fails until that is d
 - Failed saves tested elsewhere: exam answers (`examScreen`, `examLeave`), Submit (`reviewGrid`), End
   and start (`oneSimulation`), the profile row (`account`, `accountService`).
 
-## M6 phone check (PROMPTs 019 to 022)
+## M6 phone check (PROMPTs 019 to 023)
 
 One check closes M6. Each prompt of the milestone adds its steps here.
 
-- [ ] PROMPT 020.1: "Open Diagnostics twice (every check passes both times), then answer a practice
-      question, close and reopen the app, and confirm the answer was saved."
+- [x] PROMPT 020.1: "Open Diagnostics twice (every check passes both times), then answer a practice
+      question, close and reopen the app, and confirm the answer was saved." PASSED (owner, 2026-12-21).
 
 ## "A worker process has failed to exit gracefully" (PROMPT 020)
 

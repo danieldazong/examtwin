@@ -1,7 +1,7 @@
 # Development status
 
-- Current milestone: M6 Backend and accounts (PROMPT 019 to 022). PROMPT 020.1 (the
-  Diagnostics database failure) is built on `prompt-020-1-diagnostics-fix` and awaits review.
+- Current milestone: M6 Backend and accounts (PROMPT 019 to 023). PROMPT 021 (upload sync) is in
+  progress on `prompt-021-upload-sync`.
 - PROMPT 020 (guest sign-in, saving progress with an email, backend diagnostics) was approved and
   merged to `main` by fast-forward at a7c726a on 2026-12-19. The owner's words: "PROMPT 020 approved,
   CI green, merge it". `npm run check` on main before the push: exit 0, 1,644 tests in 98 suites.
@@ -12,7 +12,13 @@
   - Not tested yet: the email steps, which wait for Resend (A14).
   - Decided by the owner: A14 changed (Resend now); "Your progress is backed up" stays, because nothing
     ships before PROMPT 021 makes it true; the Account section and text field, D64 and D65 approved.
-- PROMPT 020.1, the Diagnostics failure (found by the owner on 2026-12-21). "Database opened" failed on a
+- PROMPT 020.1 (the Diagnostics failure) was approved by the reviewer, including the two new and the
+  three moved messages, and merged to `main` by fast-forward at 4c97261 on 2026-12-21.
+  - CI, as the owner stated: "CI on 4c97261: GREEN, all three jobs passed."
+  - `npm run check` on main before the push: exit 0, 1,688 tests in 101 suites (Jest 295 s).
+  - The owner's phone check, as stated: "the 2-minute phone check (Diagnostics passes twice; a practice
+    answer is still counted after reopening): PASSED".
+- PROMPT 020.1, what it fixed (found by the owner on 2026-12-21). "Database opened" failed on a
   second Diagnostics run, while the app could still read its data.
   - Cause: the check of `PRAGMA journal_mode` read one row with Drizzle's raw `db.get` and never finished
     the statement. SQLite counts it as a write in progress and refuses every later `COMMIT` on that
@@ -32,7 +38,6 @@
   - Every save path was checked for silent failures. Two were silent and now have a message: exam changes
     still unsaved when time runs out, and the profile row on the server. Three messages that could be
     scrolled out of sight were moved. Starting a simulation no longer hangs if the database throws.
-  - Not checked on a phone yet: TESTING.md, "M6 phone check".
 - PROMPT 019 (server schema, RLS, database tests, Home order) was approved by the reviewer and merged
   to `main` by fast-forward at 662aa20 on 2026-12-19.
   - CI, as the owner stated: "CI on 662aa20: GREEN. All three jobs passed, including Database with 191
@@ -46,9 +51,9 @@
   exists in East US; the migrations are pushed and the 7 tables visible; anonymous sign-ins, the Email
   provider and Confirm email are on; `.env` exists and git does not list it; A17 approved; A11 changed
   to allow `supabase link` and `db push` on the PC for `examtwin-dev`.
-- Moved by the owner: "Report a problem" to PROMPT 022 (an insert-only table with a daily limit per
-  user); signing in to an existing account on another phone, and signing out, to PROMPT 021 (they
-  depend on the rules for local data on restore).
+- Moved by the owner (PROMPT 021): signing in to an existing account on another phone, with restore and
+  sign out, to PROMPT 022; account deletion, "Report a problem" (an insert-only table with a daily
+  limit per user) and the M6 phone check to PROMPT 023.
 - M5 Study features (PROMPT 015 to 018) is complete: PROMPT 018 is merged and the owner's M5
   phone check passed on 2026-12-18. The M5 record (branch `prompt-018-m5-record`) was merged to
   `main` by fast-forward at 333553c on 2026-12-19. The owner's words, recorded exactly: "CI green
@@ -226,10 +231,10 @@
 - M0 repository setup: complete (Expo app skeleton, tooling, CI, secret scan, Dependabot, LF line
   endings, branch-per-prompt workflow).
 - M0 owner phone test in Expo Go: passed (PROMPT 008 device check, 2026-12-15).
-- Next: PROMPT 021 (sync and restore), after the PROMPT 020 review. M5 is complete (2026-12-18).
+- Next: PROMPT 022 (signing in on another phone, restore, sign out), after the PROMPT 021 review. M5 is complete (2026-12-18).
 - Scope moves (owner, PROMPT 011): the Home content cards (continue an exam in progress, readiness)
   move to PROMPT 013; the study-plan content ("Today's plan", F13) moves to M5.
-- Last updated: 2026-12-19
+- Last updated: 2026-12-21
 
 ## State
 
