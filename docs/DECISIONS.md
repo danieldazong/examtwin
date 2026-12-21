@@ -1341,7 +1341,9 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - (detail) If the app is closed between the code and the clearing, the next start finds that the data
   belongs to another account and clears it before anything is sent.
 - (detail) If a guest account is lost and the phone makes a new one, the progress is kept and sent again
-  under new ids (note (b) of PROMPT 021.1).
+  under new ids (note (b) of PROMPT 021.1). A review of a personal card gets that card's new id.
+  Accepted (2026-12-21): reviews of a card that was removed before keep the old card id, because no new
+  one exists. They still count in the history and nothing breaks.
 - The sign-in never says whether an email has an account. Only a wrongly written address, no connection and
   too many requests are shown, because these are decided before the server looks for the account.
   Everything else gets the same sentence and the same 60 seconds.

@@ -74,6 +74,13 @@ function makeProgress(p: SyncPhone, seed = 1) {
   return submitted(p);
 }
 
+/** One user's rows on the server. */
+const ownRows = (
+  server: SyncPhone['server'],
+  table: 'personal_cards' | 'flashcard_reviews',
+  userId: string,
+) => [...server.tables[table].values()].filter((row) => row.user_id === userId);
+
 const contents = (p: SyncPhone, tables: readonly string[]) =>
   Object.fromEntries(
     tables.map((name) => [name, readRows(p.raw, `SELECT * FROM ${name} ORDER BY rowid`)]),
@@ -421,11 +428,66 @@ describe('a lost guest account (PROMPT 021.1, note b)', () => {
     }
     const [card] = after.personal_cards!;
     expect(after.flashcard_reviews!.map((row) => row.card_id)).toEqual([CARD.id, card!.id]);
+    // And so it does on the server: the new guest's review points to the new guest's card.
+    const [oldCard] = before.personal_cards!;
+    expect(card!.id).not.toBe(oldCard!.id);
+    expect(ownRows(server, 'personal_cards', guest).map((row) => row.id)).toEqual([card!.id]);
+    expect(
+      ownRows(server, 'flashcard_reviews', guest)
+        .map((row) => row.card_id)
+        .sort(),
+    ).toEqual([CARD.id, card!.id].sort());
     // The running simulation goes on where it was, and is sent when it is finished.
     expect(next.data.sessions.answer(running, 3, 1).ok).toBe(true);
     expect(next.data.sessions.submit(running).ok).toBe(true);
     await next.advance(SAVE_DEBOUNCE_MS);
     expect(server.tables.attempts.get(running)).toMatchObject({ user_id: guest });
+    expect(next.sync.diagnostics()).toMatchObject({ pending: 0, failed: 0 });
+  });
+
+  it('reviews of a card removed before are sent with its old id, and still count', async () => {
+    const p = await phone();
+    makeProgress(p);
+    const mine = p.data.flashcards.personalCards(EXAM);
+    if (!mine.ok) throw new Error(mine.error.code);
+    const removedId = mine.cards[0]!.id;
+    await p.start();
+    expect(p.data.flashcards.removePersonalCard(EXAM, removedId).ok).toBe(true);
+    await p.advance(SAVE_DEBOUNCE_MS);
+    /** All of Progress. The simulation's own id is left out: it gets a new one. */
+    const history = (of: SyncPhone) => {
+      const read = of.data.progress.progress(EXAM);
+      if (!read.ok) throw new Error(read.error.code);
+      const trend = read.progress.trend.map(({ attemptId: _id, ...point }) => point);
+      return { ...read.progress, trend };
+    };
+    const before = history(p);
+    expect(before.trend).toHaveLength(1);
+    expect(before.activity.at(-1)!.flashcards).toBe(2);
+    p.stop();
+
+    const { database, server } = p;
+    const next = await phone({ database, server, device: 1, now: NOW + MINUTE });
+    await next.start();
+    const state = next.account.getState();
+    const guest = state.kind === 'guest' ? state.userId : '';
+    expect(guest).not.toBe(USER);
+    // The card is gone, so there is no new id to give its review (accepted, D73).
+    expect(ownRows(server, 'personal_cards', guest)).toEqual([]);
+    const cardIds = [CARD.id, removedId].sort();
+    expect(
+      ownRows(server, 'flashcard_reviews', guest)
+        .map((row) => row.card_id)
+        .sort(),
+    ).toEqual(cardIds);
+    expect(
+      readRows(next.raw, 'SELECT card_id FROM flashcard_reviews ORDER BY card_id').map(
+        (row) => row.card_id,
+      ),
+    ).toEqual(cardIds);
+    // Nothing breaks: the history is the same as before, My cards is empty, nothing was refused.
+    expect(history(next)).toEqual(before);
+    expect(next.data.flashcards.personalCards(EXAM)).toMatchObject({ ok: true, cards: [] });
     expect(next.sync.diagnostics()).toMatchObject({ pending: 0, failed: 0 });
   });
 });
