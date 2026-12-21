@@ -156,6 +156,8 @@ export async function syncSetup(options: SyncSetupOptions = {}) {
     clock,
   });
   const stops: (() => void)[] = [];
+  /** D77: how many times the app would have started again after a deleted account was cleared. */
+  let restarts = 0;
 
   return {
     storage: phone,
@@ -174,12 +176,16 @@ export async function syncSetup(options: SyncSetupOptions = {}) {
       stops.push(
         account.start(() => ({ fieldId: FIELD, currentExamId: null, examDate: null })),
         sync.start(),
+        accountSwitch.watch(() => {
+          restarts += 1;
+        }),
       );
       await settle();
     },
     stop() {
       for (const stop of stops.splice(0)) stop();
     },
+    restarts: () => restarts,
     /** Moves the clock without running any timer. */
     setNow(value: number) {
       now = value;

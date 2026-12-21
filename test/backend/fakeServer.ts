@@ -100,6 +100,10 @@ export function createFakeServer() {
   /** Users whose deletion was asked for, and users that are deleted. */
   const deletionRequests = new Set<string>();
   const gone = new Set<string>();
+  /** D77: how long new sessions last, access tokens past their time, refresh tokens taken back. */
+  let lifetime = 3600;
+  const expiredTokens = new Set<string>();
+  const revokedTokens = new Set<string>();
   /** The server's time for changed_at, and when each row was last stored (D66). */
   let serverNow = () => 1_800_000_000_000;
   const changedAt = new Map<string, string>();
@@ -122,8 +126,8 @@ export function createFakeServer() {
     return {
       access_token: `eyJaccess.secret.${tokens}`,
       token_type: 'bearer',
-      expires_in: 3600,
-      expires_at: Math.floor(Date.now() / 1000) + 3600,
+      expires_in: lifetime,
+      expires_at: Math.floor(Date.now() / 1000) + lifetime,
       refresh_token: `refresh-secret-${tokens}`,
       user: { ...user, aud: 'authenticated', app_metadata: {}, user_metadata: {} },
     };
@@ -286,13 +290,26 @@ export function createFakeServer() {
         deleteUser(current.id);
         return { status: 200, body: { deleted: true } };
       case 'POST /auth/v1/token':
-        if (gone.has(byToken.get(String(body.refresh_token))?.id ?? '')) {
+        // As the real server: a deleted user's tokens are gone, like taken-back ones (D77).
+        if (
+          revokedTokens.has(String(body.refresh_token)) ||
+          gone.has(byToken.get(String(body.refresh_token))?.id ?? '')
+        ) {
           return authError(400, 'refresh_token_not_found');
         }
         return {
           status: 200,
           body: session(byToken.get(String(body.refresh_token)) ?? current),
         };
+      case 'GET /auth/v1/user': {
+        const token = (request.headers.get('authorization') ?? '').replace('Bearer ', '');
+        if (current === null || expiredTokens.has(token)) return authError(403, 'bad_jwt');
+        if (gone.has(current.id)) return authError(403, 'user_not_found');
+        return {
+          status: 200,
+          body: { ...current, aud: 'authenticated', app_metadata: {}, user_metadata: {} },
+        };
+      }
       case 'POST /auth/v1/logout':
         if (current !== null && gone.has(current.id)) return authError(403, 'user_not_found');
         return { status: 204, body: null };
@@ -333,6 +350,21 @@ export function createFakeServer() {
     deletionRequests,
     /** The owner deletes an account by hand, days later. */
     deleteUser,
+    /** Sessions made from now on last this many seconds. Under 90, the library refreshes at once. */
+    setSessionLifetime(seconds: number) {
+      lifetime = seconds;
+    },
+    /** Every access token so far is past its time: the server no longer reads it. */
+    expireAccessTokens() {
+      for (const token of byToken.keys())
+        if (token.startsWith('eyJaccess')) expiredTokens.add(token);
+    },
+    /** A user's sessions so far are taken back; the user still exists. */
+    revokeSessions(userId: string) {
+      for (const [token, user] of byToken) {
+        if (user.id === userId && token.startsWith('refresh-')) revokedTokens.add(token);
+      }
+    },
     refuse(rule: (table: FakeTable, row: Row) => FakeAnswer | null) {
       refuse = rule;
     },

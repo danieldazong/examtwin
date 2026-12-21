@@ -17,7 +17,17 @@ export type AccountState =
   /** No session yet: not tried, trying, or waiting for the next try. */
   | { readonly kind: 'signed_out' }
   | { readonly kind: 'guest'; readonly userId: string }
-  | { readonly kind: 'email'; readonly userId: string; readonly maskedEmail: string };
+  | { readonly kind: 'email'; readonly userId: string; readonly maskedEmail: string }
+  /**
+   * D77: the server refused this email account's session, and it is not known to be deleted. The phone
+   * keeps its data and sends nothing until the user signs in again or starts fresh. No guest is made.
+   */
+  | { readonly kind: 'session_ended'; readonly userId: string; readonly maskedEmail: string }
+  /** D77: the server said that this email account no longer exists. Its data must leave the phone. */
+  | { readonly kind: 'account_deleted'; readonly userId: string };
+
+/** Something the user is told once, after the app started again (D77). */
+export type AccountNotice = 'account_deleted';
 
 /** The first profile row (D61: revision 1). Later changes are sent by src/data/sync (PROMPT 021). */
 export interface ProfileSeed {
@@ -103,6 +113,15 @@ export interface AccountService {
    * alone. True only when the server said that the account is gone.
    */
   deleteAccount(): Promise<boolean>;
+  /** True when this address is the one of the account whose session ended (D77). */
+  isEndedAccount(email: string): boolean;
+  /**
+   * After a deletion the server confirmed (D77): ends the session as signOut does and leaves a notice for
+   * the next start. The caller has cleared the phone's data first.
+   */
+  forgetDeletedAccount(): Promise<boolean>;
+  notice(): AccountNotice | null;
+  dismissNotice(): void;
   /** When another code may be asked for (epoch ms), or null when it may be now. */
   resendAllowedAt(): number | null;
   diagnostics(): Promise<BackendDiagnostics>;
@@ -120,11 +139,29 @@ export const RESEND_COOLDOWN_MS = 60_000;
 export const CODE_LIFETIME_MS = 60 * 60_000;
 export const RETRY_BASE_MS = 30_000;
 export const RETRY_MAX_MS = 30 * 60_000;
+/** D77: how often, at most, the app asks whether an email account still exists. */
+export const EXISTS_CHECK_EVERY_MS = 60_000;
 
 /** The stored session, as far as the app reads it. */
 const storedSessionSchema = z.object({
+  access_token: z.string().optional(),
   user: z.object({ id: z.uuid(), email: z.string().nullish() }),
 });
+
+/** D77: kept while an email account's session has ended, so that a restart makes no guest. */
+export const ENDED_STORAGE_KEY = 'examtwin.account-ended';
+export const NOTICE_STORAGE_KEY = 'examtwin.notice';
+/** The encrypted storage keeps JSON only. */
+const NOTICE_TEXT = JSON.stringify('account_deleted');
+const endedSchema = z.object({ userId: z.uuid(), email: z.string(), deleted: z.boolean() });
+type Ended = z.infer<typeof endedSchema>;
+
+/** The last session seen: what is needed to ask the server whether its user still exists. */
+interface LastSession {
+  readonly userId: string;
+  readonly email: string | null;
+  readonly accessToken: string | null;
+}
 
 const emailSchema = z.email().max(254);
 const deletedSchema = z.object({ deleted: z.literal(true) });
@@ -144,6 +181,12 @@ function stateOf({ id, email }: Identity): AccountState {
 }
 
 const normaliseEmail = (email: string): string => email.trim().toLowerCase();
+
+function endedState({ userId, email, deleted }: Ended): AccountState {
+  return deleted
+    ? { kind: 'account_deleted', userId }
+    : { kind: 'session_ended', userId, maskedEmail: maskEmail(email) };
+}
 const ignore = () => undefined;
 
 export function createAccountService(deps: AccountServiceDeps): AccountService {
@@ -161,6 +204,13 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
   let resendAt: number | null = null;
   let codeSentAt: number | null = null;
   let lastContactAt: number | null = null;
+  let last: LastSession | null = null;
+  /** D77: the ended account, in memory and in storage; null when there is none. */
+  let ended: Ended | null = null;
+  let notice: AccountNotice | null = null;
+  let noticeRead = false;
+  /** True while this app ends the session itself, so that it is not taken for a refusal. */
+  let endingOnPurpose = false;
 
   function setState(next: AccountState): void {
     if (JSON.stringify(next) === JSON.stringify(state)) return;
@@ -206,16 +256,100 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       },
     });
     client.auth.onAuthStateChange((event, session) => {
-      if (session !== null) setState(stateOf(session.user));
-      else if (event === 'SIGNED_OUT') {
-        // The server refused the stored session (for example, the account was deleted).
+      if (session !== null) {
+        last = {
+          userId: session.user.id,
+          email: session.user.email ?? null,
+          accessToken: session.access_token,
+        };
+        setState(stateOf(session.user));
+      } else if (event === 'SIGNED_OUT') {
+        // The server refused the stored session. A guest is lost for good: a new one follows (D73).
         profileReady = false;
         setProfileFailed(false);
-        setState({ kind: 'signed_out' });
+        const before = last;
+        const email = state.kind === 'email' ? before?.email : null;
+        if (endingOnPurpose || before === null || email === null || email === undefined) {
+          setState({ kind: 'signed_out' });
+        } else {
+          // Outside the library's own lock: the check below is another request.
+          void Promise.resolve().then(() => sessionRefused(before, email));
+        }
       }
     });
     followRefresh(appState.isActive());
     return client;
+  }
+
+  /**
+   * D77: an email account's session was refused. It counts as deleted only when the server says that its
+   * user no longer exists, which it can only say while the last access token is still valid.
+   */
+  async function sessionRefused(before: LastSession, email: string): Promise<void> {
+    const refused: Ended = { userId: before.userId, email, deleted: false };
+    setEnded(refused);
+    await storage.setItem(ENDED_STORAGE_KEY, JSON.stringify(refused)).catch(ignore);
+    if (!(await userIsGone(before.accessToken)) || ended !== refused) return;
+    const deleted: Ended = { ...refused, deleted: true };
+    setEnded(deleted);
+    await storage.setItem(ENDED_STORAGE_KEY, JSON.stringify(deleted)).catch(ignore);
+  }
+
+  async function userIsGone(accessToken: string | null): Promise<boolean> {
+    if (accessToken === null || client === null) return false;
+    try {
+      const { error } = await client.auth.getUser(accessToken);
+      return error?.code === 'user_not_found';
+    } catch {
+      return false;
+    }
+  }
+
+  let checkedAt = -Infinity;
+  /**
+   * D77: asks the server whether this email account still exists, while its access token is valid. The
+   * library keeps a session whose refresh failed until the token expires, so this is the only time the
+   * answer can be had. Only "user_not_found" counts; any other answer changes nothing.
+   */
+  async function checkStillExists(): Promise<void> {
+    const before = last;
+    if (state.kind !== 'email' || before === null || before.userId !== state.userId) return;
+    const email = before.email;
+    if (email === null || client === null || clock() - checkedAt < EXISTS_CHECK_EVERY_MS) return;
+    checkedAt = clock();
+    if (!(await userIsGone(before.accessToken)) || state.kind !== 'email') return;
+    const deleted: Ended = { userId: before.userId, email, deleted: true };
+    setEnded(deleted);
+    await storage.setItem(ENDED_STORAGE_KEY, JSON.stringify(deleted)).catch(ignore);
+  }
+
+  function setEnded(next: Ended | null): void {
+    ended = next;
+    if (next !== null) setState(endedState(next));
+  }
+
+  /** The stored D77 state and notice. A stored session that works makes an old mark meaningless. */
+  async function readEnded(hasSession: boolean): Promise<void> {
+    if (!noticeRead) {
+      notice =
+        (await storage.getItem(NOTICE_STORAGE_KEY)) === NOTICE_TEXT ? 'account_deleted' : null;
+      noticeRead = true;
+      if (notice !== null) notify();
+    }
+    if (ended !== null) return;
+    const text = await storage.getItem(ENDED_STORAGE_KEY);
+    if (text === null) return;
+    if (hasSession) {
+      await storage.removeItem(ENDED_STORAGE_KEY);
+      return;
+    }
+    const parsed = endedSchema.safeParse(JSON.parse(text));
+    // A mark that cannot be read still means: make no guest. The user can start fresh.
+    setEnded(
+      parsed.success
+        ? parsed.data
+        : { userId: '00000000-0000-4000-8000-000000000000', email: '', deleted: false },
+    );
   }
 
   /** Tokens are refreshed only while the app is open (Supabase guidance for React Native). */
@@ -229,7 +363,10 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     const text = await storage.getItem(SESSION_STORAGE_KEY);
     if (text === null) return null;
     const parsed = storedSessionSchema.safeParse(JSON.parse(text));
-    return parsed.success ? parsed.data.user : null;
+    if (!parsed.success) return null;
+    const { user, access_token: accessToken } = parsed.data;
+    last = { userId: user.id, email: user.email ?? null, accessToken: accessToken ?? null };
+    return user;
   }
 
   /** Adds the user's profile row if the server has none. Never changes an existing one. */
@@ -267,11 +404,16 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     if (config.kind === 'off') return;
     await storage.prepare();
     const stored = await readStoredUser();
+    await readEnded(stored !== null);
+    // D77: nothing more until the user signs in again or starts fresh.
+    if (ended !== null) return;
     if (stored !== null) setState(stateOf(stored));
     const db = getClient(config);
     const current = await db.auth.getSession();
     if (current.error !== null) throw new Error('session refresh failed');
     let user = current.data.session?.user ?? null;
+    // The stored session was refused just now (D77).
+    if (ended !== null) return;
     if (user === null) {
       const created = await db.auth.signInAnonymously();
       if (created.error !== null) throw new Error('guest sign-in failed');
@@ -279,6 +421,9 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     }
     if (user === null) throw new Error('no user');
     setState(stateOf(user));
+    // D77: a stored email session may belong to an account deleted elsewhere.
+    if (stored !== null) await checkStillExists();
+    if (ended !== null) return;
     await ensureProfile(db, user.id);
   }
 
@@ -305,14 +450,17 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
   async function requestCode(
     rawEmail: string,
     send: (client: SupabaseClient, email: string) => Promise<EmailErrorCode | null>,
+    signsIn = false,
   ): Promise<EmailStepResult> {
     if (config.kind === 'off') return { ok: false, code: 'off' };
     const email = normaliseEmail(rawEmail);
     if (!emailSchema.safeParse(email).success) return { ok: false, code: 'invalid_email' };
     if (resendAt !== null && clock() < resendAt) return { ok: false, code: 'cooldown' };
-    // The user is waiting, so this does not wait for the next automatic try.
-    if (signedIn() === null) await connect();
-    if (signedIn() === null) return { ok: false, code: 'offline' };
+    // The user is waiting, so this does not wait for the next automatic try. After a session ended
+    // (D77) there is none, and a sign-in code needs none.
+    const without = (): boolean => state.kind === 'session_ended' && signsIn;
+    if (signedIn() === null && !without()) await connect();
+    if (signedIn() === null && !without()) return { ok: false, code: 'offline' };
     try {
       const code = await send(getClient(config), email);
       if (code !== null) {
@@ -336,7 +484,8 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     if (config.kind === 'off') return { ok: false, code: 'off' };
     const token = rawCode.trim();
     if (!codeSchema.safeParse(token).success) return { ok: false, code: 'wrong_code' };
-    if (signedIn() === null) return { ok: false, code: 'unknown' };
+    const afterEnd = type === 'email' && state.kind === 'session_ended';
+    if (signedIn() === null && !afterEnd) return { ok: false, code: 'unknown' };
     // An attempt still running could otherwise put the old account back.
     if (connecting !== null) await connecting;
     try {
@@ -352,6 +501,11 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         return { ok: false, code: reason === 'wrong_code' && old ? 'expired_code' : reason };
       }
       if (data.user === null) return { ok: false, code: 'unknown' };
+      if (ended !== null) {
+        ended = null;
+        // If this fails, the next start sees the new session and removes it then.
+        await storage.removeItem(ENDED_STORAGE_KEY).catch(ignore);
+      }
       setState(stateOf(data.user));
       resendAt = null;
       codeSentAt = null;
@@ -363,7 +517,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     }
   }
 
-  return {
+  const service: AccountService = {
     getState: () => state,
 
     profileSaveFailed: () => profileFailed,
@@ -380,6 +534,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       readProfile = profileReader;
       const onChange = (active: boolean) => {
         followRefresh(active);
+        if (active) void checkStillExists();
         const done = signedIn() !== null && profileReady;
         if (active && !done && clock() >= retryAt) void connect();
       };
@@ -402,24 +557,38 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     verifyEmailCode: (email, code) => checkCode(email, code, 'email_change'),
 
     sendSignInCode: (rawEmail) =>
-      requestCode(rawEmail, async ({ auth }, email) => {
-        const { error } = await auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
-        return error === null ? null : codeRequestError(error);
-      }),
+      requestCode(
+        rawEmail,
+        async ({ auth }, email) => {
+          const { error } = await auth.signInWithOtp({
+            email,
+            options: { shouldCreateUser: false },
+          });
+          return error === null ? null : codeRequestError(error);
+        },
+        true,
+      ),
 
     verifySignInCode: (email, code) => checkCode(email, code, 'email'),
 
     async signOut() {
       if (config.kind === 'off') return false;
       if (connecting !== null) await connecting;
+      endingOnPurpose = true;
       try {
         await storage.prepare();
         // The session leaves the phone first; the server is then told, if there is a connection.
         await getClient(config).auth.signOut({ scope: 'local' });
         if ((await storage.getItem(SESSION_STORAGE_KEY)) !== null) return false;
+        // Otherwise the next start would find the ended account again (D77).
+        await storage.removeItem(ENDED_STORAGE_KEY);
       } catch {
         return false;
+      } finally {
+        endingOnPurpose = false;
       }
+      ended = null;
+      last = null;
       profileReady = false;
       profileFailed = false;
       failures = 0;
@@ -455,6 +624,26 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       } catch {
         return false;
       }
+    },
+
+    isEndedAccount: (email) =>
+      ended !== null && !ended.deleted && normaliseEmail(email) === normaliseEmail(ended.email),
+
+    async forgetDeletedAccount() {
+      if (!(await service.signOut())) return false;
+      notice = 'account_deleted';
+      notify();
+      await storage.setItem(NOTICE_STORAGE_KEY, NOTICE_TEXT).catch(ignore);
+      return true;
+    },
+
+    notice: () => notice,
+
+    dismissNotice() {
+      if (notice === null) return;
+      notice = null;
+      notify();
+      void storage.removeItem(NOTICE_STORAGE_KEY).catch(ignore);
     },
 
     resendAllowedAt: () => (resendAt !== null && clock() < resendAt ? resendAt : null),
@@ -496,4 +685,5 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       };
     },
   };
+  return service;
 }

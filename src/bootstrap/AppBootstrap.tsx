@@ -64,7 +64,10 @@ export function AppBootstrap({ deps, onSettled, children }: AppBootstrapProps) {
     const { services } = state;
     const stopAccount = services.account.start(() => profileSeed(services));
     const stopBackup = services.backup.start();
+    // D77: an account the server says is deleted leaves the phone, and the app starts as a new guest.
+    const stopWatch = services.accountSwitch.watch(() => void services.restartApp());
     return () => {
+      stopWatch();
       stopBackup();
       stopAccount();
     };

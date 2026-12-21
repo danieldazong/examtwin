@@ -349,7 +349,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     const port = await account.serverPort(hurry);
     if (own.stopped) return 'stopped';
     if (port === null) return account.profileSaveFailed() ? 'server' : 'connection';
-    const claimed = downloads.claim(port.userId, account.getState().kind !== 'email', clock());
+    const claimed = downloads.claim(port.userId, account.getState().kind === 'guest', clock());
     if (claimed) metProfileOf = null;
     if (metProfileOf === port.userId || downloads.wasDownloaded())
       return { port, changed: claimed };

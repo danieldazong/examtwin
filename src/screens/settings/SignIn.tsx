@@ -124,7 +124,9 @@ export function SignIn({
   const confirm = () => {
     if (busy !== null) return;
     const progress = accountSwitch.progress();
-    if (hasProgress(progress) && !agreed.current) setStep({ kind: 'replace', progress });
+    // D77: signing in again to the account whose session ended keeps this phone's progress.
+    const own = accountSwitch.isOwnAccount(email);
+    if (hasProgress(progress) && !agreed.current && !own) setStep({ kind: 'replace', progress });
     else void signIn();
   };
 

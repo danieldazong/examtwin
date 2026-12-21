@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useServices } from '@/bootstrap/ServicesContext';
+import { AccountNotice } from './settings/AccountNotice';
 import { Badge, Button, Card, Icon, IconButton, Screen, Text } from '@/components';
 import type { IconName } from '@/components';
 import type { ExamConfig } from '@/config/schemas/examConfig';
@@ -138,6 +139,7 @@ export function ExamPickerScreen({ mode, onDone, onBack }: ExamPickerScreenProps
 
   return (
     <Screen scroll testID={`exam-picker-${mode}`}>
+      <AccountNotice />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
         {onBack === undefined ? null : (
           <IconButton icon="back" label={p.back} onPress={onBack} testID="exam-picker-back" />

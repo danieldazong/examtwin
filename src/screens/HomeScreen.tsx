@@ -21,6 +21,7 @@ import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { QuestionOfTheDayCard } from './home/QuestionOfTheDayCard';
+import { AccountNotice } from './settings/AccountNotice';
 import { TodayPlanCard } from './home/TodayPlanCard';
 import { planItemHref } from './home/todayPlanData';
 import type { PlanItem } from '@/engine';
@@ -460,6 +461,10 @@ export function HomeScreen() {
         onChangeExam={() => router.push('/exam-picker?mode=change')}
         onOpenSettings={() => router.push('/settings')}
       />
+      {/* D77: only if it was not dismissed at the exam picker. */}
+      <View style={{ paddingHorizontal: theme.spacing.pageMargin }}>
+        <AccountNotice />
+      </View>
       <HomeCards
         state={state}
         now={now}

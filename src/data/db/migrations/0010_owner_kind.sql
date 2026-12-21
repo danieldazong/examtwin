@@ -1,0 +1,1 @@
+ALTER TABLE `sync_account` ADD `owner_is_guest` integer;

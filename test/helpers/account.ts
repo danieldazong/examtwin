@@ -6,6 +6,7 @@ import type {
   BackendDiagnostics,
   DeletionRequest,
   EmailStepResult,
+  AccountNotice,
   ProfileSeed,
 } from '@/data/backend/accountService';
 import type { ServerPort } from '@/data/backend/serverPort';
@@ -44,6 +45,16 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
   const signOut = jest.fn<() => Promise<boolean>>(async () => true);
   const requestDeletion = jest.fn<() => Promise<DeletionRequest>>(async () => 'stored');
   const deleteAccount = jest.fn<() => Promise<boolean>>(async () => true);
+  let notice: AccountNotice | null = null;
+  let endedEmail: string | null = null;
+  const forgetDeletedAccount = jest.fn<() => Promise<boolean>>(async () => {
+    const ok = await signOut();
+    if (ok) {
+      notice = 'account_deleted';
+      for (const listener of [...listeners]) listener();
+    }
+    return ok;
+  });
   const start = jest.fn<(readProfile: () => ProfileSeed) => () => void>(() => stop);
   const diagnostics = jest.fn<() => Promise<BackendDiagnostics>>(async () => OFF_DIAGNOSTICS);
   /** No server unless a test gives one: the sync then finds no connection. */
@@ -65,6 +76,14 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     signOut,
     requestDeletion,
     deleteAccount,
+    isEndedAccount: (email) =>
+      state.kind === 'session_ended' && email.trim().toLowerCase() === endedEmail,
+    forgetDeletedAccount,
+    notice: () => notice,
+    dismissNotice() {
+      notice = null;
+      for (const listener of [...listeners]) listener();
+    },
     resendAllowedAt: () => resendAt,
     diagnostics,
     serverPort,
@@ -81,7 +100,18 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     signOut,
     requestDeletion,
     deleteAccount,
+    forgetDeletedAccount,
     diagnostics,
+    /** The account whose session ended, with its full address, as the real service keeps it (D77). */
+    endSession(userId: string, email: string) {
+      endedEmail = email;
+      state = {
+        kind: 'session_ended',
+        userId,
+        maskedEmail: `${email[0]}***@${email.split('@')[1]}`,
+      };
+      for (const listener of [...listeners]) listener();
+    },
     setState(next: AccountState) {
       state = next;
       for (const listener of [...listeners]) listener();

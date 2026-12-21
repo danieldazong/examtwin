@@ -94,6 +94,13 @@ const RESET_TEXT: ConfirmationText = {
   cancel: st.resetCancel,
 };
 
+const START_FRESH_TEXT: ConfirmationText = {
+  title: st.account.ended.title,
+  message: st.account.ended.message,
+  confirm: st.account.ended.confirm,
+  cancel: st.account.ended.cancel,
+};
+
 const REMOVE_DEV_TEXT: ConfirmationText = {
   title: st.removeDevTitle,
   message: st.removeDevMessage,
@@ -131,7 +138,14 @@ export function SettingsScreen() {
   const { current, refresh } = useCurrentExam();
   const [saveError, setSaveError] = useState(false);
   const [confirming, setConfirming] = useState<
-    'reset' | 'remove-dev' | 'save-progress' | 'sign-in' | 'sign-out' | 'delete-account' | null
+    | 'reset'
+    | 'remove-dev'
+    | 'save-progress'
+    | 'sign-in'
+    | 'sign-out'
+    | 'delete-account'
+    | 'start-fresh'
+    | null
   >(null);
   /** Signed in elsewhere or deleted: the screens below still show the old account, so leaving starts again. */
   const [accountChanged, setAccountChanged] = useState(false);
@@ -139,6 +153,8 @@ export function SettingsScreen() {
   /** Kept while the account is being deleted, when there is no signed-in state to read it from. */
   const [deletingGuest, setDeletingGuest] = useState(false);
   const [resetting, setResetting] = useState(false);
+  const [startingFresh, setStartingFresh] = useState(false);
+  const [startFreshFailed, setStartFreshFailed] = useState(false);
   const [resetFailed, setResetFailed] = useState(false);
   const showDeveloper = __DEV__ && resetLocalData !== null;
 
@@ -174,6 +190,18 @@ export function SettingsScreen() {
       setDevResult({ ok: false, text: devContentFailure(error) });
     }
     setConfirming(null);
+  };
+
+  /** D77: the user gives up the ended account's progress on this phone and goes on as a new guest. */
+  const startFresh = async () => {
+    setStartingFresh(true);
+    setStartFreshFailed(false);
+    if (await accountSwitch.startFresh()) {
+      await restartApp();
+      return;
+    }
+    setStartFreshFailed(true);
+    setStartingFresh(false);
   };
 
   const reset = async () => {
@@ -228,6 +256,15 @@ export function SettingsScreen() {
           onClose={() => setConfirming(null)}
           onDeleted={() => setAccountChanged(true)}
           onDone={() => void restartApp()}
+        />
+      ) : confirming === 'start-fresh' ? (
+        <Confirmation
+          text={START_FRESH_TEXT}
+          busy={startingFresh}
+          failure={startFreshFailed ? st.account.ended.failed : null}
+          onConfirm={() => void startFresh()}
+          onCancel={() => setConfirming(null)}
+          testID="start-fresh"
         />
       ) : confirming === 'reset' ? (
         <Confirmation
@@ -287,11 +324,35 @@ export function SettingsScreen() {
                   ? st.account.signedIn(accountState.maskedEmail)
                   : accountState.kind === 'off'
                     ? st.account.noBackend
-                    : st.account.guest}
+                    : accountState.kind === 'session_ended'
+                      ? st.account.ended.text
+                      : accountState.kind === 'account_deleted'
+                        ? st.account.deletedNotice
+                        : st.account.guest}
               </Text>
               <BackupLine backup={backup} clock={clock} />
               {/* Without a backend in this build there is nowhere to save to. */}
-              {accountState.kind === 'email' || accountState.kind === 'off' ? null : (
+              {accountState.kind === 'session_ended' ? (
+                <>
+                  <Button
+                    label={st.account.ended.signIn}
+                    onPress={() => setConfirming('sign-in')}
+                    fullWidth
+                    testID="settings-ended-sign-in"
+                  />
+                  <Button
+                    label={st.account.ended.startFresh}
+                    variant="outline"
+                    onPress={() => {
+                      setStartFreshFailed(false);
+                      setConfirming('start-fresh');
+                    }}
+                    fullWidth
+                    testID="settings-start-fresh"
+                  />
+                </>
+              ) : null}
+              {accountState.kind !== 'guest' && accountState.kind !== 'signed_out' ? null : (
                 <>
                   <Button
                     label={st.account.save}

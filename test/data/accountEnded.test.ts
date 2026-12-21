@@ -1,0 +1,296 @@
+import { afterEach, describe, expect, it } from '@jest/globals';
+
+import { USER_DATA_TABLES } from '@/data/repositories/userDataRepository';
+import { SAVE_DEBOUNCE_MS } from '@/data/sync/syncService';
+import { getTableName } from 'drizzle-orm';
+
+import { authError } from '../backend/fakeServer';
+import { EXAM, MINUTE, syncSetup, USER, type SyncPhone, type SyncSetupOptions } from './syncSetup';
+import { rows as readRows } from './testDb';
+
+/*
+ * PROMPT 023.1 (D77): an email account's session that the server refuses. Only a deletion the server
+ * confirms clears the phone; otherwise the phone keeps everything and sends nothing until the user decides.
+ * A lost guest is still sent again under new ids (D73, tested in accountSwitch.test.ts).
+ */
+
+const EMAIL = 'dana@example.com';
+const CODE = '123456';
+const TOKEN = 'POST /auth/v1/token';
+const SIGN_UP = 'POST /auth/v1/signup';
+
+const phones: SyncPhone[] = [];
+async function phone(options?: SyncSetupOptions) {
+  const made = await syncSetup(options);
+  phones.push(made);
+  return made;
+}
+afterEach(() => {
+  for (const made of phones.splice(0)) made.stop();
+});
+
+const STUDY = USER_DATA_TABLES.map(getTableName).filter((name) => !name.startsWith('sync_'));
+const study = (p: SyncPhone) =>
+  Object.fromEntries(
+    STUDY.map((name) => [name, readRows(p.raw, `SELECT * FROM ${name} ORDER BY rowid`)]),
+  );
+const count = (p: SyncPhone, table: string) =>
+  readRows(p.raw, `SELECT COUNT(*) AS n FROM ${table}`)[0]!.n;
+
+function answerQuestion(p: SyncPhone, seed: number) {
+  const set = p.data.practice.buildSet(EXAM, { kind: 'mixed' }, { size: 1, seed });
+  if (!set.ok) throw new Error(set.error.code);
+  expect(p.data.practice.checkAnswer(EXAM, set.questions[0]!.id, 1, 'practice').ok).toBe(true);
+}
+
+/** Every row on the server that belongs to someone other than these users. */
+const othersRows = (p: SyncPhone, ...userIds: string[]) =>
+  Object.entries(p.server.tables).flatMap(([table, stored]) =>
+    [...stored.values()].filter(
+      (row) => !userIds.includes(String(row[table === 'profiles' ? 'id' : 'user_id'])),
+    ),
+  );
+
+/**
+ * An email account with progress, backed up, and one answer still waiting. `expired`: its sessions are
+ * past their time at once, as on a phone opened hours later, so the next start must refresh the stored
+ * one. Otherwise its access token is still valid when the phone is opened again.
+ */
+async function emailPhoneWithWaitingChange(expired: boolean) {
+  const p = await phone();
+  answerQuestion(p, 1);
+  p.data.userExams.saveExamSelection(EXAM, '2027-03-01', p.clock());
+  await p.start();
+  expect(await p.account.sendEmailCode(EMAIL)).toEqual({ ok: true });
+  if (expired) p.server.setSessionLifetime(1);
+  expect(await p.account.verifyEmailCode(EMAIL, CODE)).toEqual({ ok: true });
+  await p.advance(SAVE_DEBOUNCE_MS);
+  expect(p.account.getState()).toMatchObject({ kind: 'email', userId: USER });
+  p.server.setOffline(true);
+  answerQuestion(p, 2);
+  await p.advance(SAVE_DEBOUNCE_MS);
+  p.stop();
+  p.server.setOffline(false);
+  // Real time: the library reads the clock itself to decide that the access token has expired.
+  if (expired) await new Promise((done) => setTimeout(done, 1100));
+  return p;
+}
+
+/** The same phone, opened again: its database and its stored session. */
+async function reopen(p: SyncPhone) {
+  const { database, server, storage } = p;
+  const again = await phone({ database, server, storage });
+  await again.start();
+  await again.advance(MINUTE);
+  return again;
+}
+
+describe('the server confirms that the email account was deleted', () => {
+  it('clears this phone once, starts a new guest, says so once, and sends nothing of it anywhere', async () => {
+    const before = await emailPhoneWithWaitingChange(false);
+    before.server.deleteUser(USER);
+    const p = await reopen(before);
+    expect(p.restarts()).toBe(1);
+    for (const table of USER_DATA_TABLES) expect(count(p, getTableName(table))).toBe(0);
+    expect(p.account.notice()).toBe('account_deleted');
+
+    // The app starts again: a new guest, with nothing of the old account.
+    p.stop();
+    const next = await reopen(p);
+    const state = next.account.getState();
+    expect(state).toMatchObject({ kind: 'guest' });
+    const guest = state.kind === 'guest' ? state.userId : '';
+    expect(guest).not.toBe(USER);
+    expect(othersRows(next, USER, guest)).toEqual([]);
+    expect(othersRows(next, USER)).toEqual([...next.server.profiles.values()]);
+    expect(next.server.tables.practice_answers.size).toBe(0);
+    expect(next.account.notice()).toBe('account_deleted');
+    next.account.dismissNotice();
+    next.stop();
+    expect((await reopen(next)).account.notice()).toBeNull();
+  });
+
+  it('is found when the app comes back to the foreground, and clears the phone', async () => {
+    const before = await emailPhoneWithWaitingChange(false);
+    const p = await reopen(before);
+    expect(p.account.getState().kind).toBe('email');
+    p.server.deleteUser(USER);
+    await p.setActive(false);
+    p.setNow(p.clock() + 2 * MINUTE);
+    await p.setActive(true);
+    expect(p.restarts()).toBe(1);
+    expect(count(p, 'practice_answers')).toBe(0);
+    expect(p.account.getState()).toEqual({ kind: 'signed_out' });
+  });
+});
+
+describe('the server refuses the session, and deletion cannot be confirmed', () => {
+  it.each([
+    ['the account was deleted, but the access token is too old to ask', true],
+    ['the account still exists', false],
+  ])('%s: everything stays, nothing is sent, no guest is made', async (_name, deleted) => {
+    const before = await emailPhoneWithWaitingChange(true);
+    const kept = study(before);
+    if (deleted) before.server.deleteUser(USER);
+    else before.server.revokeSessions(USER);
+    before.server.expireAccessTokens();
+    const writesBefore = before.server.requests.length;
+    const p = await reopen(before);
+    expect(p.account.getState()).toEqual({
+      kind: 'session_ended',
+      userId: USER,
+      maskedEmail: 'd***@example.com',
+    });
+    expect(study(p)).toEqual(kept);
+    expect(p.outbox().filter((row) => row.status === 'pending')).toHaveLength(1);
+    expect(p.server.count(SIGN_UP)).toBe(1);
+    await p.setActive(false);
+    await p.setActive(true);
+    await p.advance(60 * MINUTE);
+    const asked = p.server.requests.slice(writesBefore).map((r) => `${r.method} ${r.path}`);
+    expect(asked.filter((r) => r.includes('/rest/v1/'))).toEqual([]);
+    expect(p.restarts()).toBe(0);
+
+    // Still so after the app is opened again.
+    p.stop();
+    const again = await reopen(p);
+    expect(again.account.getState().kind).toBe('session_ended');
+    expect(study(again)).toEqual(kept);
+    expect(again.server.count(SIGN_UP)).toBe(1);
+  });
+
+  it('signing in again to the same account keeps everything and sends what was waiting', async () => {
+    const before = await emailPhoneWithWaitingChange(true);
+    before.server.revokeSessions(USER);
+    before.server.expireAccessTokens();
+    const p = await reopen(before);
+    expect(p.account.getState().kind).toBe('session_ended');
+    expect(p.accountSwitch.isOwnAccount(' Dana@Example.com ')).toBe(true);
+    expect(p.accountSwitch.isOwnAccount('other@example.com')).toBe(false);
+    const kept = study(p);
+
+    expect(await p.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    expect(await p.accountSwitch.signIn(EMAIL, CODE)).toEqual({ ok: true });
+    expect(p.account.getState()).toMatchObject({ kind: 'email', userId: USER });
+    expect(study(p)).toEqual(kept);
+    expect(await p.accountSwitch.restore(() => undefined)).toMatchObject({ ok: true });
+    await p.advance(SAVE_DEBOUNCE_MS);
+    expect(p.server.tables.practice_answers.size).toBe(2);
+    expect(p.sync.diagnostics()).toMatchObject({ pending: 0, failed: 0 });
+
+    // The mark is gone: the next start is an ordinary one.
+    p.stop();
+    p.server.setSessionLifetime(3600);
+    expect((await reopen(p)).account.getState()).toMatchObject({ kind: 'email', userId: USER });
+  });
+
+  it('signing in to another account clears this phone, and sends none of it there', async () => {
+    const before = await emailPhoneWithWaitingChange(true);
+    const other = before.server.addAccount('other@example.com');
+    before.server.revokeSessions(USER);
+    before.server.expireAccessTokens();
+    const p = await reopen(before);
+    expect(await p.account.sendSignInCode('other@example.com')).toEqual({ ok: true });
+    expect(await p.accountSwitch.signIn('other@example.com', CODE)).toEqual({ ok: true });
+    expect(p.account.getState()).toMatchObject({ kind: 'email', userId: other });
+    expect(count(p, 'practice_answers')).toBe(0);
+    await p.advance(10 * MINUTE);
+    expect(othersRows(p, USER, other).length).toBe(0);
+    expect(
+      [...p.server.tables.practice_answers.values()].filter((row) => row.user_id === other),
+    ).toEqual([]);
+  });
+
+  it('"Start fresh" clears this phone and the next start is a new guest with nothing of it', async () => {
+    const before = await emailPhoneWithWaitingChange(true);
+    before.server.revokeSessions(USER);
+    before.server.expireAccessTokens();
+    const p = await reopen(before);
+    const onServer = [...p.server.tables.practice_answers.values()];
+    expect(await p.accountSwitch.startFresh()).toBe(true);
+    for (const table of USER_DATA_TABLES) expect(count(p, getTableName(table))).toBe(0);
+    p.stop();
+    const next = await reopen(p);
+    const state = next.account.getState();
+    expect(state.kind).toBe('guest');
+    const guest = state.kind === 'guest' ? state.userId : '';
+    // Nothing was sent after the user chose to start fresh, and nothing for the new guest.
+    expect([...next.server.tables.practice_answers.values()]).toEqual(onServer);
+    expect(onServer.every((row) => row.user_id === USER)).toBe(true);
+    expect(guest).not.toBe(USER);
+    expect(next.account.notice()).toBeNull();
+  });
+});
+
+describe('a session that cannot be refreshed for another reason (D77 c)', () => {
+  it.each([
+    ['no connection', null],
+    ['the sign-in server is unavailable', { status: 503, body: { msg: 'unavailable' } }],
+    ['the sign-in server fails', authError(500, 'unexpected_failure')],
+  ])('%s: nothing is cleared and no guest is made', async (_name, answer) => {
+    const before = await emailPhoneWithWaitingChange(true);
+    const kept = study(before);
+    if (answer === null) before.server.setOffline(true);
+    else before.server.override(TOKEN, answer);
+    const p = await reopen(before);
+    expect(study(p)).toEqual(kept);
+    expect(p.server.count(SIGN_UP)).toBe(1);
+    expect(p.restarts()).toBe(0);
+    expect(['email', 'session_ended']).toContain(p.account.getState().kind);
+    // Once the server answers again, a session that was kept goes on, and the waiting answer is sent.
+    p.server.setOffline(false);
+    p.server.override(TOKEN, null);
+    await p.setActive(false);
+    await p.setActive(true);
+    await p.advance(MINUTE);
+    if (p.account.getState().kind === 'email') {
+      expect(p.server.tables.practice_answers.size).toBe(2);
+    }
+    expect(othersRows(p, USER)).toEqual([]);
+  });
+});
+
+describe('an email account is never sent again as a new guest’s (D77 a)', () => {
+  it('data from before migration 0010, whose owner is not known, is never taken for a guest’s', async () => {
+    const p = await phone();
+    answerQuestion(p, 1);
+    await p.start();
+    await p.advance(SAVE_DEBOUNCE_MS);
+    expect(readRows(p.raw, 'SELECT owner_is_guest FROM sync_account')).toEqual([
+      { owner_is_guest: 1 },
+    ]);
+    p.stop();
+    p.raw.run('UPDATE sync_account SET owner_is_guest = NULL');
+    const { database, server } = p;
+    const next = await phone({ database, server, device: 1 });
+    await next.start();
+    await next.advance(MINUTE);
+    expect(next.account.getState().kind).toBe('guest');
+    expect(count(next, 'practice_answers')).toBe(0);
+    expect(server.tables.practice_answers.size).toBe(1);
+  });
+
+  it('the sync fills in the owner kind, and a guest who adds an email becomes an email owner', async () => {
+    const p = await emailPhoneWithWaitingChange(false);
+    expect(readRows(p.raw, 'SELECT owner_is_guest FROM sync_account')).toEqual([
+      { owner_is_guest: 0 },
+    ]);
+  });
+
+  it('a phone that lost an email account’s session clears its data for the new guest', async () => {
+    const before = await emailPhoneWithWaitingChange(true);
+    // The stored session is gone (not refused): the phone makes a new guest.
+    const { database, server } = before;
+    const p = await phone({ database, server, device: 1 });
+    await p.start();
+    await p.advance(MINUTE);
+    const state = p.account.getState();
+    expect(state.kind).toBe('guest');
+    const guest = state.kind === 'guest' ? state.userId : '';
+    expect(count(p, 'practice_answers')).toBe(0);
+    expect(othersRows(p, USER, guest)).toEqual([]);
+    expect(
+      [...p.server.tables.practice_answers.values()].filter((row) => row.user_id === guest),
+    ).toEqual([]);
+  });
+});

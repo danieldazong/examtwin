@@ -747,6 +747,7 @@ describe('migration data safety: 0007 to latest with real data (PROMPT 022)', ()
       // Migration 0009 (PROMPT 023).
       'outbox_cleaned_at',
       'deletion_requested_at',
+      'owner_is_guest',
     ]);
     expect(columnsOf(raw, 'sync_downloads')).toEqual(['table_name', 'cursor', 'rows', 'skipped']);
     for (const table of DOWNLOAD_TABLES) {
@@ -765,8 +766,8 @@ describe('migration data safety: 0007 to latest with real data (PROMPT 022)', ()
   });
 });
 
-describe('migration data safety: 0008 to latest with real data (PROMPT 023)', () => {
-  it('adds only two empty columns to sync_account, and changes nothing else', async () => {
+describe('migration data safety: 0008 to latest with real data (PROMPT 023 and 023.1)', () => {
+  it('adds only empty columns to sync_account (0009: two, 0010: one), and changes nothing else', async () => {
     const { db, raw } = await phoneOnVersion(VERSION_0008);
     raw.run(
       `INSERT INTO sync_account (id, user_id, last_full_at, last_incremental_at, skipped_version)
@@ -786,19 +787,24 @@ describe('migration data safety: 0008 to latest with real data (PROMPT 023)', ()
     const after = structure(raw);
     expect(Object.keys(after)).toEqual(Object.keys(beforeStructure));
     const added =
-      /, [`"]?outbox_cleaned_at[`"]? integer, [`"]?deletion_requested_at[`"]? integer(?=,|\))/;
+      /, [`"]?outbox_cleaned_at[`"]? integer, [`"]?deletion_requested_at[`"]? integer, [`"]?owner_is_guest[`"]? integer(?=,|\))/;
     for (const [name, was] of Object.entries(beforeStructure)) {
       const text = String(after[name]?.sql);
       const sql = name === 'sync_account' ? text.replace(added, '') : after[name]?.sql;
       expect({ name, ...after[name], sql }).toEqual({ name, ...was });
     }
     expect(
-      rows(raw, 'SELECT user_id, outbox_cleaned_at, deletion_requested_at FROM sync_account'),
+      rows(
+        raw,
+        'SELECT user_id, outbox_cleaned_at, deletion_requested_at, owner_is_guest FROM sync_account',
+      ),
     ).toEqual([
       {
         user_id: '11111111-1111-4111-8111-111111111111',
         outbox_cleaned_at: null,
         deletion_requested_at: null,
+        // Unknown until the sync sees the account again; unknown never counts as a guest (D77).
+        owner_is_guest: null,
       },
     ]);
     expect(rows(raw, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);

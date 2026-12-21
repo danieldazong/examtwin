@@ -696,6 +696,20 @@ export const appStrings = {
       /** A build without a backend: there is no account and nothing is backed up. */
       noBackend: 'Guest: your progress is saved on this phone only',
       signedIn: (maskedEmail: string) => `Signed in as ${maskedEmail}: your progress is backed up`,
+      /** D77: the server refused the session of an email account. Nothing on the phone changed. */
+      ended: {
+        text: 'You were signed out. Sign in to keep backing up your progress.',
+        signIn: 'Sign in',
+        startFresh: 'Start fresh as a guest',
+        title: 'Start fresh as a guest?',
+        message: "This removes this phone's progress. Anything not backed up will be lost.",
+        confirm: 'Start fresh',
+        cancel: 'Cancel',
+        failed: 'That did not work. Please try again.',
+      },
+      /** D77: shown once, after the server said that the account no longer exists. */
+      deletedNotice: 'This account was deleted. Your progress has been removed from this phone.',
+      noticeDismiss: 'OK',
       save: 'Save your progress with email',
       /** The profile row could not be added on the server (PROMPT 020.1). */
       profileSaveFailed:

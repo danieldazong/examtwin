@@ -233,6 +233,11 @@ export const syncAccount = sqliteTable(
      * the request. If the account is then gone, this data must be cleared and never sent again.
      */
     deletionRequestedAt: integer('deletion_requested_at'),
+    /**
+     * Migration 0010 (PROMPT 023.1, D77): whether that account was a guest. Only a guest's data is sent
+     * again when its account is lost (D73). Null until the sync has seen the account: then it is not.
+     */
+    ownerIsGuest: integer('owner_is_guest', { mode: 'boolean' }),
   },
   (t) => [check('sync_account_one_row_check', sql`${t.id} = 1`)],
 );

@@ -76,10 +76,10 @@ export interface PageResult {
 export interface DownloadStore {
   /**
    * Makes sure that the data on this phone belongs to this account before anything is sent or saved.
-   * The first account seen takes the data that is there. After that, another email account means that the
-   * old data is cleared (the user agreed to that when signing in), and another guest account means that
-   * the old one was lost, so everything is queued again for the new one, unless its deletion was asked
-   * for: then it is cleared. True when something was done.
+   * The first account seen takes the data that is there. After that, the old data is cleared (the user
+   * agreed to that when signing in), with one exception: when a guest account was lost and a new guest
+   * follows, everything is queued again for the new one (D73). Never for an email account, nor for an
+   * account whose deletion was asked for (D77). `isGuest` is about `userId`. True when something was done.
    */
   claim(userId: string, isGuest: boolean, now: number): boolean;
   /**
@@ -133,9 +133,9 @@ export function createDownloadStore(deps: DownloadStoreDeps): DownloadStore {
 
   const account = () => db.select().from(syncAccount).get();
 
-  function setOwner(tx: AppDatabase, userId: string): void {
+  function setOwner(tx: AppDatabase, userId: string, isGuest: boolean | null): void {
     tx.delete(syncAccount).run();
-    tx.insert(syncAccount).values({ id: 1, userId }).run();
+    tx.insert(syncAccount).values({ id: 1, userId, ownerIsGuest: isGuest }).run();
   }
 
   // Rows --------------------------------------------------------------------------------------
@@ -270,14 +270,21 @@ export function createDownloadStore(deps: DownloadStoreDeps): DownloadStore {
     claim(userId, isGuest, now) {
       const before = account();
       const owner = before?.userId ?? null;
-      if (owner === userId) return false;
+      if (owner === userId) {
+        // A guest who saved their progress with an email keeps the id and becomes an email account.
+        if (before?.ownerIsGuest !== isGuest) {
+          write((tx) => tx.update(syncAccount).set({ ownerIsGuest: isGuest }).run());
+        }
+        return false;
+      }
       const deleted = (before?.deletionRequestedAt ?? null) !== null;
+      const lostGuest = before?.ownerIsGuest === true && isGuest && !deleted;
       write((tx) => {
         if (owner !== null) {
-          if (isGuest && !deleted) moveToNewAccount(tx, newId, now);
+          if (lostGuest) moveToNewAccount(tx, newId, now);
           else clearUserData(tx);
         }
-        setOwner(tx, userId);
+        setOwner(tx, userId, isGuest);
       });
       return true;
     },
@@ -291,7 +298,8 @@ export function createDownloadStore(deps: DownloadStoreDeps): DownloadStore {
     startOver(userId) {
       write((tx) => {
         clearUserData(tx);
-        setOwner(tx, userId);
+        // Filled in by the next claim.
+        setOwner(tx, userId, null);
       });
     },
 
