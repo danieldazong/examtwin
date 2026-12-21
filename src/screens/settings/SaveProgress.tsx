@@ -4,7 +4,6 @@ import { View } from 'react-native';
 import { Button, Card, Text } from '@/components';
 import type { AccountService, EmailStepResult } from '@/data/backend/accountService';
 import type { Clock } from '@/lib/clock';
-import { maskEmail } from '@/lib/maskEmail';
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -16,7 +15,7 @@ const CODE_LENGTH = 6;
 
 /**
  * "Save your progress with email" (PROMPT 020, D3): enter an email, get a 6-digit code, enter the
- * code. The email is added to the account the phone already has, so nothing is lost. It takes the
+ * code. Whether an email already has an account is never said (PROMPT 023). The email is added to the account the phone already has, so nothing is lost. It takes the
  * place of the other settings while it is open, like the confirmations, which keeps the fields above
  * the keyboard.
  */
@@ -120,8 +119,8 @@ export function SaveProgress({
         </>
       ) : (
         <>
-          <Text variant="bodyMd" testID="save-progress-sent-to">
-            {st.codeHelp(maskEmail(email.trim().toLowerCase()))}
+          <Text variant="bodyMd" testID="save-progress-maybe-sent">
+            {st.maybeSent}
           </Text>
           <AccountField
             label={st.codeLabel}
@@ -142,7 +141,7 @@ export function SaveProgress({
               accessibilityLiveRegion="polite"
               testID="save-progress-resent"
             >
-              {st.resent}
+              {st.maybeResent}
             </Text>
           ) : null}
           <View style={{ gap: theme.spacing.sm }}>

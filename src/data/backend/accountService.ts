@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Clock } from '@/lib/clock';
 import { maskEmail } from '@/lib/maskEmail';
 
-import { emailErrorCode, signInCodeError, type EmailErrorCode } from './authErrors';
+import { codeRequestError, emailErrorCode, type EmailErrorCode } from './authErrors';
 import { createBackendClient, SESSION_STORAGE_KEY } from './client';
 import type { BackendConfig, BackendOffReason } from './config';
 import { createServerPort, type ServerPort } from './serverPort';
@@ -69,7 +69,10 @@ export interface AccountService {
    * back. Returns at once and never throws. The returned function stops it.
    */
   start(readProfile: () => ProfileSeed): () => void;
-  /** Sends a 6-digit code to this address, to link it to the current account (D3). */
+  /**
+   * Sends a 6-digit code to this address, to link it to the current account (D3). It never says whether
+   * the address already has an account: the answer is then the same, and no code comes (PROMPT 023).
+   */
   sendEmailCode(email: string): Promise<EmailStepResult>;
   verifyEmailCode(email: string, code: string): Promise<EmailStepResult>;
   /**
@@ -375,7 +378,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     sendEmailCode: (rawEmail) =>
       requestCode(rawEmail, async ({ auth }, email) => {
         const { data, error } = await auth.updateUser({ email });
-        if (error !== null) return emailErrorCode(error);
+        if (error !== null) return codeRequestError(error);
         setState(stateOf(data.user));
         return null;
       }),
@@ -385,7 +388,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     sendSignInCode: (rawEmail) =>
       requestCode(rawEmail, async ({ auth }, email) => {
         const { error } = await auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
-        return error === null ? null : signInCodeError(error);
+        return error === null ? null : codeRequestError(error);
       }),
 
     verifySignInCode: (email, code) => checkCode(email, code, 'email'),

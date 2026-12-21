@@ -32,12 +32,13 @@ const BY_CODE: Readonly<Record<string, EmailErrorCode>> = {
 };
 
 /**
- * Why no sign-in code could be sent, or null when the user must be told the same as after a success
- * (PROMPT 022, 3b). Only what is decided before the server looks for the account may be shown: an address
+ * Why no code could be sent, or null when the user must be told the same as after a success: for signing in
+ * (PROMPT 022, 3b) and for saving progress with an email (PROMPT 023). Only what is decided before the server looks for the account may be shown: an address
  * in the wrong form, no connection at all, or too many requests from this phone. Every other answer, from
- * "no such account" to an email that could not be sent, would tell whether the account exists.
+ * "no such account" or "this email is taken" to an email that could not be sent, would tell whether the
+ * account exists.
  */
-export function signInCodeError(error: unknown): EmailErrorCode | null {
+export function codeRequestError(error: unknown): EmailErrorCode | null {
   const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
   if (code === 'over_request_rate_limit') return 'too_many';
   if (code === 'validation_failed') return 'invalid_email';

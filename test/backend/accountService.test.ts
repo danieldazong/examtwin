@@ -432,18 +432,63 @@ describe('saving progress with an email', () => {
   );
 
   it.each([
-    ['email_exists', 422, 'email_exists'],
-    ['email_address_invalid', 400, 'invalid_email'],
-    ['email_address_not_authorized', 400, 'email_not_allowed'],
-    ['over_email_send_rate_limit', 429, 'too_many'],
-    ['something_new', 429, 'too_many'],
-    ['something_new', 400, 'unknown'],
+    ['validation_failed', 400, 'invalid_email'],
+    ['over_request_rate_limit', 429, 'too_many'],
   ] as const)('turns the server error %s (%d) into %s', async (code, status, expected) => {
     const { account, server } = setUp();
     await started(account);
     server.override(UPDATE_USER, authError(status, code));
     expect(await account.sendEmailCode('dana@example.com')).toEqual({ ok: false, code: expected });
     expect(account.getState().kind).toBe('guest');
+  });
+
+  // PROMPT 023: the server decides these after it has looked for the email.
+  it.each([
+    ['email_exists', 422],
+    ['user_already_exists', 422],
+    ['email_address_invalid', 400],
+    ['email_address_not_authorized', 400],
+    ['over_email_send_rate_limit', 429],
+    ['something_new', 429],
+    ['something_new', 400],
+    ['unexpected_failure', 500],
+  ])(
+    'never shows the server error %s (%d): it could tell about an account',
+    async (code, status) => {
+      const { account, server, now } = setUp();
+      await started(account);
+      server.override(UPDATE_USER, authError(status, code));
+      expect(await account.sendEmailCode('dana@example.com')).toEqual({ ok: true });
+      expect(account.resendAllowedAt()).toBe(now() + RESEND_COOLDOWN_MS);
+      expect(account.getState().kind).toBe('guest');
+    },
+  );
+
+  it('answers the same for an email with and without an account, at every step', async () => {
+    const answers = [];
+    for (const taken of [true, false]) {
+      const { account, server, now, advance } = setUp();
+      if (taken) server.addAccount('dana@example.com');
+      await started(account);
+      const before = account.getState().kind;
+      const first = await account.sendEmailCode('dana@example.com');
+      const wait = account.resendAllowedAt() === now() + RESEND_COOLDOWN_MS;
+      const tooSoon = await account.sendEmailCode('dana@example.com');
+      const wrong = await account.verifyEmailCode('dana@example.com', '000000');
+      advance(RESEND_COOLDOWN_MS);
+      const again = await account.sendEmailCode('dana@example.com');
+      answers.push({ before, first, wait, tooSoon, wrong, again, after: account.getState().kind });
+    }
+    expect(answers[0]).toEqual(answers[1]);
+    expect(answers[0]).toEqual({
+      before: 'guest',
+      first: { ok: true },
+      wait: true,
+      tooSoon: { ok: false, code: 'cooldown' },
+      wrong: { ok: false, code: 'wrong_code' },
+      again: { ok: true },
+      after: 'guest',
+    });
   });
 
   it('waits 60 seconds before another code may be sent', async () => {

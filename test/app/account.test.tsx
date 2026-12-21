@@ -115,7 +115,9 @@ describe('Save your progress with email', () => {
     await openSettings(fake);
     await askForCode();
     expect(fake.sendEmailCode).toHaveBeenCalledWith('Dana@gmail.com');
-    expect(await screen.findByText(st.codeHelp('d***@gmail.com'))).toBeTruthy();
+    expect(await screen.findByTestId('save-progress-maybe-sent')).toHaveTextContent(
+      "If this email can be used, we've sent a code. No code? Check the address. If you already have an account, use Sign in to an existing account.",
+    );
 
     // Only digits, and no more than six.
     await fireEvent.changeText(screen.getByTestId('save-progress-code'), '12 34-5');
@@ -161,10 +163,15 @@ describe('Save your progress with email', () => {
     expect(await screen.findByTestId('save-progress-code')).toBeTruthy();
   });
 
-  it('uses the exact words for an email that already has an account', () => {
+  it('no text on this screen says that an email has an account (PROMPT 023)', () => {
+    // Shown only if somebody else took the email between the two steps, after a right code.
     expect(st.errors.email_exists).toBe(
-      'This email already has an account. Go back and choose "Sign in to an existing account".',
+      "We couldn't use this email. If you already have an account, use Sign in to an existing account.",
     );
+    const { maybeSent, maybeResent, errors } = st;
+    for (const text of [maybeSent, maybeResent, ...Object.values(errors)]) {
+      expect(text).not.toMatch(/email (already )?has an account|already in use|is taken/i);
+    }
   });
 
   it.each<EmailErrorCode>(['wrong_code', 'expired_code', 'too_many', 'offline', 'unknown'])(
@@ -221,7 +228,7 @@ describe('Save your progress with email', () => {
     await fireEvent.changeText(await screen.findByTestId('save-progress-code'), '111');
     expect(screen.queryByTestId('save-progress-resent')).toBeNull();
     await fireEvent.press(screen.getByTestId('save-progress-resend'));
-    expect(await screen.findByTestId('save-progress-resent')).toHaveTextContent(st.resent);
+    expect(await screen.findByTestId('save-progress-resent')).toHaveTextContent(st.maybeResent);
     expect(fake.sendEmailCode).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('save-progress-code').props.value).toBe('');
   });

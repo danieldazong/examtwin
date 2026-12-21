@@ -758,18 +758,20 @@ export const appStrings = {
       send: 'Send code',
       sendIn: (seconds: number) => `Send code (wait ${seconds} s)`,
       codeTitle: 'Enter your code',
-      codeHelp: (maskedEmail: string) => `We sent a 6-digit code to ${maskedEmail}.`,
+      /** The same words whether or not the email already has an account (PROMPT 023). */
+      maybeSent:
+        "If this email can be used, we've sent a code. No code? Check the address. If you already have an account, use Sign in to an existing account.",
       codeLabel: '6-digit code',
       verify: 'Confirm',
       resend: 'Resend code',
       resendIn: (seconds: number) => `Resend code (wait ${seconds} s)`,
-      resent: 'We sent a new code. Use the newest one.',
+      maybeResent: "If this email can be used, we've sent a new code. Use the newest one.",
       changeEmail: 'Use a different email',
       cancel: 'Cancel',
       errors: {
         invalid_email: 'Enter a valid email address.',
         email_exists:
-          'This email already has an account. Go back and choose "Sign in to an existing account".',
+          "We couldn't use this email. If you already have an account, use Sign in to an existing account.",
         email_not_allowed: 'We cannot send a code to this email address yet.',
         cooldown: 'Please wait a minute before asking for another code.',
         too_many: 'Too many tries. Please wait a while, then try again.',
