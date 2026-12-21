@@ -3,7 +3,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 
 import type { ServerAnswer, ServerPort } from '@/data/backend/serverPort';
 import type { BackupStatus, SyncService } from '@/data/sync/syncService';
-import { localClockTime } from '@/lib/dates';
+import { localClockTime, localTimeText, shortLocalDate } from '@/lib/dates';
 import { BackupLine, backupText } from '@/screens/settings/BackupLine';
 import { devStrings } from '@/strings';
 
@@ -23,7 +23,19 @@ const NOW = localTime(2026, 12, 21, 10, 42);
 const MINUTE = 60_000;
 const USER = '11111111-1111-4111-8111-111111111111';
 const GUEST = { kind: 'guest', userId: USER } as const;
-const GUEST_TEXT = 'Guest: your progress is saved on this phone only';
+const GUEST_TEXT =
+  "You're using a guest account. Add your email to keep your progress if you change or lose your phone.";
+const US = { locale: 'en-US', uses24HourClock: false };
+const UK = { locale: 'en-GB', uses24HourClock: true };
+
+/** The phone's 12/24-hour setting; null when the phone does not say. */
+const mockClock: { uses24hourClock: boolean | null } = { uses24hourClock: false };
+jest.mock('expo-localization', () => ({
+  getCalendars: () => [{ uses24hourClock: mockClock.uses24hourClock }],
+}));
+afterEach(() => {
+  mockClock.uses24hourClock = false;
+});
 
 /** A server that takes everything. */
 function workingPort(overrides: Partial<ServerPort> = {}): ServerPort {
@@ -63,23 +75,57 @@ describe('localClockTime', () => {
   });
 });
 
+describe('the time and date as the device writes them', () => {
+  const late = localTime(2026, 12, 20, 22, 15);
+  it.each([
+    ['a US phone', 'en-US', false, '10:15 PM'],
+    ['a US phone set to 24 hours', 'en-US', true, '22:15'],
+    ['a British phone', 'en-GB', true, '22:15'],
+    ['a German phone', 'de-DE', true, '22:15'],
+    ['a US phone that does not say', 'en-US', null, '10:15 PM'],
+    ['a German phone that does not say', 'de-DE', null, '22:15'],
+  ])('%s', (_name, locale, uses24HourClock, text) => {
+    expect(localTimeText(late, { locale, uses24HourClock })).toBe(text);
+  });
+
+  it('midnight and noon', () => {
+    expect(localTimeText(localTime(2026, 12, 20, 0, 5), US)).toBe('12:05 AM');
+    expect(localTimeText(localTime(2026, 12, 20, 12, 0), US)).toBe('12:00 PM');
+    expect(localTimeText(localTime(2026, 12, 20, 0, 5), UK)).toBe('00:05');
+  });
+
+  it('a short date, with the year only when it is another one', () => {
+    expect(shortLocalDate(late, NOW, 'en-US')).toBe('Dec 20');
+    expect(shortLocalDate(late, NOW, 'en-GB')).toBe('20 Dec');
+    expect(shortLocalDate(late, localTime(2027, 1, 5), 'en-US')).toBe('Dec 20, 2026');
+  });
+});
+
 describe('the wording of the backup line', () => {
   it.each<[string, BackupStatus, string | null]>([
     ['nothing to say', { kind: 'none' }, null],
     ['this minute', { kind: 'backed_up', at: NOW - 59_999 }, 'Backed up just now'],
     ['a clock that was set back', { kind: 'backed_up', at: NOW + MINUTE }, 'Backed up just now'],
-    ['earlier today', { kind: 'backed_up', at: NOW - 2 * MINUTE }, 'Backed up at 10:40'],
+    ['earlier today', { kind: 'backed_up', at: NOW - 2 * MINUTE }, 'Backed up today at 10:40 AM'],
     ['one change', { kind: 'waiting', count: 1 }, '1 change waiting to back up'],
     ['several changes', { kind: 'waiting', count: 3 }, '3 changes waiting to back up'],
     ['no connection', { kind: 'paused' }, 'Backup paused: no connection'],
     ['refused', { kind: 'failed', count: 2 }, 'Some changes could not be backed up (2)'],
   ])('%s', (_name, status, text) => {
-    expect(backupText(status, NOW)).toBe(text);
+    expect(backupText(status, NOW, US)).toBe(text);
   });
 
-  it('adds the day when the last backup was on another day', () => {
-    const at = localTime(2026, 12, 20, 22, 15);
-    expect(backupText({ kind: 'backed_up', at }, NOW)).toMatch(/^Backed up on .*20.* at 22:15$/);
+  it.each([
+    [21, 0, 5, 'Backed up today at 12:05 AM', 'Backed up today at 00:05'],
+    [20, 22, 15, 'Backed up yesterday at 10:15 PM', 'Backed up yesterday at 22:15'],
+    [19, 22, 15, 'Backed up on Dec 19 at 10:15 PM', 'Backed up on 19 Dec at 22:15'],
+  ])('December %s, %s:%s', (day, hour, minute, us, uk) => {
+    const status: BackupStatus = {
+      kind: 'backed_up',
+      at: localTime(2026, 12, day, hour, minute),
+    };
+    expect(backupText(status, NOW, US)).toBe(us);
+    expect(backupText(status, NOW, UK)).toBe(uk);
   });
 });
 
@@ -126,7 +172,9 @@ describe('Settings > Account: the backup line', () => {
 
   it('is not there without a backend', async () => {
     await renderApp({ seed: { examId: 'fake' }, initialUrl: '/settings' });
-    expect(await screen.findByTestId('settings-account-state')).toHaveTextContent(GUEST_TEXT);
+    expect(await screen.findByTestId('settings-account-state')).toHaveTextContent(
+      'Guest: your progress is saved on this phone only',
+    );
     expect(screen.queryByTestId('settings-backup')).toBeNull();
   });
 });
@@ -168,7 +216,13 @@ describe('BackupLine over time', () => {
     await act(async () => {
       jest.advanceTimersByTime(30_000);
     });
-    expect(screen.getByText('Backed up at 10:42')).toBeTruthy();
+    expect(screen.getByText('Backed up today at 10:42 AM')).toBeTruthy();
+    // The user switches the phone to 24 hours.
+    mockClock.uses24hourClock = true;
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    expect(screen.getByText('Backed up today at 10:42')).toBeTruthy();
     await act(async () => {
       status = { kind: 'waiting', count: 2 };
       for (const listener of listeners) listener();

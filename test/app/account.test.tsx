@@ -67,14 +67,17 @@ describe('Settings > Account', () => {
   it('shows a guest and offers to save', async () => {
     await openSettings(fakeAccount(GUEST));
     expect(screen.getByTestId('settings-account-state')).toHaveTextContent(
-      'Guest: your progress is saved on this phone only',
+      "You're using a guest account. Add your email to keep your progress if you change or lose your phone.",
     );
     expect(screen.getByRole('button', { name: 'Save your progress with email' })).toBeTruthy();
   });
 
   it('offers nothing to save to when the build has no backend', async () => {
     await openSettings(fakeAccount());
-    expect(screen.getByTestId('settings-account-state')).toHaveTextContent(st.guest);
+    // No account to add an email to, so the guest text would promise something that is not there.
+    expect(screen.getByTestId('settings-account-state')).toHaveTextContent(
+      'Guest: your progress is saved on this phone only',
+    );
     expect(screen.queryByTestId('settings-save-progress')).toBeNull();
   });
 

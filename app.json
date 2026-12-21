@@ -14,7 +14,8 @@
       "expo-splash-screen",
       "expo-asset",
       "@react-native-community/datetimepicker",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-localization"
     ],
     "ios": {
       "bundleIdentifier": "com.examtwin.pharmacy",

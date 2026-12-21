@@ -3,7 +3,14 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Button, Text } from '@/components';
 import type { BackupStatus, SyncService } from '@/data/sync/syncService';
 import type { Clock } from '@/lib/clock';
-import { formatLocalDate, localClockTime, localIsoDate } from '@/lib/dates';
+import {
+  daysBetween,
+  localIsoDate,
+  localTimeText,
+  shortLocalDate,
+  type DeviceClockFormat,
+} from '@/lib/dates';
+import { deviceClockFormat } from '@/lib/deviceClockFormat';
 import { appStrings } from '@/strings';
 
 const st = appStrings.settings.account.backup;
@@ -13,7 +20,11 @@ const JUST_NOW_MS = 60_000;
 const REFRESH_MS = 30_000;
 
 /** The approved wording for a status, or null when there is nothing to say. */
-export function backupText(status: BackupStatus, now: number): string | null {
+export function backupText(
+  status: BackupStatus,
+  now: number,
+  format: DeviceClockFormat,
+): string | null {
   switch (status.kind) {
     case 'none':
       return null;
@@ -26,9 +37,11 @@ export function backupText(status: BackupStatus, now: number): string | null {
     case 'backed_up': {
       // A phone clock that was set back counts as just now, not as a time still to come.
       if (now - status.at < JUST_NOW_MS) return st.justNow;
-      const day = localIsoDate(status.at);
-      const time = localClockTime(status.at);
-      return day === localIsoDate(now) ? st.at(time) : st.onDay(formatLocalDate(day), time);
+      const time = localTimeText(status.at, format);
+      const daysAgo = daysBetween(localIsoDate(status.at), localIsoDate(now));
+      if (daysAgo === 0) return st.today(time);
+      if (daysAgo === 1) return st.yesterday(time);
+      return st.onDay(shortLocalDate(status.at, now, format.locale), time);
     }
   }
 }
@@ -49,7 +62,7 @@ export function BackupLine({
     return () => clearInterval(timer);
   }, []);
 
-  const text = backupText(status, clock());
+  const text = backupText(status, clock(), deviceClockFormat());
   return text === null ? null : (
     <>
       <Text variant="bodySm" color="onSurfaceVariant" testID="settings-backup">

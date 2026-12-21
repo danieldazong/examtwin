@@ -674,7 +674,10 @@ export const appStrings = {
     /** Saving progress with an email (PROMPT 020, D3). */
     account: {
       section: 'Account',
-      guest: 'Guest: your progress is saved on this phone only',
+      guest:
+        "You're using a guest account. Add your email to keep your progress if you change or lose your phone.",
+      /** A build without a backend: there is no account and nothing is backed up. */
+      noBackend: 'Guest: your progress is saved on this phone only',
       signedIn: (maskedEmail: string) => `Signed in as ${maskedEmail}: your progress is backed up`,
       save: 'Save your progress with email',
       /** The profile row could not be added on the server (PROMPT 020.1). */
@@ -683,7 +686,8 @@ export const appStrings = {
       /** How sending the user's progress to the server stands (PROMPT 021). */
       backup: {
         justNow: 'Backed up just now',
-        at: (time: string) => `Backed up at ${time}`,
+        today: (time: string) => `Backed up today at ${time}`,
+        yesterday: (time: string) => `Backed up yesterday at ${time}`,
         onDay: (date: string, time: string) => `Backed up on ${date} at ${time}`,
         waiting: (count: number) =>
           `${plural(count, '1 change', `${count} changes`)} waiting to back up`,

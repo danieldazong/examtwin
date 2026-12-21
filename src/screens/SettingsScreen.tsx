@@ -243,7 +243,9 @@ export function SettingsScreen() {
               <Text variant="bodyMd" testID="settings-account-state">
                 {accountState.kind === 'email'
                   ? st.account.signedIn(accountState.maskedEmail)
-                  : st.account.guest}
+                  : accountState.kind === 'off'
+                    ? st.account.noBackend
+                    : st.account.guest}
               </Text>
               <BackupLine backup={backup} clock={clock} />
               {/* Without a backend in this build there is nowhere to save to. */}

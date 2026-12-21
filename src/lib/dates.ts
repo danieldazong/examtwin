@@ -85,6 +85,41 @@ export function localClockTime(epochMs: number): string {
   return `${pad(local.getHours(), 2)}:${pad(local.getMinutes(), 2)}`;
 }
 
+/** How the device writes times and dates. */
+export interface DeviceClockFormat {
+  /** Undefined: the device's own locale. */
+  readonly locale?: string;
+  /** The phone's 12/24-hour setting; null when it is not known (then the locale decides). */
+  readonly uses24HourClock: boolean | null;
+}
+
+/** The local time as the device writes it: "10:15 PM" or "22:15". */
+export function localTimeText(epochMs: number, format: DeviceClockFormat): string {
+  const { locale, uses24HourClock } = format;
+  const hour12 =
+    uses24HourClock === null
+      ? new Intl.DateTimeFormat(locale, { hour: 'numeric' }).resolvedOptions().hour12 === true
+      : !uses24HourClock;
+  if (!hour12) return localClockTime(epochMs);
+  return (
+    new Date(epochMs)
+      .toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit', hour12: true })
+      // Some versions put a narrow no-break space before "PM".
+      .replace(/[\u00a0\u202f]/g, ' ')
+  );
+}
+
+/** A short local date ("Dec 20"), with the year when it is not the year of `nowMs`. */
+export function shortLocalDate(epochMs: number, nowMs: number, locale?: string): string {
+  const date = new Date(epochMs);
+  const sameYear = date.getFullYear() === new Date(nowMs).getFullYear();
+  return date.toLocaleDateString(locale, {
+    month: 'short',
+    day: 'numeric',
+    ...(sameYear ? {} : { year: 'numeric' }),
+  });
+}
+
 /**
  * The exam countdown shown on Home: null (hidden) when there is no date, the date is invalid or it
  * has passed; otherwise the whole days left by the local calendar (0 means the exam is today).
