@@ -949,6 +949,13 @@ isolation tests in `02_isolation.test.sql`. The first test fails until that is d
 - Failed saves tested elsewhere: exam answers (`examScreen`, `examLeave`), Submit (`reviewGrid`), End
   and start (`oneSimulation`), the profile row (`account`, `accountService`).
 
+## Jest ignores .logs/ (PROMPT 021)
+
+`.logs/` holds check logs and may hold scratch files. In PROMPT 020.1 Jest collected a scratch test from
+it and the check failed. `testPathIgnorePatterns` and `modulePathIgnorePatterns` in `package.json` now
+leave the folder out. `test/config/jestIgnoresLogs.test.ts` puts a test file there and asks Jest itself
+which tests it would run.
+
 ## M6 phone check (PROMPTs 019 to 023)
 
 One check closes M6. Each prompt of the milestone adds its steps here.

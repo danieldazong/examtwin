@@ -83,7 +83,11 @@
     "testPathIgnorePatterns": [
       "/node_modules/",
       "/design/",
-      "/website/"
+      "/website/",
+      "/\\.logs/"
+    ],
+    "modulePathIgnorePatterns": [
+      "/\\.logs/"
     ],
     "setupFilesAfterEnv": [
       "<rootDir>/test/setup/consoleGuard.ts",
