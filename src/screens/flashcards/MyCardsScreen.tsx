@@ -146,31 +146,46 @@ export function MyCardsScreen() {
             testID="my-cards-empty"
           />
         ) : (
-          <ScrollView
-            contentContainerStyle={{
-              paddingHorizontal: theme.spacing.pageMargin,
-              paddingVertical: theme.spacing.lg,
-              gap: theme.spacing.md,
-            }}
-            testID="my-cards-list"
-          >
-            <Text variant="labelMd" color="onSurfaceVariant" tabular testID="my-cards-count">
-              {f.listCount(state.cards.length)}
-            </Text>
+          <>
+            {/* Above the list, so it shows wherever the list is scrolled to (PROMPT 020.1). */}
             {failed ? (
-              <Text
-                variant="bodyMd"
-                color="error"
-                accessibilityRole="alert"
-                testID="my-cards-error-message"
+              <View
+                style={{
+                  paddingHorizontal: theme.spacing.pageMargin,
+                  paddingTop: theme.spacing.md,
+                }}
               >
-                {f.addError}
-              </Text>
+                <Text
+                  variant="bodyMd"
+                  color="error"
+                  accessibilityRole="alert"
+                  testID="my-cards-error-message"
+                >
+                  {f.addError}
+                </Text>
+              </View>
             ) : null}
-            {state.cards.map((card, index) => (
-              <CardRow key={card.id} card={card} index={index} onRemove={() => setPending(card)} />
-            ))}
-          </ScrollView>
+            <ScrollView
+              contentContainerStyle={{
+                paddingHorizontal: theme.spacing.pageMargin,
+                paddingVertical: theme.spacing.lg,
+                gap: theme.spacing.md,
+              }}
+              testID="my-cards-list"
+            >
+              <Text variant="labelMd" color="onSurfaceVariant" tabular testID="my-cards-count">
+                {f.listCount(state.cards.length)}
+              </Text>
+              {state.cards.map((card, index) => (
+                <CardRow
+                  key={card.id}
+                  card={card}
+                  index={index}
+                  onRemove={() => setPending(card)}
+                />
+              ))}
+            </ScrollView>
+          </>
         );
       break;
   }

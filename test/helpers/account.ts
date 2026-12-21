@@ -24,6 +24,7 @@ export const OFF_DIAGNOSTICS: BackendDiagnostics = {
 export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_configured' }) {
   let state = initial;
   let resendAt: number | null = null;
+  let profileFailed = false;
   const listeners = new Set<() => void>();
   const stop = jest.fn<() => void>();
   const sendEmailCode = jest.fn<(email: string) => Promise<EmailStepResult>>(async () => ({
@@ -36,6 +37,7 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
   const diagnostics = jest.fn<() => Promise<BackendDiagnostics>>(async () => OFF_DIAGNOSTICS);
   const account: AccountService = {
     getState: () => state,
+    profileSaveFailed: () => profileFailed,
     subscribe(listener) {
       listeners.add(listener);
       return () => {
@@ -57,6 +59,10 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     diagnostics,
     setState(next: AccountState) {
       state = next;
+      for (const listener of [...listeners]) listener();
+    },
+    setProfileSaveFailed(failed: boolean) {
+      profileFailed = failed;
       for (const listener of [...listeners]) listener();
     },
     setResendAt(at: number | null) {

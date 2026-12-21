@@ -283,6 +283,29 @@ describe('offline and failing (D4)', () => {
     await setActive(true);
     expect(server.count(READ_PROFILE)).toBe(reads);
   });
+
+  it('says that the profile row could not be saved, until it is (PROMPT 020.1)', async () => {
+    const { account, server, advance, setActive } = setUp();
+    const seen: boolean[] = [];
+    account.subscribe(() => seen.push(account.profileSaveFailed()));
+    server.override(WRITE_PROFILE, { status: 500, body: { message: 'down' } });
+    await started(account);
+    expect(account.profileSaveFailed()).toBe(true);
+    expect(seen.at(-1)).toBe(true);
+    server.override(WRITE_PROFILE, null);
+    advance(RETRY_BASE_MS);
+    await setActive(true);
+    expect(account.profileSaveFailed()).toBe(false);
+    expect(seen.at(-1)).toBe(false);
+  });
+
+  it('is not a failed save when the profile could only not be read', async () => {
+    const { account, server } = setUp();
+    server.override(READ_PROFILE, { status: 500, body: { message: 'down' } });
+    await started(account);
+    expect(account.getState().kind).toBe('guest');
+    expect(account.profileSaveFailed()).toBe(false);
+  });
 });
 
 describe('automatic refresh', () => {

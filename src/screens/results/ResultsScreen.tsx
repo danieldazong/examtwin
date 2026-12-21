@@ -21,6 +21,7 @@ import { pctTenths } from '@/engine';
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { Banner } from '../exam/Banner';
 import { DEFAULT_SET_SIZE, sessionHref } from '../practice/practiceData';
 import { readinessLook } from './readinessView';
 import {
@@ -412,6 +413,8 @@ export function hasWrongAnswers(state: Ready): boolean {
 }
 
 export interface ResultsViewProps {
+  /** The last exam changes were never saved, so they are not in these results (PROMPT 020.1). */
+  readonly unsaved?: boolean;
   readonly state: ResultsState;
   readonly onRetry: () => void;
   readonly onBackToExams: () => void;
@@ -425,6 +428,7 @@ export interface ResultsViewProps {
 /** The results screen (PROMPT 013, design/exam_results) for a given state. Pure. */
 export function ResultsView({
   state,
+  unsaved = false,
   onRetry,
   onBackToExams,
   onOpenDomain,
@@ -469,6 +473,9 @@ export function ResultsView({
       ) : null}
       {state.kind === 'ready' ? (
         <>
+          {unsaved ? (
+            <Banner tone="error" message={s.unsavedChanges} testID="results-unsaved" />
+          ) : null}
           <ScrollView
             contentContainerStyle={{
               paddingHorizontal: theme.spacing.pageMargin,
@@ -507,7 +514,13 @@ export function ResultsView({
 }
 
 /** The results route's screen: reads the state, redirects (2f) and navigates. */
-export function ResultsScreen({ rawAttemptId }: { readonly rawAttemptId: unknown }) {
+export function ResultsScreen({
+  rawAttemptId,
+  unsaved = false,
+}: {
+  readonly rawAttemptId: unknown;
+  readonly unsaved?: boolean;
+}) {
   const router = useRouter();
   const { state, reload } = useResultsState(rawAttemptId);
   useResultsRedirect(state);
@@ -515,6 +528,7 @@ export function ResultsScreen({ rawAttemptId }: { readonly rawAttemptId: unknown
   return (
     <ResultsView
       state={state}
+      unsaved={unsaved}
       onRetry={reload}
       onBackToExams={backToExams}
       onOpenDomain={(attemptId, domainId) =>

@@ -11,7 +11,7 @@ import { DevContentError } from '@/data/devContent';
 
 import { ExamDateField } from './ExamDateField';
 import { SaveProgress } from './settings/SaveProgress';
-import { useAccountState } from './settings/useAccountState';
+import { useAccountState, useProfileSaveFailed } from './settings/useAccountState';
 import { useCurrentExam } from './useCurrentExam';
 
 const st = appStrings.settings;
@@ -113,6 +113,7 @@ export function SettingsScreen() {
   const router = useRouter();
   const { userExams, clock, appInfo, resetLocalData, devContent, account } = useServices();
   const accountState = useAccountState(account);
+  const profileSaveFailed = useProfileSaveFailed(account);
   const { current, refresh } = useCurrentExam();
   const [saveError, setSaveError] = useState(false);
   const [confirming, setConfirming] = useState<'reset' | 'remove-dev' | 'save-progress' | null>(
@@ -253,6 +254,16 @@ export function SettingsScreen() {
                 />
               )}
             </Card>
+            {profileSaveFailed ? (
+              <Text
+                variant="bodySm"
+                color="error"
+                accessibilityRole="alert"
+                testID="settings-profile-error"
+              >
+                {st.account.profileSaveFailed}
+              </Text>
+            ) : null}
           </Section>
 
           <Section title={st.aboutSection}>

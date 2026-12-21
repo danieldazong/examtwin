@@ -202,14 +202,23 @@ export function ExamIntroScreen({ rawNumber }: { readonly rawNumber: unknown }) 
     busy.current = true;
     setStarting(true);
     setMessage(null);
-    const result = begin();
-    if (result.ok) {
+    let result: StartResult | null = null;
+    try {
+      result = begin();
+    } catch {
+      // A thrown storage error is a failed start: said below.
+    }
+    if (result?.ok === true) {
       router.push(`/exam/${result.attemptId}`);
       return;
     }
     busy.current = false;
     setStarting(false);
     setConfirmingEnd(false);
+    if (result === null) {
+      setMessage(s.startFailed);
+      return;
+    }
     if (result.error.code === 'access_denied') {
       setMessage(s.accessDenied);
       router.push('/paywall');

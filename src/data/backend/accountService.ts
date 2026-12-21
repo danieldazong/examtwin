@@ -59,7 +59,9 @@ export interface AccountServiceDeps {
 
 export interface AccountService {
   getState(): AccountState;
-  /** Calls back after every change of state; returns the function that stops it. */
+  /** True while the user's profile row could not be saved on the server (tried again later). */
+  profileSaveFailed(): boolean;
+  /** Calls back after every change of state or of profileSaveFailed; returns the function that stops it. */
   subscribe(listener: () => void): () => void;
   /**
    * Starts signing in as a guest in the background and follows the app going to the background and
@@ -111,6 +113,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
   let client: SupabaseClient | null = null;
   let readProfile: (() => ProfileSeed) | null = null;
   let profileReady = false;
+  let profileFailed = false;
   let connecting: Promise<void> | null = null;
   let failures = 0;
   let retryAt = 0;
@@ -121,6 +124,16 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
   function setState(next: AccountState): void {
     if (JSON.stringify(next) === JSON.stringify(state)) return;
     state = next;
+    notify();
+  }
+
+  function setProfileFailed(failed: boolean): void {
+    if (failed === profileFailed) return;
+    profileFailed = failed;
+    notify();
+  }
+
+  function notify(): void {
     for (const listener of [...listeners]) listener();
   }
 
@@ -150,6 +163,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       else if (event === 'SIGNED_OUT') {
         // The server refused the stored session (for example, the account was deleted).
         profileReady = false;
+        setProfileFailed(false);
         setState({ kind: 'signed_out' });
       }
     });
@@ -188,9 +202,13 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       const added = await db
         .from('profiles')
         .upsert(row, { onConflict: 'id', ignoreDuplicates: true });
-      if (added.error !== null) throw new Error('profile write failed');
+      if (added.error !== null) {
+        setProfileFailed(true);
+        throw new Error('profile write failed');
+      }
     }
     profileReady = true;
+    setProfileFailed(false);
   }
 
   /**
@@ -238,6 +256,8 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
 
   return {
     getState: () => state,
+
+    profileSaveFailed: () => profileFailed,
 
     subscribe(listener) {
       listeners.add(listener);

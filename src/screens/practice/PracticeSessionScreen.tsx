@@ -258,6 +258,18 @@ function QuestionView({
             testID="practice-session-limit"
           />
         )}
+      </ScrollView>
+      <View
+        style={{
+          paddingHorizontal: theme.spacing.pageMargin,
+          paddingVertical: theme.spacing.md,
+          gap: theme.spacing.sm,
+          backgroundColor: theme.colors.surfaceCard,
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: theme.colors.outline,
+        }}
+      >
+        {/* Next to the button, so a long question cannot hide it (PROMPT 020.1). */}
         {state.checkFailed ? (
           <Text
             variant="bodyMd"
@@ -268,16 +280,6 @@ function QuestionView({
             {p.checkError}
           </Text>
         ) : null}
-      </ScrollView>
-      <View
-        style={{
-          paddingHorizontal: theme.spacing.pageMargin,
-          paddingVertical: theme.spacing.md,
-          backgroundColor: theme.colors.surfaceCard,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          borderTopColor: theme.colors.outline,
-        }}
-      >
         {checked === null && limitUsage === null ? (
           <Button
             label={p.checkAnswer}

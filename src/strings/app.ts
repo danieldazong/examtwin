@@ -300,6 +300,9 @@ export const appStrings = {
       `${correct} of ${total} scored ${plural(total, 'question', 'questions')} correct`,
     readiness: (label: string) => `Estimated readiness: ${label}`,
     timeRanOut: 'Time ran out',
+    /** Exam changes still unsaved when the simulation ended (PROMPT 020.1, D37). */
+    unsavedChanges:
+      'Your last changes could not be saved before the simulation ended. They are not in these results.',
     timeUsed: (used: number, limit: number) =>
       `${used} of ${plural(limit, '1 minute', `${limit} minutes`)}`,
     timeUsedLabel: (used: number, limit: number) =>
@@ -674,6 +677,9 @@ export const appStrings = {
       guest: 'Guest: your progress is saved on this phone only',
       signedIn: (maskedEmail: string) => `Signed in as ${maskedEmail}: your progress is backed up`,
       save: 'Save your progress with email',
+      /** The profile row could not be added on the server (PROMPT 020.1). */
+      profileSaveFailed:
+        'Your exam choice is saved on this phone but not online yet. The app will try again.',
       emailHelp: 'We will send a 6-digit code to this address. There is no password.',
       emailLabel: 'Email address',
       send: 'Send code',

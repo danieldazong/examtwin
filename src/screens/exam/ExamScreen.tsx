@@ -20,6 +20,7 @@ import { getProgress, type ExamSession, type SessionAnswer, type SessionItem } f
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { Banner } from './Banner';
 import { CalculatorModal } from './CalculatorModal';
 import { ExamDialog } from './ExamDialog';
 import { ExamFooter } from './ExamFooter';
@@ -172,60 +173,6 @@ function FlagToggle({
   );
 }
 
-function Banner({
-  tone,
-  message,
-  onDismiss,
-  testID,
-}: {
-  readonly tone: 'error' | 'warning';
-  readonly message: string;
-  readonly onDismiss?: () => void;
-  readonly testID: string;
-}) {
-  const theme = useTheme();
-  const error = tone === 'error';
-  return (
-    <View
-      accessibilityLiveRegion="polite"
-      testID={testID}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: theme.spacing.sm,
-        marginHorizontal: theme.spacing.pageMargin,
-        marginTop: theme.spacing.sm,
-        paddingHorizontal: theme.spacing.md,
-        paddingVertical: theme.spacing.sm,
-        borderRadius: theme.radii.sm,
-        backgroundColor: error ? theme.colors.errorContainer : theme.colors.accentContainer,
-      }}
-    >
-      <Icon
-        name={error ? 'error' : 'warning'}
-        size={18}
-        color={error ? 'error' : 'onAccentContainer'}
-      />
-      <Text
-        variant="bodySm"
-        color={error ? 'onErrorContainer' : 'onAccentContainer'}
-        style={{ flex: 1 }}
-      >
-        {message}
-      </Text>
-      {onDismiss === undefined ? null : (
-        <Button
-          label={s.dismiss}
-          variant="text"
-          size="sm"
-          onPress={onDismiss}
-          testID={`${testID}-dismiss`}
-        />
-      )}
-    </View>
-  );
-}
-
 /**
  * The question screen (design/exam_question) and the review grid (design/review_grid) of one
  * attempt. Every action is saved at once through the session service with the current question
@@ -268,7 +215,9 @@ export function ExamScreen({ attemptId }: { readonly attemptId: string }) {
 
   const goToResults = useCallback(() => {
     finished.current = true;
-    router.replace(`/results/${attemptId}`);
+    // Changes that never got saved are not in the results: the results screen says so.
+    const unsaved = pending.current.some((action) => action.type !== 'goto');
+    router.replace(`/results/${attemptId}${unsaved ? '?unsaved=1' : ''}`);
   }, [router, attemptId]);
   /** Ends the attempt on this screen (submitted or timed out): the screen may lock again (D44). */
   const toResults = useCallback(() => {
@@ -350,6 +299,7 @@ export function ExamScreen({ attemptId }: { readonly attemptId: string }) {
         result !== null &&
         (result.error.code === 'time_expired_submitted' || result.error.code === 'not_in_progress')
       ) {
+        pending.current = batch;
         toResults();
         return;
       }

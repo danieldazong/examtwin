@@ -89,6 +89,19 @@ describe('Settings > Account', () => {
   });
 });
 
+describe('the profile could not be saved online (PROMPT 020.1)', () => {
+  it('says so under Account without blocking anything, and stops once it is saved', async () => {
+    const fake = fakeAccount(GUEST);
+    await openSettings(fake);
+    expect(screen.queryByTestId('settings-profile-error')).toBeNull();
+    await act(async () => fake.setProfileSaveFailed(true));
+    expect(screen.getByTestId('settings-profile-error')).toHaveTextContent(st.profileSaveFailed);
+    expect(screen.getByTestId('settings-save-progress')).toBeTruthy();
+    await act(async () => fake.setProfileSaveFailed(false));
+    expect(screen.queryByTestId('settings-profile-error')).toBeNull();
+  });
+});
+
 describe('Save your progress with email', () => {
   it('sends a code, confirms it and shows the signed-in state', async () => {
     const fake = fakeAccount(GUEST);

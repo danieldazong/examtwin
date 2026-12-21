@@ -390,6 +390,18 @@ export function StudyScreen({ params }: { readonly params: Record<string, unknow
             testID="flashcards-study"
           >
             <FlipCard card={card} deck={name} revealed={state.revealed} onToggle={toggle} />
+          </ScrollView>
+          <View
+            style={{
+              paddingHorizontal: theme.spacing.pageMargin,
+              paddingVertical: theme.spacing.md,
+              gap: theme.spacing.sm,
+              backgroundColor: theme.colors.surfaceCard,
+              borderTopWidth: StyleSheet.hairlineWidth,
+              borderTopColor: theme.colors.outline,
+            }}
+          >
+            {/* Next to the buttons, so a long card cannot hide it (PROMPT 020.1). */}
             {state.rateFailed ? (
               <Text
                 variant="bodyMd"
@@ -410,16 +422,6 @@ export function StudyScreen({ params }: { readonly params: Record<string, unknow
                 {f.addError}
               </Text>
             ) : null}
-          </ScrollView>
-          <View
-            style={{
-              paddingHorizontal: theme.spacing.pageMargin,
-              paddingVertical: theme.spacing.md,
-              backgroundColor: theme.colors.surfaceCard,
-              borderTopWidth: StyleSheet.hairlineWidth,
-              borderTopColor: theme.colors.outline,
-            }}
-          >
             {state.revealed ? (
               <View
                 accessibilityRole="toolbar"
