@@ -75,6 +75,17 @@ describe('simulations', () => {
     await waitFor(() => expect(app.getPathname()).toMatch(EXAM_PATH));
   });
 
+  it('says so too when the database throws, instead of a button that never stops loading', async () => {
+    const { app } = await open('/simulation/1');
+    expect(await screen.findByTestId('intro-start')).toBeTruthy();
+    app.raw.run('ALTER TABLE attempts RENAME TO hidden');
+    await press('intro-start');
+    expect(screen.getByTestId('intro-message')).toHaveTextContent(appStrings.intro.startFailed);
+    app.raw.run('ALTER TABLE hidden RENAME TO attempts');
+    await press('intro-start');
+    await waitFor(() => expect(app.getPathname()).toMatch(EXAM_PATH));
+  });
+
   it('says in the results that the last changes were lost when time ran out', async () => {
     const { app, clock, id, endsAt } = await startExam();
     refuseWrites(app);

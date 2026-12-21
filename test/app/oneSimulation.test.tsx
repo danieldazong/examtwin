@@ -123,6 +123,15 @@ describe('one simulation at a time on the Intro (D35)', () => {
     );
   });
 
+  it('says that End and start could not be saved, and leaves Simulation 1 running (PROMPT 020.1)', async () => {
+    const { app, first } = await simulationOneRunning();
+    await fireEvent.press(screen.getByTestId('intro-end-and-start'));
+    app.raw.run('PRAGMA query_only = ON');
+    await fireEvent.press(screen.getByTestId('intro-end-confirm'));
+    expect(screen.getByTestId('intro-message')).toHaveTextContent(s.startFailed);
+    expect(statuses(app)).toEqual([{ id: first, status: 'in_progress' }]);
+  });
+
   it('Cancel goes back and changes nothing', async () => {
     const { app, first } = await simulationOneRunning();
     const before = rows(app.raw, 'SELECT * FROM attempts');
