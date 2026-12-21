@@ -59,10 +59,10 @@ codes, email templates) are not part of `db push` and are set on the project sep
 - If the order goes wrong, nothing is lost: the app keeps its changes, and Diagnostics > Outbox says
   "Backup paused: server update pending" (D68).
 
-### Waiting for the owner: 20261221120000_sync_columns.sql (PROMPT 021)
+### Applied: 20261221120000_sync_columns.sql (PROMPT 021)
 
-Before starting the app on `prompt-021-upload-sync`, with that branch checked out on the PC and its
-Database job green:
+Applied to `examtwin-dev` by the owner on 2026-12-21, before the app of `prompt-021-upload-sync` was
+started. The steps were:
 
 1. `npx supabase db push --remote --dry-run`. It must list exactly `20261221120000_sync_columns.sql` and nothing else.
    If it lists anything else, or another project, stop.

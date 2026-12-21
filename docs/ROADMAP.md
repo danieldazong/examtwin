@@ -71,16 +71,17 @@ M7 content notes (owner, PROMPT 016 review):
 | 020.1  | The Diagnostics database failure                                                     |
 | 021    | Upload sync: progress to the server (D61 to D63), the carried outbox revision number |
 | 022    | Signing in on another phone, with restore, and signing out                           |
-| 023    | Account deletion, Report a problem and the M6 phone check                            |
+| 023    | Merging guest progress (D70), account deletion, Report a problem, M6 phone check     |
 
-PROMPT 019 (662aa20), PROMPT 020 (a7c726a) and PROMPT 020.1 (4c97261) are merged. PROMPT 021 is built
-and waits for its review. The carried outbox revision number is part of it.
+PROMPT 019 (662aa20), PROMPT 020 (a7c726a), PROMPT 020.1 (4c97261) and PROMPT 021 with 021.1 (2b0ac34) are
+merged. PROMPT 022 is being built. The merge and account deletion in PROMPT 023 each need an Edge Function.
 
 For PROMPT 022: download by `changed_at` (D66), and the two notes in DEVELOPMENT_STATUS.md (the profile
 revision, and a lost guest account). Also to decide there: when old sent events are removed from the phone.
 
 Sign in with Apple and Google are in M8 (A13). Resend replaces the default auth emails now, not in M11
-(A14, changed on 2026-12-21).
+(A14, changed on 2026-12-21). M11 needs a real email domain and sender: today's sender reaches only the
+owner.
 
 "Today's plan" (F13, the daily study goal on Home) is M5. Maestro end-to-end tests moved from M4 to
 M10 (owner decision, 2026-12-17); M4 closes with a full-journey Jest test.

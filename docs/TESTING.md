@@ -994,7 +994,11 @@ One check closes M6. Each prompt of the milestone adds its steps here.
 
 - [x] PROMPT 020.1: "Open Diagnostics twice (every check passes both times), then answer a practice
       question, close and reopen the app, and confirm the answer was saved." PASSED (owner, 2026-12-21).
-- [ ] PROMPT 021 and 021.1, after the owner's `db push` (DEPLOYMENT.md). Restart Metro with `npx expo start --clear`.
+- [x] PROMPT 021, the upload check on the iPhone (steps 1 to 3 and 6 below): PASSED (owner, 2026-12-21), with
+      `practice_answers`, `attempts` and `flashcard_reviews` rows uploaded, `profiles` at revision 3 with the
+      new date, and the outbox at 20 sent, 0 waiting, 0 failed.
+- [ ] PROMPT 021 and 021.1, what is left of this list: the airplane test (steps 4 and 5) and step 7. Restart
+      Metro with `npx expo start --clear`.
   1. Answer 3 practice questions, rate 3 flashcards, submit a short simulation (answer a few questions
      and submit) and change the exam date in Settings.
   2. Wait 10 seconds. Settings > Account shows "Backed up just now".

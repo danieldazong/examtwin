@@ -25,8 +25,10 @@ them; if one looks wrong, raise it and ask.
 | D62, D63     | 2026-12-19 | Approved (owner, PROMPT 020)                  |
 | A17          | 2026-12-19 | Approved (owner, PROMPT 020)                  |
 | D66          | 2026-12-21 | Approved (owner, PROMPT 021)                  |
-| D67, D68     | 2026-12-21 | Rules set by PROMPT 021; details to review    |
-| D69          | 2026-12-21 | Approved (reviewer, PROMPT 021.1)             |
+| D67-D69      | 2026-12-21 | Approved, details included (PROMPT 021.1)     |
+| A18          | 2026-12-21 | Approved after the fact (reviewer and owner)  |
+| D70          | 2026-12-21 | Approved (owner, PROMPT 022)                  |
+| D71          | 2026-12-21 | Approved (owner, PROMPT 022)                  |
 
 ## D1. Only free content ships in the app
 
@@ -1149,6 +1151,9 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - Change (owner, 2026-12-21): Resend is set up now, not in M11. Free Supabase projects created since
   3 June 2026 cannot change the email templates with the built-in sender, and it sends only to team
   members, 2 emails an hour. The owner is arranging the domain; the email smoke test waits for it.
+- Now (owner, PROMPT 022): `examtwin-dev` uses Resend's free test sender (onboarding@resend.dev), which
+  sends only to the owner's own address. The owner set it up in the dashboard; no key is in the
+  repository. A real domain and sender are required before the beta (M11).
 
 ## A15. The Supabase CLI is a development dependency
 
@@ -1217,8 +1222,8 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## D67. How each outbox event reaches the server
 
-- Date: 2026-12-21. Status: The mapping is the owner's (PROMPT 021). Points marked (detail) were chosen
-  while building and wait for the review.
+- Date: 2026-12-21. Status: Approved. The mapping is the owner's (PROMPT 021). The points marked (detail)
+  were chosen while building and approved in the review of PROMPT 021.1.
 
 | Event                  | Server write                                              | The same event sent twice    |
 | ---------------------- | --------------------------------------------------------- | ---------------------------- |
@@ -1244,8 +1249,8 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## D68. When sending fails
 
-- Date: 2026-12-21. Status: The rules are the owner's (PROMPT 021). Points marked (detail) wait for the
-  review.
+- Date: 2026-12-21. Status: Approved. The rules are the owner's (PROMPT 021). The points marked (detail)
+  were approved in the review of PROMPT 021.1.
 - No connection, or a server error (5xx): the sender stops and tries again after 30 seconds, doubling to
   30 minutes. Nothing is counted against an event, and the app is never blocked.
 - A refusal that will not change (a constraint, Row Level Security, an invalid payload): that event is
@@ -1264,7 +1269,7 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## D69. Failed changes are never stuck
 
-- Date: 2026-12-21. Status: Approved (reviewer, PROMPT 021.1). Points marked (detail) wait for the review.
+- Date: 2026-12-21. Status: Approved (reviewer, PROMPT 021.1), the points marked (detail) included.
 - Three refusals are one round, and the change is then marked `failed`. It gets a new round when the app
   comes to the foreground (or starts) 24 hours or more after its last try, or at once when the app version
   is another one than the version that gave up.
@@ -1282,6 +1287,32 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - (detail) Diagnostics lists at most 50 failed changes; the counts are always complete.
 - App database migration 0007 only adds `outbox.failed_rounds` and `outbox.failed_version`. It is a new
   file because 0006 was already pushed and may be on a phone.
+
+## D70. A guest who signs in to an existing account: "replace" only
+
+- Date: 2026-12-21. Status: Approved (owner, PROMPT 022).
+- Decision: When a guest with progress on this phone signs in to an existing account, v1 offers one
+  choice: the account's progress replaces the guest's, after a clear warning.
+- A "merge" is planned for PROMPT 023, together with account deletion. Both need an Edge Function: only
+  the server may move the guest's rows to another account.
+
+## D71. attempts.answers says which form it has
+
+- Date: 2026-12-21. Status: Approved (owner, PROMPT 022, "Option A").
+- Decision: `attempts.answers` becomes `{ "schemaVersion": 2, "items": [...] }`. A plain list, as PROMPT 021
+  sent it, is read as version 1. An app that meets a version it does not know keeps its own copy and shows
+  nothing broken.
+- **Exception to "additive only", approved by the owner:** the migration replaces the check
+  `attempts_answers_type_check` with a wider one that accepts both forms. It changes no data and only
+  widens what is accepted. Everything else is still refused: no `items` list, a version that is not a
+  whole number, or more than 262,144 bytes.
+
+## A18. New packages need the owner's approval first
+
+- Date: 2026-12-21. Status: Approved (reviewer and owner, PROMPT 021.1).
+- `expo-localization` was added in PROMPT 021.1 without asking first. It was approved after the fact: it
+  reads the phone's locale and its 12/24-hour setting.
+- From now on, a new package is proposed with its reason and added only after the owner approves it.
 
 ## A17. expo-crypto and aes-js for the encrypted session
 
@@ -1339,7 +1370,7 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   study now sit above the buttons, and the one in My cards above the list.
 - Diagnostics has its own connection, and raw `db.get(sql...)` is forbidden in `src` (ARCHITECTURE.md).
 
-## PROMPT 021 choices and design differences (for the review)
+## PROMPT 021 choices and design differences (approved with PROMPT 021.1, 2026-12-21)
 
 - One line under the account status, with the words approved in PROMPT 021.1: "Backed up just now",
   "Backed up today at 10:15 PM", "Backed up yesterday at 10:15 PM", "Backed up on Dec 20 at 10:15 PM".

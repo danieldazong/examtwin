@@ -1,16 +1,22 @@
 # Development status
 
-- Current milestone: M6 Backend and accounts (PROMPT 019 to 023). PROMPT 021 (upload sync) is built
-  on `prompt-021-upload-sync` and waits for the review, CI and the owner's `db push`.
+- Current milestone: M6 Backend and accounts (PROMPT 019 to 023). PROMPT 022 (sign in on another phone,
+  restore, sign out) is being built on `prompt-022-sign-in-restore`.
+- PROMPT 021 and 021.1 (upload sync) were approved by the reviewer, including the 11 "(detail)" points in
+  D67, D68 and D69, and merged to `main` by fast-forward at 2b0ac34 on 2026-12-21.
+  - CI, as the owner stated: "CI on 2b0ac34: GREEN, all three jobs including Database. Go ahead with the
+    merge."
+  - `npm run check` on main before the push: the first run failed (exit 1, 27 tests) because the PC went to
+    sleep three times during it. The second, on the same code: exit 0, 1,804 tests in 104 suites.
+  - `expo-localization` was approved after the fact. New packages need approval first (A18).
+  - The owner applied `20261221120000_sync_columns.sql` to `examtwin-dev`.
+  - The owner's upload check on the iPhone: PASSED. `practice_answers`, `attempts` and `flashcard_reviews` rows
+    uploaded; `profiles` at revision 3 with the new date; outbox 20 sent, 0 waiting, 0 failed. The airplane
+    test moves to the M6 phone check.
 - PROMPT 021, what it does: uploads practice answers, Question of the Day, flashcard reviews, My cards,
   finished simulations and the exam choice and date to `examtwin-dev`, for guests too. D66 to D68.
   - The review asked for changes (2026-12-21): PROMPT 021.1, on the same branch. Failed changes are tried
     again (D69), new words for guests and backup times, and the server before the app (DEPLOYMENT.md).
-  - `npm run check` before each commit: exit 0. The last code commit: 1,804 tests in 104 suites.
-  - Not verified on the PC: the 46 new pgTAP tests (they run only in CI) and any request to the real
-    server. The sync was tested against a fake server only.
-  - The owner applies the server migration before starting the app on this branch (DEPLOYMENT.md). Until
-    then a finished simulation, and whatever was queued after it, waits on the phone.
 - Notes for PROMPT 022 (reviewer, PROMPT 021.1):
   - (a) After "Reset local data" or with a new guest account, the local profile revision must start above
     the server's: fetch the server's first. An older choice on the server must never replace a newer one
@@ -24,7 +30,7 @@
     one user (id starting 87a9cca9), the same after reopening the app; its `profiles` row exists.
   - The first try showed "address must start with https://": the owner's `.env` was missing "https:". The
     check worked as intended; no code change.
-  - Not tested yet: the email steps, which wait for Resend (A14).
+  - Not tested yet: the email steps. Resend's test sender is set up now and reaches only the owner (A14).
   - Decided by the owner: A14 changed (Resend now); "Your progress is backed up" stays, because nothing
     ships before PROMPT 021 makes it true; the Account section and text field, D64 and D65 approved.
 - PROMPT 020.1 (the Diagnostics failure) was approved by the reviewer, including the two new and the
