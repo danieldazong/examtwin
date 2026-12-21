@@ -25,6 +25,7 @@ them; if one looks wrong, raise it and ask.
 | D62, D63     | 2026-12-19 | Approved (owner, PROMPT 020)                  |
 | A17          | 2026-12-19 | Approved (owner, PROMPT 020)                  |
 | D66          | 2026-12-21 | Approved (owner, PROMPT 021)                  |
+| D67, D68     | 2026-12-21 | Rules set by PROMPT 021; details to review    |
 
 ## D1. Only free content ships in the app
 
@@ -1213,6 +1214,52 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - `attempts.ended_at` comes with the same migration (D62). It is never before `started_at` and, like
   every other time from a phone, never more than one day ahead of the server.
 
+## D67. How each outbox event reaches the server
+
+- Date: 2026-12-21. Status: The mapping is the owner's (PROMPT 021). Points marked (detail) were chosen
+  while building and wait for the review.
+
+| Event                  | Server write                                              | The same event sent twice    |
+| ---------------------- | --------------------------------------------------------- | ---------------------------- |
+| `practice.answer`      | insert into `practice_answers` (also Question of the Day) | ignored, same id             |
+| `flashcard.review`     | insert into `flashcard_reviews`                           | ignored, same id             |
+| `personal_card.add`    | upsert into `personal_cards`, an existing row is kept     | ignored, same id             |
+| `personal_card.remove` | sets `deleted_at` where it is still empty                 | changes nothing              |
+| `attempt.snapshot`     | upsert into `attempts` with revision, result, `ended_at`  | ignored, same revision (D61) |
+| `profile.update`       | update of `profiles` with revision                        | ignored, same revision (D61) |
+
+- `profile.update` is new: choosing an exam or changing the exam date queues it in the same transaction,
+  with the revision one higher. Saving the same choice again queues nothing.
+- Only finished simulations are sent (D62). One in progress stays in the outbox and is not counted.
+- A removal always wins: a card whose add arrives after its removal is stored as already removed, and
+  the app never sends an empty `deleted_at` over an existing row.
+- When a revision was ignored, the server row is read. Higher: it replaces the local copy, with no new
+  event. Equal: the event counts as sent. Lower or missing: a refusal (D68).
+- (detail) An exam chosen before this version has no event. It is queued once when the sync starts.
+- (detail) A simulation is read when it is sent, not from the event, because the event has no result.
+- (detail) `attempts.answers` keeps the app's own form: names in camelCase and times in epoch ms.
+- (detail) A server copy that does not fit the local simulation, or names an exam this app does not
+  have, is not taken over. The event counts as refused.
+
+## D68. When sending fails
+
+- Date: 2026-12-21. Status: The rules are the owner's (PROMPT 021). Points marked (detail) wait for the
+  review.
+- No connection, or a server error (5xx): the sender stops and tries again after 30 seconds, doubling to
+  30 minutes. Nothing is counted against an event, and the app is never blocked.
+- A refusal that will not change (a constraint, Row Level Security, an invalid payload): that event is
+  tried 3 times, then marked `failed`. It stays on the phone. The rest of the queue continues.
+- If a request with several rows is refused, its rows are sent one by one, so one bad row does not
+  hold back the others.
+- An event that changes while it is being sent stays pending and is sent again: `markSent` needs the
+  revision that was sent.
+- (detail) 401, 404, 408, 429 and "table or column unknown" count as "try later", not as refusals. The
+  last one is what a phone sees when the app is newer than the server.
+- (detail) Coming back to the foreground tries again at once after "no connection", but still waits
+  after a server error.
+- Limits, accepted for now: a failed event is not sent again by itself, and a phone whose clock is more
+  than one day ahead gets its events refused, so they end up as failed.
+
 ## A17. expo-crypto and aes-js for the encrypted session
 
 - Date: 2026-12-19. Status: Approved (owner, PROMPT 020).
@@ -1268,3 +1315,16 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - Moved, because they could be scrolled out of sight: the failed-save messages in practice and flashcard
   study now sit above the buttons, and the one in My cards above the list.
 - Diagnostics has its own connection, and raw `db.get(sql...)` is forbidden in `src` (ARCHITECTURE.md).
+
+## PROMPT 021 choices and design differences (for the review)
+
+- One line under the account status, with the approved words. Not approved yet: when the last backup was
+  on another day it reads "Backed up on December 20, 2026 at 22:15", because a time alone would mislead.
+- "Just now" means less than a minute ago. The time uses a 24-hour clock.
+- One change is written "1 change waiting to back up".
+- Which line is shown first: waiting or paused, then failed, then backed up. So failed changes are only
+  mentioned once nothing else waits. Without a backend, or before anything was sent, there is no line.
+- Guests see this line under "Guest: your progress is saved on this phone only", as the prompt asks. Once
+  a guest's progress is uploaded the two lines contradict each other: the owner may want new words.
+- App database migration 0006 was needed: without a stored revision the outbox cannot tell that an event
+  changed while it was being sent, and the profile and attempt revisions had nowhere to live.

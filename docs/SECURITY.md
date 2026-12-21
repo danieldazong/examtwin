@@ -42,6 +42,18 @@ open nothing else.
 - The app's network calls go only to the configured Supabase address.
 - Sign-in uses 6-digit codes. There are no links, and the app never reads a session from a URL.
 
+## What the sync may send (PROMPT 021)
+
+- Ids, option letters and indexes, ratings, flags, results, dates and times only. Never a question, an
+  option, an explanation, card text or an email address.
+- Every row passes a strict zod schema just before it is sent: an unknown field refuses the row, and
+  every text field has a fixed form (a UUID, a content id, a date), so free text cannot get through.
+- Everything read back from the server is checked by a schema too before it reaches the database.
+- A server error becomes a short code (`code_23514`, `http_403`). Its text is dropped, because it can
+  quote the row.
+- Requests go through the signed-in user's session and the publishable key, so Row Level Security applies.
+- Settings and Diagnostics show counts, times, event types and codes, never a payload.
+
 ## Logging
 
 - The app logs only through `src/lib/log.ts`; ESLint forbids `console` in the rest of `src`.
@@ -117,6 +129,7 @@ premium content is removed from the phone.
 
 ## Status
 
-PROMPT 020: development builds connect to `examtwin-dev` as guests, or with an email. The only user data
-on the server is the account and its `profiles` row. No server key is used anywhere. Threat modelling is
+PROMPT 021: development builds connect to `examtwin-dev` as guests, or with an email, and upload study
+progress there, including progress on development content. Removing the development content from the
+phone does not delete rows already uploaded. No server key is used anywhere. Threat modelling is
 scheduled for M10.

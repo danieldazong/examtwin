@@ -8,6 +8,15 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Added (PROMPT 021)
+
+- Progress is uploaded in the background: practice answers, the Question of the Day, flashcard reviews, My
+  cards, finished simulations, and the exam choice and date. Guests upload too. Offline changes wait.
+- Settings > Account: a line that says how the backup stands.
+- Diagnostics: an Outbox section (counts, last send, types and codes of failed events).
+- Server: `changed_at` on every user table and `attempts.ended_at` (new migration).
+- App database migration 0006: revision numbers for the sync. Nothing existing is changed.
+
 ### Fixed (PROMPT 020.1)
 
 - Opening Diagnostics (development builds) no longer stops the app from saving until it is restarted.

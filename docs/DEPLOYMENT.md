@@ -47,6 +47,20 @@ put either in the repository or a log. The owner runs it on the development PC (
 2026-12-19), always with `--remote`. The settings in `supabase/config.toml` (anonymous sign-ins, email
 codes, email templates) are not part of `db push` and are set on the project separately.
 
+### Waiting for the owner: 20261221120000_sync_columns.sql (PROMPT 021)
+
+After PROMPT 021 is merged, on the PC, in the project folder, on `main`:
+
+1. `npx supabase db push --remote --dry-run`. It must list exactly `20261221120000_sync_columns.sql` and nothing else.
+   If it lists anything else, or another project, stop.
+2. `npx supabase db push --remote`, and confirm.
+3. In the dashboard, Table Editor: `attempts` has `ended_at`, and `profiles`, `attempts`,
+   `practice_answers`, `flashcard_reviews` and `personal_cards` have `changed_at`.
+
+The migration only adds columns, a check, indexes and triggers. Rows that exist already get the time of
+the push as `changed_at`. An app with PROMPT 021 that runs before the push loses nothing: a finished simulation,
+and whatever was queued after it, waits in its outbox until `ended_at` exists.
+
 Rules:
 
 - **A migration is never edited after it is merged to `main`.** Fix a mistake with a new migration.

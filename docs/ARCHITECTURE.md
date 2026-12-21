@@ -175,7 +175,7 @@ migrations. Only `src/data` touches it, and lint enforces that (D20).
 | `src/data/diagnostics.ts`   | Developer-only database checks; `deviceDiagnostics.ts` runs them on the phone        |
 | `src/data/ids.ts`           | `uuidGenerator` (expo-crypto `randomUUID`); tests inject deterministic ids           |
 
-### Tables (migrations 0000_init to 0005_flashcards)
+### Tables (migrations 0000_init to 0006_sync_revisions)
 
 Column names are snake_case, times are epoch-millisecond integers, structured fields are TEXT JSON
 and booleans are 0/1 integers with CHECK constraints.
@@ -188,7 +188,8 @@ and booleans are 0/1 integers with CHECK constraints.
 | `exam_form_items`   | (`form_id`, `position`) | FK to forms (cascade delete) and questions; unique (`form_id`, `question_id`)             |
 | `attempts`          | `id` (UUID)             | `session_json` (engine session, D17) plus summary columns; score in tenths                |
 | `user_exams`        | `exam_id`               | Partial unique index: at most one row with `is_current = 1`                               |
-| `outbox`            | `id` (UUID)             | Pending changes for sync (D4); see "Outbox" below. No sending yet (M6)                    |
+| `outbox`            | `id` (UUID)             | Changes for the server (D4); see "Outbox" and "Upload sync" below                         |
+| `sync_profile`      | `id` (always 1)         | The revision of the exam choice and date last queued or taken from the server (D61)       |
 | `practice_answers`  | `id` (UUID)             | One row per checked practice or Question of the Day answer (D45); only ever added         |
 | `flashcards`        | `id`                    | Content flashcards (D51) with their content `position`; index on exam/domain/position     |
 | `flashcard_reviews` | `id` (UUID)             | One row per card rating (D52); only ever added; boxes and due dates are derived           |
@@ -208,6 +209,8 @@ Migration 0005 added three new tables only: `flashcards` (`exam_id`, `domain`, `
 `flashcard_reviews` (`exam_id`, `card_id`, `rating` (`again`, `good` or `easy`), `reviewed_at` (UTC
 ms) and `source` (`deck` or `my-cards`), with indexes on (`exam_id`, `reviewed_at`) and `card_id`)
 and `personal_cards` (`exam_id`, `question_id`, `created_at`).
+Migration 0006 only adds: `outbox.revision` and `attempts.revision` (integers, 1 for every existing
+row) and the `sync_profile` table (PROMPT 021).
 
 `questions` also stores `reviewed_by`, so a stored question can be re-validated with the
 question schema (reviewed and live questions need a reviewer).
@@ -241,8 +244,8 @@ because Drizzle includes query parameters (which can hold question text) in them
 
 ### Outbox and coalescing (D23)
 
-The outbox holds changes waiting to be sent to the server. Sending arrives in M6; nothing here
-uses the network.
+The outbox holds changes waiting to be sent to the server. Nothing here uses the network: see
+"Upload sync" for the sender.
 
 - Events are validated with a versioned zod schema before writing and again when read. The first
   event is `attempt.snapshot` version 1: attemptId, examId, formId, status, startedAt, endsAt,
@@ -254,15 +257,20 @@ answeredAt }]`. Ids, positions, indexes and times only: no question text, no per
   examId, cardId, rating, reviewedAt, source), `personal_card.add` (entity `personal_card`,
   operation `insert`: cardId, examId, questionId, createdAt) and `personal_card.remove` (operation
   `delete`: cardId, examId, removedAt), all version 1 with no dedupe key and no card text.
+  PROMPT 021 adds `profile.update` version 1 (entity `profile`, operation `update`, dedupe key
+  `profile:current`): currentExamId, examDate, revision and changedAt.
 - `enqueue(event, { dedupeKey, now, id })`: if a PENDING row has the same dedupe key, its payload
-  is replaced (coalescing) and it keeps its place in the queue; otherwise a new row is inserted.
+  is replaced (coalescing), its revision goes up by one, earlier failures are forgotten and it
+  keeps its place in the queue; otherwise a new row is inserted.
   Sent and failed rows are never coalesced into. The partial unique index makes a second pending
   row with the same key impossible.
 - `listDue(now, limit)`: pending rows with no retry time or one that is due, oldest first. Rows
   whose stored payload no longer validates are reported separately and never returned as events.
-- `markSent(ids, now)` records `sent_at`. `markFailed(id, safeErrorCode, now)` counts the attempt
-  and schedules the retry: 30 s, 1 min, 2 min, 4 min, ... capped at 30 min; after 10 attempts the
-  row becomes `failed`. Error codes are short machine codes, never driver messages.
+- `listSendable(now, limit)`: the same without simulations in progress, and with each revision.
+- `markSent([{ id, revision }], now)` records `sent_at`, but only where the revision is still the one
+  that was sent. `markFailed(id, safeErrorCode, now)` counts the attempt and schedules the retry: 30 s,
+  1 min, 2 min, 4 min, ... capped at 30 min; after 10 attempts (3 for the sender) the row becomes
+  `failed`. Error codes are short machine codes, never driver messages.
 - `purgeSent(olderThan)` deletes sent rows sent before the cut-off.
 
 ### Exam session service
@@ -657,8 +665,9 @@ and Home.
 
 ## Backend data model (PROMPT 019)
 
-The server tables are SQL migrations in `supabase/migrations`. The app writes one `profiles` row after
-its first sign-in (PROMPT 020) and nothing else; sync comes in PROMPT 021.
+The server tables are SQL migrations in `supabase/migrations`. The app adds one `profiles` row after its
+first sign-in (PROMPT 020); the upload sync writes everything else (PROMPT 021). `entitlements` and
+`deletion_requests` are not used by the app yet.
 
 | Table               | One row is                        | A user may                  | Same id sent again                 |
 | ------------------- | --------------------------------- | --------------------------- | ---------------------------------- |
@@ -673,7 +682,7 @@ its first sign-in (PROMPT 020) and nothing else; sync comes in PROMPT 021.
 Every row belongs to an `auth.users` row and is deleted with it. Nobody but the server can delete a
 row. Removing a personal card sets `deleted_at`, so the removal reaches the other phones.
 
-Rules the sync must follow (PROMPT 021):
+Rules the sync follows (PROMPT 021):
 
 - Ids are made on the phone (UUIDs), so a repeated send is harmless.
 - An update of `attempts` or `profiles` sends a higher `revision`. If no row comes back, the server
@@ -715,6 +724,37 @@ Saving progress (Settings > Account) adds the email to the same account: `update
 6-digit code and `verifyOtp` with type `email_change` confirms it. There are no sign-in links, and the
 client does not read sessions from URLs.
 
+## Upload sync (PROMPT 021)
+
+Sends the outbox to the server. It only uploads; downloading and restoring is PROMPT 022.
+
+| File                                             | Does                                                                      |
+| ------------------------------------------------ | ------------------------------------------------------------------------- |
+| `src/data/sync/syncService.ts`                   | When to send, one run at a time, waiting times, D61, the status line      |
+| `src/data/sync/syncStore.ts`                     | The sender's side of the phone's database                                 |
+| `src/data/sync/serverRows.ts`                    | One strict zod schema per server table, for what is sent and what is read |
+| `src/data/sync/saveListeners.ts`                 | Tells the sender that something was saved                                 |
+| `src/data/repositories/profileQueue.ts`          | Queues the exam choice and date with their revision                       |
+| `src/data/repositories/attemptSyncRepository.ts` | Reads a finished simulation for sending; writes the server's copy         |
+| `src/data/backend/serverPort.ts`                 | The few Supabase requests, and sorting their errors                       |
+
+1. Every save writes its change and its outbox event in one transaction (D23).
+2. The sender runs when the app starts, when it comes to the foreground, and 5 seconds after the last
+   save. It does nothing in the background. A run waits until there is a session and a profile row.
+3. A run takes up to 50 due events, oldest first, until none is left. Neighbours of one type share a
+   request (at most 5 simulations). A profile change and a card removal are one request each.
+4. Each event becomes a server row and is checked by its schema. The mapping is D67.
+5. The rows the server took are marked as sent. For a simulation or the profile, a row that does not
+   come back was ignored by its revision: the server row is read and D61 applied.
+6. Failures follow D68.
+
+`AppBootstrap` starts the sender after the account. "Reset local data" stops it first. Screens read
+`useServices().backup`: `getStatus()` for Settings and `diagnostics()` for Diagnostics, neither of which
+holds a payload.
+
+After "Reset local data" (development builds) the server still has the account's profile with a higher
+revision. The next exam choice on the phone is then replaced by the server's, as D61 says.
+
 ## Data flows
 
 ### Free content
@@ -738,8 +778,8 @@ client does not read sessions from URLs.
 
 1. Every answer or flag tap is written to local SQLite at once (target: under 100 ms).
 2. The same write adds a row to the local outbox with a client-generated UUID.
-3. A background worker sends outbox rows every 15 seconds and on submit, using idempotent upserts.
-   Offline, rows wait in the queue and are sent when the connection returns.
+3. The sender uploads the outbox on app start, on return to the foreground and 5 seconds after the last
+   save (PROMPT 021; this replaces the first idea of every 15 seconds). Offline, rows wait in the queue.
 4. Answers are append-only. Attempts and the profile use a revision number: the highest wins (D61).
 5. After submit the attempt is locked. Any in-progress attempt past `ends_at` is auto-submitted on
    next open.

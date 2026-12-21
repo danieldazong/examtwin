@@ -73,10 +73,12 @@ M7 content notes (owner, PROMPT 016 review):
 | 022    | Signing in on another phone, with restore, and signing out                           |
 | 023    | Account deletion, Report a problem and the M6 phone check                            |
 
-PROMPT 019 (662aa20), PROMPT 020 (a7c726a) and PROMPT 020.1 (4c97261) are merged.
+PROMPT 019 (662aa20), PROMPT 020 (a7c726a) and PROMPT 020.1 (4c97261) are merged. PROMPT 021 is built
+and waits for its review. The carried outbox revision number is part of it.
 
-Carried into PROMPT 021 (mandatory): outbox rows get a revision number, and `markSent` only succeeds
-when the revision matches, so an unsent newer change is never marked as sent.
+For PROMPT 022: download by `changed_at` (D66). Also to decide there: whether failed events can be sent
+again, when old sent events are removed from the phone, and whether a new guest account made after the
+old one was lost uploads the history again.
 
 Sign in with Apple and Google are in M8 (A13). Resend replaces the default auth emails now, not in M11
 (A14, changed on 2026-12-21).

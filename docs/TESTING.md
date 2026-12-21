@@ -601,7 +601,8 @@ M5: practice, the free daily limit and the Question of the Day (PROMPT 015: `tes
 `test/data`, `test/app`, `src/screens/__tests__`); flashcards (PROMPT 016); progress, mastery,
 the streak and Home's mini bars (PROMPT 017: `src/engine/__tests__`, `test/data`, `test/app`).
 M6: the server tables, their access rules and guards (PROMPT 019: `supabase/tests`, CI only); sign-in,
-the encrypted session and the Account section (PROMPT 020: `test/backend`, `test/app`).
+the encrypted session and the Account section (PROMPT 020: `test/backend`, `test/app`); the upload sync
+(PROMPT 021: `test/data`, `test/app`).
 Maestro (moved to M10) is not set up yet.
 
 ## Flashcard tests (PROMPT 016)
@@ -956,12 +957,44 @@ it and the check failed. `testPathIgnorePatterns` and `modulePathIgnorePatterns`
 leave the folder out. `test/config/jestIgnoresLogs.test.ts` puts a test file there and asks Jest itself
 which tests it would run.
 
+## Upload sync tests (PROMPT 021)
+
+| File                                             | Covers                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------- |
+| `test/data/syncService.test.ts`                  | The sender: mapping, repeats, D61, batches, timing, failures, start and stop |
+| `test/data/outboxRepository.test.ts`             | The outbox revision, what may be sent, the counts                            |
+| `test/data/userExamRepository.test.ts`           | Exam and date changes queue one event, revision + 1                          |
+| `test/data/migrationDataSafety.test.ts`          | App migration 0006 keeps every existing row                                  |
+| `test/data/serverSchema.test.ts`                 | The server migration only adds                                               |
+| `test/backend/accountService.test.ts`            | When the sync may use the session                                            |
+| `test/app/backup.test.tsx`                       | The Account line and the Outbox section of Diagnostics                       |
+| `test/bootstrap/bootstrap.test.tsx`              | "Reset local data" stops the sender first                                    |
+| `supabase/tests/database/07_changed_at.test.sql` | `changed_at` and `ended_at` (pgTAP, CI only)                                 |
+
+- `syncService.test.ts` uses the real data layer, account service and Supabase library. The server is
+  `test/backend/fakeServer.ts`, which copies the rules of the real tables that matter here (owner, repeats,
+  revisions). It is our reading of them: the check against `examtwin-dev` below is the proof.
+- Ten rules were broken on purpose, one at a time. Nine made a test fail. The tenth (the filter for
+  simulations in progress) had a second guard behind it, so a check was added that no refusal is counted.
+- The app's tests use a fake account with no server unless a test gives it one.
+
 ## M6 phone check (PROMPTs 019 to 023)
 
 One check closes M6. Each prompt of the milestone adds its steps here.
 
 - [x] PROMPT 020.1: "Open Diagnostics twice (every check passes both times), then answer a practice
       question, close and reopen the app, and confirm the answer was saved." PASSED (owner, 2026-12-21).
+- [ ] PROMPT 021, after the owner's `db push` (DEPLOYMENT.md). Restart Metro with `npx expo start --clear`.
+  1. Answer 3 practice questions, rate 3 flashcards, submit a short simulation (answer a few questions
+     and submit) and change the exam date in Settings.
+  2. Wait 10 seconds. Settings > Account shows "Backed up just now".
+  3. Supabase > Table Editor: the new rows are in `practice_answers`, `flashcard_reviews` and `attempts`
+     (with `status`, `result` and `ended_at`); `profiles` has the new date and a higher `revision`.
+  4. Turn on airplane mode and answer a question. Settings shows "1 change waiting to back up", and after
+     about 5 seconds "Backup paused: no connection".
+  5. Turn airplane mode off, leave the app and return to it. Settings shows "Backed up just now", and the
+     answer is in `practice_answers` once.
+  6. Diagnostics > Outbox: 0 waiting, 0 failed, and the time of the last send.
 
 ## "A worker process has failed to exit gracefully" (PROMPT 020)
 
