@@ -71,13 +71,13 @@ M7 content notes (owner, PROMPT 016 review):
 | 020.1  | The Diagnostics database failure                                                     |
 | 021    | Upload sync: progress to the server (D61 to D63), the carried outbox revision number |
 | 022    | Signing in on another phone, with restore, and signing out                           |
-| 023    | Merging guest progress (D70), account deletion, Report a problem, M6 phone check     |
+| 023    | Clean-ups, Edge Functions and account deletion                                       |
+| 024    | Merging guest progress (D70), Report a problem, M6 phone check                       |
 
-PROMPT 019 (662aa20), PROMPT 020 (a7c726a), PROMPT 020.1 (4c97261) and PROMPT 021 with 021.1 (2b0ac34) are
-merged. PROMPT 022 is built and waits for the review. The merge and account deletion in PROMPT 023 each need
-an Edge Function.
-
-Still to decide: when old sent events are removed from the phone. They are kept for now.
+PROMPT 019 (662aa20), PROMPT 020 (a7c726a), PROMPT 020.1 (4c97261), PROMPT 021 with 021.1 (2b0ac34) and
+PROMPT 022 (d4a0e0e) are merged. PROMPT 023 is being built. Its merge waits for the owner's restore test of
+PROMPT 022. Account deletion (PROMPT 023) and the merge of guest progress (PROMPT 024) each need an Edge
+Function.
 
 Sign in with Apple and Google are in M8 (A13). Resend replaces the default auth emails now, not in M11
 (A14, changed on 2026-12-21). M11 needs a real email domain and sender: today's sender reaches only the
@@ -90,7 +90,7 @@ M10 (owner decision, 2026-12-17); M4 closes with a full-journey Jest test.
 
 - M5: Practise this domain, Practise weakest subtopic, Retake wrong answers, Add to flashcards,
   per-domain mini bars on the Home readiness card.
-- M6 (PROMPT 023): Report a problem: an insert-only table with a daily limit per user.
+- M6 (PROMPT 024): Report a problem: an insert-only table with a daily limit per user.
 - M7: source link in answer review; the D43 release-to-release content check and the answer
   review notice when a question changed after the attempt.
 - M8: Home upsell card for free users, with the real paywall.

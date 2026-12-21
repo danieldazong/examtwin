@@ -1,11 +1,20 @@
 # Development status
 
-- Current milestone: M6 Backend and accounts (PROMPT 019 to 023). PROMPT 022 (sign in on another phone,
-  restore, sign out) is built on `prompt-022-sign-in-restore` and waits for the review.
+- Current milestone: M6 Backend and accounts (PROMPT 019 to 024). PROMPT 023 (clean-ups, Edge Functions and
+  account deletion) is being built on `prompt-023-account-deletion`.
+- **Pending, the owner is doing these now (stated 2026-12-21):** the db push of
+  `20261222120000_answers_version.sql`, the Resend test sender, and the restore test of PROMPT 022 on the iPhone.
+  The merge of PROMPT 023 waits for the result. If the test finds a problem in PROMPT 022, work stops.
+- PROMPT 022 was approved by the reviewer and merged to `main` by fast-forward at d4a0e0e on 2026-12-21, after
+  an extra test (d4a0e0e) proved that a lost guest's reviews point to the right card on the server too.
+  - CI, as the owner stated: "CI on d4a0e0e, all three jobs including Database: GREEN."
+  - `npm run check` on main before the push: exit 0, 1,906 tests in 107 suites.
+  - D72 and D73 are approved with their "(detail)" points, and so are the wording and layout that had no
+    design. The behaviour for a removed card (D73) is accepted.
 - PROMPT 022, what it does: sign in to an existing account by email code, with a warning before guest
   progress is replaced; download everything and then what changed, so two phones stay in step; sign out;
   a Download section in Diagnostics. D71 to D73. Notes (a) and (b) below are done.
-  - **Waiting for the owner:** the server migration `20261222120000_answers_version.sql` (DEPLOYMENT.md),
+  - **Waiting for the owner** (see above): the server migration `20261222120000_answers_version.sql` (DEPLOYMENT.md),
     after the Database job is green and before the app of this branch is started.
   - Not tested: the real server, the real email and a real phone. The steps are in TESTING.md.
 - PROMPT 021 and 021.1 (upload sync) were approved by the reviewer, including the 11 "(detail)" points in
@@ -549,9 +558,8 @@ Still open:
 
 ## Pending owner decisions
 
-- PROMPT 022: the "(detail)" points in D72 and D73; the text and buttons added without a design; whether
-  "Save your progress with email" should also stop saying that an email has an account; when old sent
-  events are removed from the phone.
+- PROMPT 022's questions: decided on 2026-12-21. The details, words and layout are approved; "Save your progress
+  with email" becomes enumeration-safe and old sent events go after 30 days (both PROMPT 023).
 - PROMPT 020 decisions (A14, D64, D65, the Account section, the "backed up" wording): decided on
   2026-12-21. The owner is arranging the domain for Resend.
 - PROMPT 018 decisions (D58, D59, rule choices, design differences): approved by the owner on

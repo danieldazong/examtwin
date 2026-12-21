@@ -1003,7 +1003,7 @@ which tests it would run.
 - Two phones are two complete data layers on one fake server, each with its own database and session.
 - The email itself, the real server and the real code are not tested here. The phone check below is the proof.
 
-## M6 phone check (PROMPTs 019 to 023)
+## M6 phone check (PROMPTs 019 to 024)
 
 One check closes M6. Each prompt of the milestone adds its steps here.
 

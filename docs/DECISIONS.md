@@ -29,7 +29,7 @@ them; if one looks wrong, raise it and ask.
 | A18          | 2026-12-21 | Approved after the fact (reviewer and owner)  |
 | D70          | 2026-12-21 | Approved (owner, PROMPT 022)                  |
 | D71          | 2026-12-21 | Approved (owner, PROMPT 022)                  |
-| D72, D73     | 2026-12-21 | From PROMPT 022; "(detail)" awaits the review |
+| D72, D73     | 2026-12-21 | Approved, details included (PROMPT 022)       |
 
 ## D1. Only free content ships in the app
 
@@ -1310,8 +1310,8 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## D72. How the phone downloads and restores
 
-- Date: 2026-12-21. Status: The rules are the owner's (PROMPT 022). Points marked "(detail)" were chosen
-  while building and await the review.
+- Date: 2026-12-21. Status: Approved (reviewer, PROMPT 022). Points marked "(detail)" were chosen while
+  building and are approved with the rest.
 - One sync run sends what is waiting and then downloads. It downloads when the app comes to the
   foreground, after a send, and until the first full download has worked.
 - Full: every row of the user, finished simulations only, 500 per page, ordered by `changed_at` and id.
@@ -1333,8 +1333,7 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## D73. Whose data the phone holds: signing in and out
 
-- Date: 2026-12-21. Status: The rules are the owner's (PROMPT 022, with D70). Points marked "(detail)" await
-  the review.
+- Date: 2026-12-21. Status: Approved (reviewer, PROMPT 022, with D70), "(detail)" points included.
 - The phone stores the user id its data belongs to. Nothing is sent or saved for another account.
 - Signing in with a right code clears the user's data, keeps content and app settings, and downloads the
   account's. Signing out clears the same data, ends the session on this phone and starts a new guest.
