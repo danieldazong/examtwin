@@ -90,6 +90,17 @@ export const devStrings = {
     notYet: 'Not since the app was opened',
     notChecked: 'Not checked',
   },
+  outbox: {
+    title: 'Outbox',
+    pending: 'Waiting to be sent',
+    sent: 'Sent',
+    failed: 'Failed',
+    lastSent: 'Last successful send',
+    never: 'Never',
+    failures: 'Failed events (type: error code, count)',
+    failure: (type: string, code: string, count: number) => `${type}: ${code} (${count})`,
+    none: 'None',
+  },
   checks: {
     config: 'Active field and exams loaded',
     database: 'Database opened',

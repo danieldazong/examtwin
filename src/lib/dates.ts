@@ -79,6 +79,12 @@ export function formatLocalDate(isoDate: string, locale?: string): string {
   return date.toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' });
 }
 
+/** The local time of an instant on a 24-hour clock, for example "10:42". */
+export function localClockTime(epochMs: number): string {
+  const local = new Date(epochMs);
+  return `${pad(local.getHours(), 2)}:${pad(local.getMinutes(), 2)}`;
+}
+
 /**
  * The exam countdown shown on Home: null (hidden) when there is no date, the date is invalid or it
  * has passed; otherwise the whole days left by the local calendar (0 means the exam is today).

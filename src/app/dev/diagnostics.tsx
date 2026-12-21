@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useServices } from '@/bootstrap/ServicesContext';
 import type { DiagnosticResult } from '@/data/diagnostics';
 import { BackendDiagnosticsSection } from '@/screens/dev/BackendDiagnostics';
+import { OutboxDiagnosticsSection } from '@/screens/dev/OutboxDiagnostics';
 import { devStrings } from '@/strings';
 import { useTheme } from '@/theme';
 
@@ -25,7 +26,7 @@ type State =
 function DiagnosticsScreen() {
   const [state, setState] = useState<State>({ kind: 'running' });
   const [run, setRun] = useState(0);
-  const { runDiagnostics, account } = useServices();
+  const { runDiagnostics, account, backup } = useServices();
 
   useEffect(() => {
     let active = true;
@@ -56,8 +57,9 @@ function DiagnosticsScreen() {
       {state.kind === 'running' ? <Text>{devStrings.running}</Text> : null}
       {state.kind === 'error' ? <Text>{devStrings.couldNotRun}</Text> : null}
       {state.kind === 'done' ? <Results results={state.results} /> : null}
-      {/* A new key on every run, so "Run again" checks the backend again too. */}
-      <BackendDiagnosticsSection key={run} account={account} />
+      {/* A new key on every run, so "Run again" reads these again too. */}
+      <BackendDiagnosticsSection key={`backend-${run}`} account={account} />
+      <OutboxDiagnosticsSection key={`outbox-${run}`} backup={backup} />
       <Pressable accessibilityRole="button" onPress={runAgain} style={styles.button}>
         <Text style={styles.buttonText}>{devStrings.runAgain}</Text>
       </Pressable>

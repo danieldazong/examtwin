@@ -10,6 +10,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { DevContentError } from '@/data/devContent';
 
 import { ExamDateField } from './ExamDateField';
+import { BackupLine } from './settings/BackupLine';
 import { SaveProgress } from './settings/SaveProgress';
 import { useAccountState, useProfileSaveFailed } from './settings/useAccountState';
 import { useCurrentExam } from './useCurrentExam';
@@ -111,7 +112,7 @@ function devContentFailure(error: unknown): string {
 export function SettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { userExams, clock, appInfo, resetLocalData, devContent, account } = useServices();
+  const { userExams, clock, appInfo, resetLocalData, devContent, account, backup } = useServices();
   const accountState = useAccountState(account);
   const profileSaveFailed = useProfileSaveFailed(account);
   const { current, refresh } = useCurrentExam();
@@ -244,6 +245,7 @@ export function SettingsScreen() {
                   ? st.account.signedIn(accountState.maskedEmail)
                   : st.account.guest}
               </Text>
+              <BackupLine backup={backup} clock={clock} />
               {/* Without a backend in this build there is nowhere to save to. */}
               {accountState.kind === 'email' || accountState.kind === 'off' ? null : (
                 <Button

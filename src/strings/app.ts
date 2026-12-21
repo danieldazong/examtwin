@@ -680,6 +680,16 @@ export const appStrings = {
       /** The profile row could not be added on the server (PROMPT 020.1). */
       profileSaveFailed:
         'Your exam choice is saved on this phone but not online yet. The app will try again.',
+      /** How sending the user's progress to the server stands (PROMPT 021). */
+      backup: {
+        justNow: 'Backed up just now',
+        at: (time: string) => `Backed up at ${time}`,
+        onDay: (date: string, time: string) => `Backed up on ${date} at ${time}`,
+        waiting: (count: number) =>
+          `${plural(count, '1 change', `${count} changes`)} waiting to back up`,
+        paused: 'Backup paused: no connection',
+        failed: (count: number) => `Some changes could not be backed up (${count})`,
+      },
       emailHelp: 'We will send a 6-digit code to this address. There is no password.',
       emailLabel: 'Email address',
       send: 'Send code',

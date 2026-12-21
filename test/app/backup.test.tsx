@@ -1,0 +1,199 @@
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+
+import type { ServerAnswer, ServerPort } from '@/data/backend/serverPort';
+import type { BackupStatus, SyncService } from '@/data/sync/syncService';
+import { localClockTime } from '@/lib/dates';
+import { BackupLine, backupText } from '@/screens/settings/BackupLine';
+import { devStrings } from '@/strings';
+
+import { renderWithTheme } from '../components/renderWithTheme';
+import { fakeAccount } from '../helpers/account';
+import { localTime } from '../helpers/appServices';
+import { renderApp } from './renderApp';
+
+jest.mock('@react-native-community/datetimepicker', () => {
+  // The native picker cannot run in Jest, and these tests do not use it.
+  const { createElement } = jest.requireActual<typeof import('react')>('react');
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  return { __esModule: true, default: (props: object) => createElement(View, props) };
+});
+
+const NOW = localTime(2026, 12, 21, 10, 42);
+const MINUTE = 60_000;
+const USER = '11111111-1111-4111-8111-111111111111';
+const GUEST = { kind: 'guest', userId: USER } as const;
+const GUEST_TEXT = 'Guest: your progress is saved on this phone only';
+
+/** A server that takes everything. */
+function workingPort(overrides: Partial<ServerPort> = {}): ServerPort {
+  const stored = async (rows: readonly { readonly id: string }[]): Promise<ServerAnswer> => ({
+    ok: true,
+    rows: rows.map(({ id }) => ({ id })),
+  });
+  return {
+    userId: USER,
+    addNew: (_table, rows) => stored(rows),
+    removeCard: async () => ({ ok: true, rows: [] }),
+    saveAttempts: stored,
+    saveProfile: (row) => stored([row]),
+    read: async () => ({ ok: true, rows: [] }),
+    ...overrides,
+  };
+}
+
+async function open(serverPort: () => Promise<ServerPort | null>, initialUrl = '/settings') {
+  const fake = fakeAccount(GUEST);
+  fake.serverPort.mockImplementation(serverPort);
+  // The exam chosen on an earlier run is one change waiting to be sent.
+  const app = await renderApp({
+    account: fake.account,
+    clock: () => NOW,
+    seed: { examId: 'fake' },
+    initialUrl,
+  });
+  return { app, fake };
+}
+
+describe('localClockTime', () => {
+  it('is the local time on a 24-hour clock, with two digits each', () => {
+    expect(localClockTime(localTime(2026, 12, 21, 10, 42))).toBe('10:42');
+    expect(localClockTime(localTime(2026, 12, 21, 0, 5))).toBe('00:05');
+    expect(localClockTime(localTime(2026, 12, 21, 23, 59, 59))).toBe('23:59');
+  });
+});
+
+describe('the wording of the backup line', () => {
+  it.each<[string, BackupStatus, string | null]>([
+    ['nothing to say', { kind: 'none' }, null],
+    ['this minute', { kind: 'backed_up', at: NOW - 59_999 }, 'Backed up just now'],
+    ['a clock that was set back', { kind: 'backed_up', at: NOW + MINUTE }, 'Backed up just now'],
+    ['earlier today', { kind: 'backed_up', at: NOW - 2 * MINUTE }, 'Backed up at 10:40'],
+    ['one change', { kind: 'waiting', count: 1 }, '1 change waiting to back up'],
+    ['several changes', { kind: 'waiting', count: 3 }, '3 changes waiting to back up'],
+    ['no connection', { kind: 'paused' }, 'Backup paused: no connection'],
+    ['refused', { kind: 'failed', count: 2 }, 'Some changes could not be backed up (2)'],
+  ])('%s', (_name, status, text) => {
+    expect(backupText(status, NOW)).toBe(text);
+  });
+
+  it('adds the day when the last backup was on another day', () => {
+    const at = localTime(2026, 12, 20, 22, 15);
+    expect(backupText({ kind: 'backed_up', at }, NOW)).toMatch(/^Backed up on .*20.* at 22:15$/);
+  });
+});
+
+describe('Settings > Account: the backup line', () => {
+  it('a guest whose changes were sent sees it, under the guest text', async () => {
+    await open(async () => workingPort());
+    expect(await screen.findByText('Backed up just now')).toBeTruthy();
+    expect(screen.getByTestId('settings-account-state')).toHaveTextContent(GUEST_TEXT);
+  });
+
+  it('counts what waits while a request is running', async () => {
+    await open(() => new Promise(() => undefined));
+    expect(await screen.findByText('1 change waiting to back up')).toBeTruthy();
+  });
+
+  it('says that there is no connection', async () => {
+    await open(async () => null);
+    expect(await screen.findByText('Backup paused: no connection')).toBeTruthy();
+  });
+
+  it('says how many changes were given up on', async () => {
+    const { app, fake } = await open(async () => workingPort());
+    expect(await screen.findByText('Backed up just now')).toBeTruthy();
+    app.raw.run("UPDATE outbox SET status = 'failed', last_error = 'code_23514'");
+    await app.unmount();
+    // Opened again on the same phone.
+    await renderApp({
+      account: fake.account,
+      clock: () => NOW,
+      database: { db: app.db, raw: app.raw },
+      initialUrl: '/settings',
+    });
+    expect(await screen.findByText('Some changes could not be backed up (1)')).toBeTruthy();
+  });
+
+  it('is not there without a backend', async () => {
+    await renderApp({ seed: { examId: 'fake' }, initialUrl: '/settings' });
+    expect(await screen.findByTestId('settings-account-state')).toHaveTextContent(GUEST_TEXT);
+    expect(screen.queryByTestId('settings-backup')).toBeNull();
+  });
+});
+
+describe('BackupLine over time', () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it('changes from "just now" to the time by itself, and follows the status', async () => {
+    jest.useFakeTimers();
+    let now = NOW;
+    let status: BackupStatus = { kind: 'backed_up', at: NOW };
+    const listeners = new Set<() => void>();
+    const backup: SyncService = {
+      start: () => () => undefined,
+      stop: () => undefined,
+      getStatus: () => status,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+      diagnostics: () => ({ pending: 0, sent: 0, failed: 0, lastSentAt: null, failures: [] }),
+    };
+    await renderWithTheme(<BackupLine backup={backup} clock={() => now} />);
+    expect(screen.getByText('Backed up just now')).toBeTruthy();
+    now = NOW + MINUTE;
+    await act(async () => {
+      jest.advanceTimersByTime(30_000);
+    });
+    expect(screen.getByText('Backed up at 10:42')).toBeTruthy();
+    await act(async () => {
+      status = { kind: 'waiting', count: 2 };
+      for (const listener of listeners) listener();
+    });
+    expect(screen.getByText('2 changes waiting to back up')).toBeTruthy();
+    await screen.unmount();
+    expect(listeners.size).toBe(0);
+  });
+});
+
+describe('Diagnostics: Outbox', () => {
+  const value = (row: string) => screen.getByTestId(`outbox-${row}-value`).props.children as string;
+
+  it('shows the counts, the last send, and failed events as type, code and count only', async () => {
+    const { app } = await open(async () => workingPort(), '/dev/diagnostics');
+    expect(await screen.findByTestId('outbox-diagnostics')).toBeTruthy();
+    await fireEvent.press(screen.getByText(devStrings.runAgain));
+    expect(value('pending')).toBe('0');
+    expect(value('sent')).toBe('1');
+    expect(value('failed')).toBe('0');
+    expect(value('last')).toBe(new Date(NOW).toLocaleString());
+    expect(value('failures')).toBe('None');
+
+    const add = (n: number, code: string) =>
+      app.raw.run(
+        `INSERT INTO outbox (id, entity, operation, payload_json, status, created_at, attempt_count, last_error)
+         VALUES ('${`eeeeeeee-0000-4000-8000-00000000010${n}`}', 'practice_answer', 'insert', '{"secret":"payload text"}', 'failed', ${NOW}, 3, '${code}')`,
+      );
+    add(1, 'code_23514');
+    add(2, 'code_23514');
+    add(3, 'http_403');
+    await fireEvent.press(screen.getByText(devStrings.runAgain));
+    expect(value('failed')).toBe('3');
+    expect(value('failures')).toBe(
+      'practice.answer: code_23514 (2)\npractice.answer: http_403 (1)',
+    );
+    expect(screen.queryByText(/payload text/)).toBeNull();
+  });
+
+  it('says that nothing was ever sent', async () => {
+    await open(async () => null, '/dev/diagnostics');
+    expect(await screen.findByTestId('outbox-diagnostics')).toBeTruthy();
+    expect(value('pending')).toBe('1');
+    expect(value('last')).toBe('Never');
+  });
+});
