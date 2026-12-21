@@ -91,6 +91,11 @@ function CheckRow({ result }: { readonly result: DiagnosticResult }) {
       <View style={styles.rowText}>
         <Text style={styles.label}>{devStrings.checks[result.id]}</Text>
         {detail.length > 0 ? <Text style={styles.detail}>{detail}</Text> : null}
+        {__DEV__ && result.error !== undefined ? (
+          <Text style={styles.detail} testID={`check-${result.id}-error`}>
+            {devStrings.databaseSaid(result.error)}
+          </Text>
+        ) : null}
       </View>
     </View>
   );

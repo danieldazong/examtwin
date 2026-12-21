@@ -78,6 +78,25 @@ const BACKEND_PATTERN = {
     'Supabase and the stored session are only reachable through src/data/backend. Use services.account.',
 };
 
+/**
+ * PROMPT 020.1: Drizzle's raw db.get(sql`...`) reads one row and leaves the statement unfinished. SQLite
+ * then refuses every later COMMIT on that connection, so nothing can be saved until the app restarts.
+ * (The query builder's .get() reads to the end and is fine.)
+ */
+const RAW_GET_MESSAGE =
+  'Raw db.get(sql...) leaves its statement unfinished and can block every save. Use db.all(sql...)[0].';
+const RAW_GET_CALL = "CallExpression[callee.property.name='get']";
+const RAW_GET_RULES = [
+  {
+    selector: `${RAW_GET_CALL} > TaggedTemplateExpression[tag.name='sql']`,
+    message: RAW_GET_MESSAGE,
+  },
+  {
+    selector: `${RAW_GET_CALL} > CallExpression.arguments[callee.object.name='sql']`,
+    message: RAW_GET_MESSAGE,
+  },
+];
+
 module.exports = defineConfig([
   expoConfig,
   prettierRecommended,
@@ -194,6 +213,12 @@ module.exports = defineConfig([
     rules: { 'no-console': 'error' },
   },
   {
+    // PROMPT 020.1, everywhere in src. The next block replaces this list (flat config), so it repeats
+    // the rules; this one covers the files that block leaves out.
+    files: ['src/**/*.{js,jsx,ts,tsx}'],
+    rules: { 'no-restricted-syntax': ['error', ...RAW_GET_RULES] },
+  },
+  {
     // D29: one clock source. Date.now(), new Date() with no arguments and Math.random() are
     // forbidden in src, except in src/lib/clock.ts and in tests.
     files: ['src/**/*.{js,jsx,ts,tsx}'],
@@ -211,6 +236,7 @@ module.exports = defineConfig([
           message: CLOCK_MESSAGE,
         },
         { selector: "CallExpression[callee.name='Date']", message: CLOCK_MESSAGE },
+        ...RAW_GET_RULES,
       ],
     },
   },

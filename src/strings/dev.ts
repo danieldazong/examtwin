@@ -69,6 +69,8 @@ export const devStrings = {
   allPassed: 'All checks passed.',
   someFailed: (count: number) => (count === 1 ? '1 check failed.' : `${count} checks failed.`),
   runAgain: 'Run again',
+  /** Under a failed check, in development builds only (PROMPT 020.1). */
+  databaseSaid: (text: string) => `Database error: ${text}`,
   backend: {
     title: 'Backend',
     configured: 'Cloud backup configured',

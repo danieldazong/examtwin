@@ -75,7 +75,8 @@ describe('opening, closing and deleting the device database', () => {
   });
 
   it('closes the diagnostics connection after a run, so the file can be deleted', async () => {
-    const results = await runDeviceDiagnostics(deps.clock);
+    // The fake database fails every check, so without the development build's error log.
+    const results = await runDeviceDiagnostics(deps.clock, false);
     expect(results.length).toBeGreaterThan(0);
     expect(mockEvents.filter((event) => event.startsWith('open:'))).toHaveLength(1);
     expect(mockEvents.at(-1)).toBe('close');

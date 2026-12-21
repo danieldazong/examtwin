@@ -229,7 +229,7 @@ describe('the JSON check (PROMPT 018, step 2)', () => {
 
   it('fails without a version when even sqlite_version() cannot be read', async () => {
     const test = await createTestDatabase();
-    const db = withQuery(test, 'get', 'sqlite_version', () => {
+    const db = withQuery(test, 'all', 'sqlite_version', () => {
       throw new Error('query failed');
     });
     const found = byId(

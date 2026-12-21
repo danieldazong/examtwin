@@ -19,11 +19,15 @@ export interface DatabaseConnection {
  * Opens the on-device database, turns on WAL mode and foreign keys, and applies any migrations not
  * yet applied. If a migration fails the connection is closed again before the error is thrown.
  * Only src/data may call this (D20).
+ *
+ * expo-sqlite gives every caller that opens the same file the SAME connection, so a statement left
+ * unfinished by one stops the others from saving. `shared: false` opens a separate connection.
  */
 export async function openAppDatabaseConnection(
   name: string = DATABASE_NAME,
+  { shared = true }: { readonly shared?: boolean } = {},
 ): Promise<DatabaseConnection> {
-  const expo = openDatabaseSync(name);
+  const expo = openDatabaseSync(name, { useNewConnection: !shared });
   const close = () => expo.closeAsync();
   try {
     expo.execSync('PRAGMA journal_mode = WAL;');

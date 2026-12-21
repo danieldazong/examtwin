@@ -100,6 +100,26 @@ describe('diagnostics route', () => {
     expect(mockRunDiagnostics).toHaveBeenCalledTimes(2);
   });
 
+  it('shows what the database said under a failed check (PROMPT 020.1)', async () => {
+    globals.__DEV__ = true;
+    mockRunDiagnostics.mockResolvedValue([
+      ...ALL_PASS.slice(0, 7),
+      {
+        id: 'round_trip',
+        passed: false,
+        reason: 'write_failed',
+        detail: 'ptce',
+        error: 'cannot commit transaction',
+      },
+    ]);
+    await renderDiagnostics();
+    expect(await screen.findByText('1 check failed.')).toBeTruthy();
+    expect(screen.getByTestId('check-round_trip-error')).toHaveTextContent(
+      'Database error: cannot commit transaction',
+    );
+    expect(screen.queryByTestId('check-json-error')).toBeNull();
+  });
+
   it('says so when the checks cannot run', async () => {
     globals.__DEV__ = true;
     mockRunDiagnostics.mockRejectedValue(new Error('boom'));

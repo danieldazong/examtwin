@@ -2,7 +2,9 @@ import { getTableName, is, sql } from 'drizzle-orm';
 import { SQLiteTable } from 'drizzle-orm/sqlite-core';
 
 import type { LoadedFieldConfig } from '@/config/activeField';
+import { log } from '@/lib/log';
 
+import { databaseErrorText } from './databaseErrorText';
 import type { AppDatabase } from './db/database';
 import type { BundledMigrations } from './db/migrations';
 import * as schema from './db/schema';
@@ -13,6 +15,9 @@ import type { Clock } from './repositories/shared';
 /*
  * Developer-only checks that prove the local database works on a real phone (PROMPT 008). They
  * read ids, table names, migration tags and PRAGMA values only: never question text.
+ *
+ * Read rows with db.all(...), never with db.get(sql`...`): get leaves its statement unfinished, and an
+ * unfinished "PRAGMA journal_mode" blocks every later save on the connection (PROMPT 020.1, ESLint).
  */
 
 export const DIAGNOSTIC_CHECK_IDS = [
@@ -49,6 +54,13 @@ export interface DiagnosticResult {
   readonly reason: DiagnosticReason;
   /** Short data for the reader: ids, tags, table names or a PRAGMA value. Never prose. */
   readonly detail: string | null;
+  /** What the database said, masked and cut short. Only in development builds. */
+  readonly error?: string;
+}
+
+/** A result on its way out, with the caught error it came from. */
+interface CheckOutcome extends DiagnosticResult {
+  readonly cause?: unknown;
 }
 
 export interface DiagnosticsDeps {
@@ -61,6 +73,8 @@ export interface DiagnosticsDeps {
   /** "wal" on the phone. In-memory test databases cannot use WAL and report "memory". */
   readonly expectedJournalMode: string;
   readonly clock: Clock;
+  /** True in development builds: failed checks also carry, and log, the database's own message. */
+  readonly showErrors?: boolean;
 }
 
 /** Every table the schema defines, plus Drizzle's migration log. */
@@ -80,6 +94,16 @@ function result(
   return { id, passed, reason, detail };
 }
 
+/** A failed check and the error that made it fail. */
+function failedBy(
+  cause: unknown,
+  id: DiagnosticCheckId,
+  reason: DiagnosticReason,
+  detail: string | null = null,
+): CheckOutcome {
+  return { ...result(id, false, reason, detail), cause };
+}
+
 function checkConfig(deps: DiagnosticsDeps): { result: DiagnosticResult; examId: string | null } {
   try {
     const loaded = deps.loadField();
@@ -95,7 +119,7 @@ function checkConfig(deps: DiagnosticsDeps): { result: DiagnosticResult; examId:
   }
 }
 
-function checkMigrations(db: AppDatabase, migrations: BundledMigrations): DiagnosticResult {
+function checkMigrations(db: AppDatabase, migrations: BundledMigrations): CheckOutcome {
   try {
     // The expo migrator records each migration's journal time ("when") as created_at.
     const applied = new Set(
@@ -108,8 +132,8 @@ function checkMigrations(db: AppDatabase, migrations: BundledMigrations): Diagno
     if (missing.length > 0)
       return result('migrations', false, 'migrations_missing', missing.join(', '));
     return result('migrations', true, 'ok', entries.map((entry) => entry.tag).join(', '));
-  } catch {
-    return result('migrations', false, 'query_failed');
+  } catch (error) {
+    return failedBy(error, 'migrations', 'query_failed');
   }
 }
 
@@ -117,22 +141,22 @@ function checkPragma(
   db: AppDatabase,
   id: 'foreign_keys' | 'journal_mode',
   expected: string,
-): DiagnosticResult {
+): CheckOutcome {
   try {
-    const row =
+    const [row] =
       id === 'foreign_keys'
-        ? db.get<Record<string, unknown>>(sql`PRAGMA foreign_keys`)
-        : db.get<Record<string, unknown>>(sql`PRAGMA journal_mode`);
+        ? db.all<Record<string, unknown>>(sql`PRAGMA foreign_keys`)
+        : db.all<Record<string, unknown>>(sql`PRAGMA journal_mode`);
     const value = String(row?.[id] ?? '').toLowerCase();
     return value === expected.toLowerCase()
       ? result(id, true, 'ok', value)
       : result(id, false, 'unexpected_value', value);
-  } catch {
-    return result(id, false, 'query_failed');
+  } catch (error) {
+    return failedBy(error, id, 'query_failed');
   }
 }
 
-function checkTables(db: AppDatabase): DiagnosticResult {
+function checkTables(db: AppDatabase): CheckOutcome {
   try {
     const present = new Set(
       db
@@ -143,8 +167,8 @@ function checkTables(db: AppDatabase): DiagnosticResult {
     return missing.length === 0
       ? result('tables', true, 'ok', `${EXPECTED_TABLES.length}`)
       : result('tables', false, 'tables_missing', missing.join(', '));
-  } catch {
-    return result('tables', false, 'query_failed');
+  } catch (error) {
+    return failedBy(error, 'tables', 'query_failed');
   }
 }
 
@@ -156,13 +180,13 @@ const JSON_CHECK_VALUES = [1, 2, 3] as const;
  * (`json_each`, PROMPT 017). This runs a small `json_each` query on the phone's own SQLite and
  * reports the SQLite version, so a phone without JSON support shows FAIL here first.
  */
-function checkJson(db: AppDatabase): DiagnosticResult {
+function checkJson(db: AppDatabase): CheckOutcome {
   let version: string;
   try {
-    const row = db.get<{ version: unknown }>(sql`SELECT sqlite_version() AS version`);
+    const [row] = db.all<{ version: unknown }>(sql`SELECT sqlite_version() AS version`);
     version = `SQLite ${String(row?.version ?? '')}`;
-  } catch {
-    return result('json', false, 'query_failed');
+  } catch (error) {
+    return failedBy(error, 'json', 'query_failed');
   }
   try {
     const values = db
@@ -173,8 +197,8 @@ function checkJson(db: AppDatabase): DiagnosticResult {
     return sameRows(values, JSON_CHECK_VALUES)
       ? result('json', true, 'ok', version)
       : result('json', false, 'unexpected_value', `${values.join(', ')} (${version})`);
-  } catch {
-    return result('json', false, 'query_failed', version);
+  } catch (error) {
+    return failedBy(error, 'json', 'query_failed', version);
   }
 }
 
@@ -182,22 +206,41 @@ function sameRows(a: readonly unknown[], b: readonly unknown[]): boolean {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+/** The same database, telling `onError` about transactions that fail: repositories hide the error. */
+function watchTransactions(db: AppDatabase, onError: (error: unknown) => void): AppDatabase {
+  const watched = Object.create(db) as AppDatabase;
+  watched.transaction = (work, config) => {
+    try {
+      return db.transaction(work, config);
+    } catch (error) {
+      onError(error);
+      throw error;
+    }
+  };
+  return watched;
+}
+
 /**
  * Writes the active exam as the current exam through the repository, reads it back, then puts the
  * user_exams table back exactly as it was (rows, current flag and times).
  */
-function checkRoundTrip(db: AppDatabase, examId: string, now: number): DiagnosticResult {
-  const repo = createUserExamRepository({ db });
+function checkRoundTrip(db: AppDatabase, examId: string, now: number): CheckOutcome {
+  let writeError: unknown = null;
+  const repo = createUserExamRepository({
+    db: watchTransactions(db, (error) => {
+      writeError = error;
+    }),
+  });
   let before: (typeof userExams.$inferSelect)[];
   try {
     before = db.select().from(userExams).orderBy(userExams.examId).all();
-  } catch {
-    return result('round_trip', false, 'query_failed');
+  } catch (error) {
+    return failedBy(error, 'round_trip', 'query_failed');
   }
   const wrote = repo.setCurrentExam(examId, now);
   const read = wrote.ok ? repo.getCurrentExam() : null;
-  let outcome: DiagnosticResult;
-  if (!wrote.ok) outcome = result('round_trip', false, 'write_failed', examId);
+  let outcome: CheckOutcome;
+  if (!wrote.ok) outcome = failedBy(writeError, 'round_trip', 'write_failed', examId);
   else if (read === null || !read.ok || read.exam?.examId !== examId) {
     outcome = result('round_trip', false, 'read_mismatch', examId);
   } else outcome = result('round_trip', true, 'ok', examId);
@@ -209,8 +252,8 @@ function checkRoundTrip(db: AppDatabase, examId: string, now: number): Diagnosti
     });
     const after = db.select().from(userExams).orderBy(userExams.examId).all();
     if (!sameRows(after, before)) return result('round_trip', false, 'restore_failed', examId);
-  } catch {
-    return result('round_trip', false, 'restore_failed', examId);
+  } catch (error) {
+    return failedBy(error, 'round_trip', 'restore_failed', examId);
   }
   return outcome;
 }
@@ -224,16 +267,30 @@ const DATABASE_CHECKS: readonly DiagnosticCheckId[] = [
   'round_trip',
 ];
 
+/** Drops the caught errors; in development builds their text stays, and goes to the log. */
+function finish(outcomes: readonly CheckOutcome[], showErrors: boolean): DiagnosticResult[] {
+  return outcomes.map(({ cause, ...rest }) => {
+    if (cause === undefined || !showErrors) return rest;
+    const error = databaseErrorText(cause);
+    log.warn(`[diagnostics] ${rest.id} (${rest.reason}): ${error}`);
+    return { ...rest, error };
+  });
+}
+
 /** Runs every check in order. Never throws: a check that cannot run is reported as FAIL. */
 export async function runDiagnostics(deps: DiagnosticsDeps): Promise<readonly DiagnosticResult[]> {
+  return finish(await runChecks(deps), deps.showErrors === true);
+}
+
+async function runChecks(deps: DiagnosticsDeps): Promise<readonly CheckOutcome[]> {
   const config = checkConfig(deps);
   let db: AppDatabase;
   try {
     db = await deps.openDatabase();
-  } catch {
+  } catch (error) {
     return [
       config.result,
-      result('database', false, 'open_failed'),
+      failedBy(error, 'database', 'open_failed'),
       ...DATABASE_CHECKS.map((id) => result(id, false, 'skipped')),
     ];
   }
