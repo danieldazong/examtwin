@@ -181,6 +181,10 @@ export const outbox = sqliteTable(
      * event that changed while it was being sent is not marked as sent.
      */
     revision: integer('revision').notNull().default(1),
+    /** Migration 0007 (PROMPT 021.1, D69): how many rounds of tries this event has failed. */
+    failedRounds: integer('failed_rounds').notNull().default(0),
+    /** The app version that gave up last: another version tries again at once. */
+    failedVersion: text('failed_version'),
   },
   (t) => [
     index('outbox_status_created_idx').on(t.status, t.createdAt),

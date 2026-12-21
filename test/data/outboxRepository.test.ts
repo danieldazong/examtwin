@@ -83,6 +83,8 @@ describe('outbox repository', () => {
           next_attempt_at: null,
           sent_at: null,
           revision: 1,
+          failed_rounds: 0,
+          failed_version: null,
         },
       ]);
     });
@@ -406,6 +408,105 @@ describe('outbox repository', () => {
         ['pending', NOW + 2 + MINUTE],
         ['failed', null],
       ]);
+    });
+  });
+
+  describe('rounds of tries for failed events (PROMPT 021.1, D69)', () => {
+    /** One round of three refusals, starting at `at`. */
+    const failRound = (
+      repo: Awaited<ReturnType<typeof setup>>['repo'],
+      id: string,
+      at: number,
+      appVersion = '1.0.0',
+    ) => {
+      for (let i = 0; i < 3; i += 1) {
+        repo.markFailed(id, 'code_23514', at, { maxAttempts: 3, appVersion });
+      }
+    };
+
+    it('plans the next round a day later, seven times, then only "all" gives a new one', async () => {
+      const { repo, enqueue, stored } = await setup();
+      const event = enqueue(snapshot());
+      if (!event.ok) throw new Error('enqueue failed');
+      let now = NOW;
+      for (let round = 1; round <= 7; round += 1) {
+        failRound(repo, event.id, now);
+        expect(stored()[0]).toMatchObject({
+          status: 'failed',
+          failed_rounds: round,
+          failed_version: '1.0.0',
+          next_attempt_at: round < 7 ? now + 24 * 60 * MINUTE : null,
+        });
+        expect(repo.reviveFailed('due', now + 24 * 60 * MINUTE - 1, '1.0.0')).toEqual({
+          ok: true,
+          revived: 0,
+        });
+        now += 24 * 60 * MINUTE;
+        expect(repo.reviveFailed('due', now, '1.0.0')).toEqual({
+          ok: true,
+          revived: round < 7 ? 1 : 0,
+        });
+      }
+      // Kept, and not even a new app version tries it again by itself.
+      expect(repo.reviveFailed('due', now, '2.0.0')).toEqual({ ok: true, revived: 0 });
+      expect(repo.reviveFailed('all', now, '1.0.0')).toEqual({ ok: true, revived: 1 });
+      expect(stored()[0]).toMatchObject({
+        status: 'pending',
+        attempt_count: 0,
+        failed_rounds: 0,
+        next_attempt_at: null,
+        payload_json: JSON.stringify(snapshot()),
+      });
+    });
+
+    it('another app version, or a clock that was set back, does not wait for the day', async () => {
+      const { repo, enqueue } = await setup();
+      const event = enqueue(snapshot());
+      if (!event.ok) throw new Error('enqueue failed');
+      failRound(repo, event.id, NOW);
+      expect(repo.reviveFailed('due', NOW + SECOND, '1.0.1')).toEqual({ ok: true, revived: 1 });
+      failRound(repo, event.id, NOW, '1.0.1');
+      expect(repo.reviveFailed('due', NOW - 1, '1.0.1')).toEqual({ ok: true, revived: 1 });
+    });
+
+    it('a failed event that a newer one replaced is not sent again', async () => {
+      const { repo, enqueue, stored } = await setup();
+      const old = enqueue(snapshot());
+      if (!old.ok) throw new Error('enqueue failed');
+      failRound(repo, old.id, NOW);
+      const newer = enqueue(snapshot(), NOW + SECOND);
+      if (!newer.ok) throw new Error('enqueue failed');
+      expect(newer.id).not.toBe(old.id);
+      expect(repo.reviveFailed('all', NOW + MINUTE, '1.0.0')).toEqual({ ok: true, revived: 0 });
+      expect(stored().map((r) => [r.id, r.status])).toEqual([[newer.id, 'pending']]);
+    });
+
+    it('lists failed events one by one, without their payload', async () => {
+      const { repo, enqueue } = await setup();
+      const event = enqueue(snapshot());
+      if (!event.ok) throw new Error('enqueue failed');
+      failRound(repo, event.id, NOW);
+      expect(repo.failedChanges(10)).toEqual([
+        {
+          eventType: 'attempt.snapshot',
+          code: 'code_23514',
+          rounds: 1,
+          nextRetryAt: NOW + 24 * 60 * MINUTE,
+        },
+      ]);
+      expect(repo.failedChanges(0)).toEqual([]);
+    });
+
+    it('a waiting retry further away than any wait is due: the clock was set back', async () => {
+      const { repo, enqueue } = await setup();
+      const event = enqueue({ ...snapshot(), status: 'submitted', submittedAt: NOW });
+      if (!event.ok) throw new Error('enqueue failed');
+      const ahead = NOW + 10 * 24 * 60 * MINUTE;
+      repo.markFailed(event.id, 'code_23514', ahead);
+      const listed = repo.listSendable(NOW, 10);
+      expect(listed.ok && listed.events.map((e) => e.id)).toEqual([event.id]);
+      const early = repo.listSendable(ahead, 10);
+      expect(early.ok && early.events).toEqual([]);
     });
   });
 

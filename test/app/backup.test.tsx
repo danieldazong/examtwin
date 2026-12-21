@@ -103,9 +103,13 @@ describe('Settings > Account: the backup line', () => {
   it('says how many changes were given up on', async () => {
     const { app, fake } = await open(async () => workingPort());
     expect(await screen.findByText('Backed up just now')).toBeTruthy();
-    app.raw.run("UPDATE outbox SET status = 'failed', last_error = 'code_23514'");
+    expect(screen.queryByTestId('settings-backup-retry')).toBeNull();
+    app.raw.run(
+      `UPDATE outbox SET status = 'failed', last_error = 'code_23514', failed_rounds = 1,
+         failed_version = '9.8.7', next_attempt_at = ${NOW + 60 * MINUTE}`,
+    );
     await app.unmount();
-    // Opened again on the same phone.
+    // Opened again on the same phone, before the next round is due.
     await renderApp({
       account: fake.account,
       clock: () => NOW,
@@ -113,6 +117,11 @@ describe('Settings > Account: the backup line', () => {
       initialUrl: '/settings',
     });
     expect(await screen.findByText('Some changes could not be backed up (1)')).toBeTruthy();
+
+    // "Try again" (D69): it is sent at once, and the button goes away.
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Backed up just now')).toBeTruthy();
+    expect(screen.queryByTestId('settings-backup-retry')).toBeNull();
   });
 
   it('is not there without a backend', async () => {
@@ -142,7 +151,16 @@ describe('BackupLine over time', () => {
           listeners.delete(listener);
         };
       },
-      diagnostics: () => ({ pending: 0, sent: 0, failed: 0, lastSentAt: null, failures: [] }),
+      retryFailed: () => undefined,
+      diagnostics: () => ({
+        pending: 0,
+        sent: 0,
+        failed: 0,
+        lastSentAt: null,
+        failures: [],
+        failedChanges: [],
+        paused: null,
+      }),
     };
     await renderWithTheme(<BackupLine backup={backup} clock={() => now} />);
     expect(screen.getByText('Backed up just now')).toBeTruthy();
@@ -173,11 +191,13 @@ describe('Diagnostics: Outbox', () => {
     expect(value('failed')).toBe('0');
     expect(value('last')).toBe(new Date(NOW).toLocaleString());
     expect(value('failures')).toBe('None');
+    expect(value('changes')).toBe('None');
+    expect(value('state')).toBe('Working');
 
     const add = (n: number, code: string) =>
       app.raw.run(
-        `INSERT INTO outbox (id, entity, operation, payload_json, status, created_at, attempt_count, last_error)
-         VALUES ('${`eeeeeeee-0000-4000-8000-00000000010${n}`}', 'practice_answer', 'insert', '{"secret":"payload text"}', 'failed', ${NOW}, 3, '${code}')`,
+        `INSERT INTO outbox (id, entity, operation, payload_json, status, created_at, attempt_count, last_error, failed_rounds, failed_version, next_attempt_at)
+         VALUES ('${`eeeeeeee-0000-4000-8000-00000000010${n}`}', 'practice_answer', 'insert', '{"secret":"payload text"}', 'failed', ${NOW}, 3, '${code}', ${n === 3 ? 7 : n}, '9.8.7', ${n === 3 ? 'NULL' : NOW + n * MINUTE})`,
       );
     add(1, 'code_23514');
     add(2, 'code_23514');
@@ -187,13 +207,32 @@ describe('Diagnostics: Outbox', () => {
     expect(value('failures')).toBe(
       'practice.answer: code_23514 (2)\npractice.answer: http_403 (1)',
     );
+    const time = (n: number) => new Date(NOW + n * MINUTE).toLocaleString();
+    expect(value('changes').split('\n')).toEqual([
+      `practice.answer: code_23514, round 1, next try after ${time(1)}`,
+      `practice.answer: code_23514, round 2, next try after ${time(2)}`,
+      'practice.answer: http_403, round 7, no automatic retry',
+    ]);
     expect(screen.queryByText(/payload text/)).toBeNull();
   });
 
   it('says that nothing was ever sent', async () => {
     await open(async () => null, '/dev/diagnostics');
     expect(await screen.findByTestId('outbox-diagnostics')).toBeTruthy();
+    await fireEvent.press(screen.getByText(devStrings.runAgain));
     expect(value('pending')).toBe('1');
     expect(value('last')).toBe('Never');
+    expect(value('state')).toBe('Backup paused: no connection');
+  });
+
+  it('says that the server waits for its update, and nothing is marked failed', async () => {
+    const saveProfile = async () =>
+      ({ ok: false, kind: 'not_ready', code: 'code_pgrst204' }) as const;
+    await open(async () => workingPort({ saveProfile }), '/dev/diagnostics');
+    expect(await screen.findByTestId('outbox-diagnostics')).toBeTruthy();
+    await fireEvent.press(screen.getByText(devStrings.runAgain));
+    expect(value('state')).toBe('Backup paused: server update pending');
+    expect(value('pending')).toBe('1');
+    expect(value('failed')).toBe('0');
   });
 });

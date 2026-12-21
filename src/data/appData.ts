@@ -24,6 +24,8 @@ import { createSyncStore, type SyncStore } from './sync/syncStore';
 export interface AppDataDeps {
   readonly clock: Clock;
   readonly newId: IdGenerator;
+  /** The running app version: another one gives failed changes a new round (D69). */
+  readonly appVersion?: string;
   /** Returns the (untrusted) config of an exam id, or undefined if the exam is unknown. */
   readonly getExamConfig: (examId: string) => unknown;
   readonly accessPolicy: AccessPolicy;
@@ -131,6 +133,7 @@ export function createAppData(plainDb: AppDatabase, deps: AppDataDeps): AppData 
       getExamConfig: deps.getExamConfig,
       sessions,
       saves,
+      appVersion: deps.appVersion ?? 'unknown',
     }),
   };
 }

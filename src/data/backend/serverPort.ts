@@ -14,9 +14,10 @@ export type ServerAnswer =
       readonly ok: false;
       /**
        * connection: no answer at all. temporary: the server cannot do it now, the same request may
-       * work later. refused: this request will never work.
+       * work later. not_ready: the server lacks a column or table this app needs, until its migration
+       * is applied. refused: this request will never work.
        */
-      readonly kind: 'connection' | 'temporary' | 'refused';
+      readonly kind: 'connection' | 'temporary' | 'not_ready' | 'refused';
       readonly code: string;
     };
 
@@ -62,7 +63,8 @@ export function serverAnswer({ error, status, data }: Response): ServerAnswer {
   const safeCode = /^[A-Za-z0-9]{1,20}$/.test(code)
     ? `code_${code.toLowerCase()}`
     : `http_${status}`;
-  const temporary = status >= 500 || TEMPORARY_STATUSES.has(status) || NOT_READY_CODES.has(code);
+  if (NOT_READY_CODES.has(code)) return { ok: false, kind: 'not_ready', code: safeCode };
+  const temporary = status >= 500 || TEMPORARY_STATUSES.has(status);
   return { ok: false, kind: temporary ? 'temporary' : 'refused', code: safeCode };
 }
 

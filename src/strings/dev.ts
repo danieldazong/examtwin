@@ -99,6 +99,19 @@ export const devStrings = {
     never: 'Never',
     failures: 'Failed events (type: error code, count)',
     failure: (type: string, code: string, count: number) => `${type}: ${code} (${count})`,
+    state: 'State',
+    states: {
+      working: 'Working',
+      connection: 'Backup paused: no connection',
+      server: 'Backup paused: server error',
+      server_update: 'Backup paused: server update pending',
+      storage: 'Backup paused: database error',
+    },
+    changes: 'Failed changes, one by one',
+    change: (type: string, code: string, rounds: number, next: string) =>
+      `${type}: ${code}, round ${rounds}, ${next}`,
+    nextRetry: (time: string) => `next try after ${time}`,
+    noRetry: 'no automatic retry',
     none: 'None',
   },
   checks: {

@@ -2,7 +2,12 @@ import type { Clock } from '@/lib/clock';
 
 import type { AccountService, AppStateSource } from '../backend/accountService';
 import type { ServerAnswer, ServerPort } from '../backend/serverPort';
-import { backoffMs, type OutboxFailureGroup } from '../repositories/outboxRepository';
+import {
+  backoffMs,
+  OUTBOX_MAX_BACKOFF_MS,
+  type FailedChange,
+  type OutboxFailureGroup,
+} from '../repositories/outboxRepository';
 import {
   ATTEMPT_COLUMNS,
   attemptRowOf,
@@ -47,6 +52,10 @@ export interface BackupDiagnostics {
   readonly failed: number;
   readonly lastSentAt: number | null;
   readonly failures: readonly OutboxFailureGroup[];
+  /** The failed changes one by one, with their rounds and next retry (D69). */
+  readonly failedChanges: readonly FailedChange[];
+  /** Why the last run stopped before it was done, or null. */
+  readonly paused: Problem | null;
 }
 
 export interface SyncService {
@@ -54,6 +63,8 @@ export interface SyncService {
   start(): () => void;
   /** Stops at once: a request on its way is left alone and its answer is not used. */
   stop(): void;
+  /** "Try again": every failed change waits again, with new rounds, and is sent now (D69). */
+  retryFailed(): void;
   getStatus(): BackupStatus;
   /** Calls back whenever the status may have changed; returns the function that stops it. */
   subscribe(listener: () => void): () => void;
@@ -70,8 +81,16 @@ export interface SyncServiceDeps {
   readonly schedule?: (work: () => void, ms: number) => () => void;
 }
 
-/** Why a run ended. Everything but "done" and "stopped" is tried again after a wait. */
-type Outcome = 'done' | 'stopped' | 'connection' | 'server' | 'storage';
+/** Why a run stopped early; it is tried again after a wait. server_update: a migration is missing. */
+export type Problem = 'connection' | 'server' | 'server_update' | 'storage';
+type Outcome = 'done' | 'stopped' | Problem;
+
+/** An answer that says nothing about the events themselves. */
+const PROBLEMS: Record<'connection' | 'temporary' | 'not_ready', Problem> = {
+  connection: 'connection',
+  temporary: 'server',
+  not_ready: 'server_update',
+};
 
 interface Prepared {
   readonly ref: SentRef;
@@ -86,6 +105,8 @@ const EMPTY: BackupDiagnostics = {
   failed: 0,
   lastSentAt: null,
   failures: [],
+  failedChanges: [],
+  paused: null,
 };
 
 function scheduleTimer(work: () => void, ms: number): () => void {
@@ -124,7 +145,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
   let again = false;
   let failures = 0;
   let retryAt = 0;
-  let problem: Exclude<Outcome, 'done' | 'stopped'> | null = null;
+  let problem: Problem | null = null;
   let status: BackupStatus | null = null;
   let cancelDebounce = () => undefined as void;
   let cancelRetry = () => undefined as void;
@@ -209,7 +230,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     );
     if (own.stopped) return 'stopped';
     if (!answer.ok) {
-      if (answer.kind !== 'refused') return answer.kind === 'connection' ? 'connection' : 'server';
+      if (answer.kind !== 'refused') return PROBLEMS[answer.kind];
       if (items.length === 1) {
         store.markRefused(first.ref, answer.code, clock());
         return 'done';
@@ -248,9 +269,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       items.map((item) => item.row.id),
     );
     if (own.stopped) return 'stopped';
-    if (!answer.ok && answer.kind !== 'refused') {
-      return answer.kind === 'connection' ? 'connection' : 'server';
-    }
+    if (!answer.ok && answer.kind !== 'refused') return PROBLEMS[answer.kind];
     for (const item of items) {
       const now = clock();
       if (!answer.ok) {
@@ -302,15 +321,27 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
 
   // When to send -------------------------------------------------------------------------------
 
+  /** Failed changes wait again (D69). If the database refuses, the next foreground tries again. */
+  function revive(which: 'due' | 'all'): void {
+    try {
+      if (store.reviveFailed(which, clock()) > 0) changed();
+    } catch {
+      // They stay failed, and stay counted on the Account line.
+    }
+  }
+
   /** `force`: the app came to the foreground, so the connection may be back before the wait is over. */
   function run(force: boolean): void {
     const own = session;
     if (own === null) return;
+    if (force) revive('due');
     if (running) {
       again = true;
       return;
     }
-    const waiting = clock() < retryAt;
+    // Longer than any wait means that the phone's clock was set back since.
+    const wait = retryAt - clock();
+    const waiting = wait > 0 && wait <= OUTBOX_MAX_BACKOFF_MS;
     if (waiting && !(force && problem === 'connection')) {
       planRetry();
       return;
@@ -348,7 +379,8 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     if (session === null || !appState.isActive()) return;
     const at = problem === null ? readNextAttempt() : retryAt;
     if (at === null) return;
-    cancelRetry = schedule(() => run(false), Math.max(at - clock(), 1_000));
+    const wait = Math.min(Math.max(at - clock(), 1_000), OUTBOX_MAX_BACKOFF_MS);
+    cancelRetry = schedule(() => run(false), wait);
   }
 
   function readNextAttempt(): number | null {
@@ -412,6 +444,13 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     },
     stop,
 
+    retryFailed() {
+      if (session === null) return;
+      revive('all');
+      retryAt = 0;
+      run(false);
+    },
+
     getStatus() {
       status ??= computeStatus();
       return status;
@@ -427,7 +466,15 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     diagnostics() {
       try {
         const { pending, sent, failed, lastSentAt } = store.counts();
-        return { pending, sent, failed, lastSentAt, failures: store.failures() };
+        return {
+          pending,
+          sent,
+          failed,
+          lastSentAt,
+          failures: store.failures(),
+          failedChanges: store.failedChanges(),
+          paused: problem,
+        };
       } catch {
         return EMPTY;
       }

@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import { Text } from '@/components';
+import { Button, Text } from '@/components';
 import type { BackupStatus, SyncService } from '@/data/sync/syncService';
 import type { Clock } from '@/lib/clock';
 import { formatLocalDate, localClockTime, localIsoDate } from '@/lib/dates';
@@ -33,7 +33,7 @@ export function backupText(status: BackupStatus, now: number): string | null {
   }
 }
 
-/** One line under the account status: how the backup stands (PROMPT 021). */
+/** One line under the account status: how the backup stands (PROMPT 021), with "Try again" (D69). */
 export function BackupLine({
   backup,
   clock,
@@ -51,8 +51,19 @@ export function BackupLine({
 
   const text = backupText(status, clock());
   return text === null ? null : (
-    <Text variant="bodySm" color="onSurfaceVariant" testID="settings-backup">
-      {text}
-    </Text>
+    <>
+      <Text variant="bodySm" color="onSurfaceVariant" testID="settings-backup">
+        {text}
+      </Text>
+      {status.kind === 'failed' ? (
+        <Button
+          label={st.tryAgain}
+          variant="secondary"
+          onPress={() => backup.retryFailed()}
+          fullWidth
+          testID="settings-backup-retry"
+        />
+      ) : null}
+    </>
   );
 }

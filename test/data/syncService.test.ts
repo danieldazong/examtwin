@@ -25,6 +25,9 @@ import {
 const CARD = devFlashcards[0]!;
 const DECK = { kind: 'domain', domainId: CARD.domain } as const;
 
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
 const phones: SyncPhone[] = [];
 async function phone(options?: SyncSetupOptions) {
   const made = await syncSetup(options);
@@ -684,6 +687,15 @@ describe('when sending fails', () => {
       failed: 1,
       lastSentAt: expect.any(Number),
       failures: [{ eventType: 'practice.answer', code: 'code_23514', count: 1 }],
+      failedChanges: [
+        {
+          eventType: 'practice.answer',
+          code: 'code_23514',
+          rounds: 1,
+          nextRetryAt: NOW + 5 + 90 * SECOND + DAY,
+        },
+      ],
+      paused: null,
     });
     // It is kept on the phone.
     expect(p.outbox()[1]!.payload.questionId).toBe(questions[1]);
@@ -701,6 +713,170 @@ describe('when sending fails', () => {
       expect(log).not.toHaveBeenCalled();
       log.mockRestore();
     }
+  });
+});
+
+describe('failed changes are never stuck (PROMPT 021.1, D69)', () => {
+  const REFUSED = databaseError(400, '23514');
+  const tries = (p: SyncPhone) => p.server.count('POST /rest/v1/practice_answers');
+  const reopen = async (p: SyncPhone) => {
+    await p.setActive(false);
+    await p.setActive(true);
+  };
+  /** One answer that the server has refused for a whole round. */
+  async function phoneWithFailure() {
+    const p = await phone();
+    p.server.refuse((table) => (table === 'practice_answers' ? REFUSED : null));
+    answerQuestion(p);
+    await p.start();
+    await p.advance(90 * SECOND);
+    expect(statuses(p)).toEqual(['failed']);
+    expect(tries(p)).toBe(3);
+    return p;
+  }
+
+  it('a day after its last try, the first foreground starts a new round, and it can succeed', async () => {
+    const p = await phoneWithFailure();
+    await p.advance(DAY - 1);
+    await reopen(p);
+    expect(tries(p)).toBe(3);
+    // The day passes while the app is open: nothing happens until it comes to the foreground.
+    await p.advance(HOUR);
+    expect(tries(p)).toBe(3);
+    p.server.refuse(() => null);
+    await reopen(p);
+    expect(tries(p)).toBe(4);
+    expect(statuses(p)).toEqual(['sent']);
+    expect(p.server.tables.practice_answers.size).toBe(1);
+    expect(p.sync.getStatus()).toEqual({ kind: 'backed_up', at: p.clock() });
+  });
+
+  it('keeps 3 tries in each round, and stops by itself after 7 rounds', async () => {
+    const p = await phoneWithFailure();
+    for (let round = 2; round <= 7; round += 1) {
+      await p.advance(DAY);
+      await reopen(p);
+      await p.advance(HOUR);
+      expect(tries(p)).toBe(round * 3);
+      expect(p.outbox()[0]).toMatchObject({ status: 'failed', failed_rounds: round });
+    }
+    await p.advance(30 * DAY);
+    await reopen(p);
+    expect(tries(p)).toBe(21);
+    expect(p.sync.diagnostics().failedChanges).toEqual([
+      { eventType: 'practice.answer', code: 'code_23514', rounds: 7, nextRetryAt: null },
+    ]);
+    expect(p.sync.getStatus()).toEqual({ kind: 'failed', count: 1 });
+
+    // Kept: "Try again" still sends it.
+    p.server.refuse(() => null);
+    p.sync.retryFailed();
+    await settle();
+    expect(statuses(p)).toEqual(['sent']);
+  });
+
+  it('another app version tries again at once; the same version does not', async () => {
+    const p = await phoneWithFailure();
+    p.stop();
+    const same = await phone({ database: p.database, now: p.clock() });
+    await same.start();
+    expect(statuses(same)).toEqual(['failed']);
+    same.stop();
+    const updated = await phone({ database: p.database, now: p.clock(), appVersion: '1.1.0' });
+    await updated.start();
+    expect(statuses(updated)).toEqual(['sent']);
+  });
+
+  it('"Try again" sends now, also while the sender waits after a server error', async () => {
+    const p = await phoneWithFailure();
+    p.server.refuse(() => null);
+    p.server.override('POST /rest/v1/practice_answers', databaseError(503, 'PGRST000'));
+    answerQuestion(p, 2);
+    await p.advance(SAVE_DEBOUNCE_MS);
+    p.server.override('POST /rest/v1/practice_answers', null);
+    expect(statuses(p).sort()).toEqual(['failed', 'pending']);
+    p.sync.retryFailed();
+    expect(p.sync.getStatus()).toEqual({ kind: 'waiting', count: 2 });
+    await settle();
+    expect(statuses(p)).toEqual(['sent', 'sent']);
+  });
+
+  it('"Try again" that is refused again starts counting from the first round', async () => {
+    const p = await phoneWithFailure();
+    p.sync.retryFailed();
+    await settle();
+    await p.advance(90 * SECOND);
+    expect(tries(p)).toBe(6);
+    expect(p.outbox()[0]).toMatchObject({ status: 'failed', failed_rounds: 1 });
+  });
+
+  it.each([
+    [404, 'PGRST205'],
+    [400, 'PGRST204'],
+    [404, '42P01'],
+    [400, '42703'],
+  ])(
+    '%s %s: the server waits for its update, and nothing is counted as failed',
+    async (status, code) => {
+      const p = await phone();
+      p.server.override('POST /rest/v1/practice_answers', databaseError(status, code));
+      answerQuestion(p);
+      await p.start();
+      expect(p.sync.diagnostics().paused).toBe('server_update');
+      // The waits of a server error: 30 s, 60 s, 120 s, 240 s.
+      await p.advance(450 * SECOND);
+      expect(tries(p)).toBe(5);
+      expect(p.outbox()[0]).toMatchObject({
+        status: 'pending',
+        attempt_count: 0,
+        failed_rounds: 0,
+      });
+      expect(p.sync.getStatus()).toEqual({ kind: 'waiting', count: 1 });
+      p.server.override('POST /rest/v1/practice_answers', null);
+      await p.advance(30 * MINUTE);
+      expect(statuses(p)).toEqual(['sent']);
+      expect(p.sync.diagnostics().paused).toBeNull();
+    },
+  );
+
+  /** The server's own clock, and its rule against times more than a day ahead. */
+  const refuseFuture = (p: SyncPhone, serverNow: () => number) =>
+    p.server.refuse((_table, row) =>
+      Date.parse(String(row.answered_at)) > serverNow() + DAY ? REFUSED : null,
+    );
+
+  it('an answer given with the clock 3 days ahead is sent on a later round', async () => {
+    const ahead = 3 * DAY;
+    const p = await phone({ now: NOW + ahead });
+    refuseFuture(p, () => p.clock() - ahead);
+    answerQuestion(p);
+    await p.start();
+    await p.advance(90 * SECOND);
+    expect(statuses(p)).toEqual(['failed']);
+    const rounds: unknown[] = [];
+    for (let day = 1; day <= 3; day += 1) {
+      await p.advance(DAY);
+      await reopen(p);
+      await p.advance(HOUR);
+      rounds.push(statuses(p)[0]);
+    }
+    expect(rounds).toEqual(['failed', 'sent', 'sent']);
+    expect(p.server.tables.practice_answers.size).toBe(1);
+  });
+
+  it('also when the clock is set right in between: no wait lasts until the wrong date', async () => {
+    const p = await phone({ now: NOW + 3 * DAY });
+    let serverNow = NOW;
+    refuseFuture(p, () => serverNow);
+    answerQuestion(p);
+    await p.start();
+    await p.advance(90 * SECOND);
+    expect(statuses(p)).toEqual(['failed']);
+    // The owner of the phone corrects the clock; two days later the answer is no longer ahead.
+    serverNow = NOW + 2 * DAY + HOUR;
+    p.setNow(serverNow);
+    await reopen(p);
+    expect(statuses(p)).toEqual(['sent']);
   });
 });
 

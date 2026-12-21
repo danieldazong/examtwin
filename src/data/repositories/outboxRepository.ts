@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { contentIdSchema, formatZodIssues, slugSchema } from '@/config/schemas/common';
@@ -34,6 +34,10 @@ export const OUTBOX_MAX_ATTEMPTS = 10;
 export const OUTBOX_BASE_BACKOFF_MS = 30_000;
 export const OUTBOX_MAX_BACKOFF_MS = 30 * 60_000;
 export const MAX_DUE_LIMIT = 100;
+/** A failed event gets a new round of tries this long after its last one (D69). */
+export const FAILED_RETRY_MS = 24 * 60 * 60_000;
+/** Rounds after which an event is no longer tried by itself. It is kept. */
+export const MAX_FAILED_ROUNDS = 7;
 
 const epochMs = z
   .number()
@@ -243,11 +247,22 @@ export interface OutboxFailureGroup {
   readonly count: number;
 }
 
+/** One failed event, for Diagnostics: its type, code and retries. Never a payload. */
+export interface FailedChange {
+  readonly eventType: string;
+  readonly code: string;
+  readonly rounds: number;
+  /** When the next round may start; null when only "Try again" starts one. */
+  readonly nextRetryAt: number | null;
+}
+
 export interface MarkFailedOptions {
   /** Failures before the row is given up on. Default: OUTBOX_MAX_ATTEMPTS. */
   readonly maxAttempts?: number;
   /** Only when the payload is still the one that was sent; 'not_found' otherwise. */
   readonly revision?: number;
+  /** The running app version: giving up then ends a round and plans the next one (D69). */
+  readonly appVersion?: string;
 }
 
 export interface MarkFailedResult {
@@ -305,6 +320,18 @@ export interface OutboxRepository {
   ): MarkFailedResult | OutboxFailure;
   counts(): OutboxCounts;
   failures(): readonly OutboxFailureGroup[];
+  /** The failed events one by one, oldest first, at most `limit`. */
+  failedChanges(limit: number): readonly FailedChange[];
+  /**
+   * Gives failed events a new round (D69). 'due': those whose day has passed or that another app
+   * version gave up on, up to MAX_FAILED_ROUNDS. 'all': every one, counting from zero again. A failed
+   * event that a newer event with its key has replaced is deleted: the newer one holds its data.
+   */
+  reviveFailed(
+    which: 'due' | 'all',
+    now: number,
+    appVersion: string,
+  ): { readonly ok: true; readonly revived: number } | OutboxFailure;
   /** When this personal card was removed on the phone, or null: a removal always wins. */
   cardRemovedAt(cardId: string): number | null;
   /** Deletes sent rows sent before `olderThan`. Returns how many were deleted. */
@@ -360,15 +387,23 @@ function parseStoredEvent(
 export function createOutboxRepository(deps: { readonly db: AppDatabase }): OutboxRepository {
   const { db } = deps;
 
+  /** The type of an event from its columns, so that no payload is read. */
+  function eventTypeOf(entity: string, operation: string): string {
+    const known = Object.entries(EVENT_TARGETS).find(
+      ([, target]) => target.entity === entity && target.operation === operation,
+    );
+    return known?.[0] ?? `${entity}.${operation}`;
+  }
+
   /** Pending rows that are due and match, oldest first, split into valid events and invalid rows. */
-  function readDue(now: number, limit: number, only?: SQL) {
+  function readDue(now: number, limit: number, only?: SQL, orDue?: SQL) {
     const rows = db
       .select()
       .from(outbox)
       .where(
         and(
           eq(outbox.status, 'pending'),
-          or(isNull(outbox.nextAttemptAt), lte(outbox.nextAttemptAt, now)),
+          or(isNull(outbox.nextAttemptAt), lte(outbox.nextAttemptAt, now), orDue),
           only,
         ),
       )
@@ -432,6 +467,8 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
                 attemptCount: 0,
                 nextAttemptAt: null,
                 lastError: null,
+                failedRounds: 0,
+                failedVersion: null,
               })
               .where(eq(outbox.id, existing.id))
               .run();
@@ -461,7 +498,13 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
     listSendable(now, limit) {
       const problem = checkList(now, limit);
       if (problem !== null) return problem;
-      const { events, invalid } = readDue(now, limit, sendable);
+      const { events, invalid } = readDue(
+        now,
+        limit,
+        sendable,
+        // Further away than any wait: the phone's clock was set back since. Do not wait for it.
+        gt(outbox.nextAttemptAt, now + OUTBOX_MAX_BACKOFF_MS),
+      );
       return { ok: true, events, invalid: invalid.map(({ id, revision }) => ({ id, revision })) };
     },
 
@@ -498,7 +541,7 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
     },
 
     markFailed(id, safeErrorCode, now, options = {}) {
-      const { maxAttempts = OUTBOX_MAX_ATTEMPTS, revision } = options;
+      const { maxAttempts = OUTBOX_MAX_ATTEMPTS, revision, appVersion } = options;
       const badNow = checkNow(now);
       if (badNow !== null) return badNow;
       if (!uuidSchema.safeParse(id).success) {
@@ -510,7 +553,7 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
       try {
         return db.transaction((tx) => {
           const row = tx
-            .select({ attemptCount: outbox.attemptCount })
+            .select({ attemptCount: outbox.attemptCount, failedRounds: outbox.failedRounds })
             .from(outbox)
             .where(
               and(
@@ -524,9 +567,20 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
           const attemptCount = row.attemptCount + 1;
           const gaveUp = attemptCount >= maxAttempts;
           const status = gaveUp ? 'failed' : 'pending';
-          const nextAttemptAt = gaveUp ? null : now + backoffMs(attemptCount);
+          const endOfRound = gaveUp && appVersion !== undefined;
+          const failedRounds = row.failedRounds + (endOfRound ? 1 : 0);
+          const nextRound =
+            endOfRound && failedRounds < MAX_FAILED_ROUNDS ? now + FAILED_RETRY_MS : null;
+          const nextAttemptAt = gaveUp ? nextRound : now + backoffMs(attemptCount);
           tx.update(outbox)
-            .set({ attemptCount, lastError: safeErrorCode, status, nextAttemptAt })
+            .set({
+              attemptCount,
+              lastError: safeErrorCode,
+              status,
+              nextAttemptAt,
+              failedRounds,
+              ...(endOfRound ? { failedVersion: appVersion } : {}),
+            })
             .where(eq(outbox.id, id))
             .run();
           return { ok: true, status, attemptCount, nextAttemptAt } as const;
@@ -571,16 +625,93 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
         .groupBy(outbox.entity, outbox.operation, outbox.lastError)
         .orderBy(asc(outbox.entity), asc(outbox.operation), asc(outbox.lastError))
         .all()
-        .map(({ entity, operation, code, count }) => {
-          const known = Object.entries(EVENT_TARGETS).find(
-            ([, target]) => target.entity === entity && target.operation === operation,
-          );
-          return {
-            eventType: known?.[0] ?? `${entity}.${operation}`,
-            code: code ?? 'unknown',
-            count: Number(count),
-          };
+        .map(({ entity, operation, code, count }) => ({
+          eventType: eventTypeOf(entity, operation),
+          code: code ?? 'unknown',
+          count: Number(count),
+        }));
+    },
+
+    failedChanges(limit) {
+      return db
+        .select({
+          entity: outbox.entity,
+          operation: outbox.operation,
+          code: outbox.lastError,
+          rounds: outbox.failedRounds,
+          nextRetryAt: outbox.nextAttemptAt,
+        })
+        .from(outbox)
+        .where(eq(outbox.status, 'failed'))
+        .orderBy(asc(outbox.createdAt), asc(outbox.id))
+        .limit(limit)
+        .all()
+        .map(({ entity, operation, code, rounds, nextRetryAt }) => ({
+          eventType: eventTypeOf(entity, operation),
+          code: code ?? 'unknown',
+          rounds,
+          nextRetryAt,
+        }));
+    },
+
+    reviveFailed(which, now, appVersion) {
+      const badNow = checkNow(now);
+      if (badNow !== null) return badNow;
+      const due = and(
+        lt(outbox.failedRounds, MAX_FAILED_ROUNDS),
+        or(
+          isNull(outbox.nextAttemptAt),
+          lte(outbox.nextAttemptAt, now),
+          // Further away than a day: the phone's clock was set back since.
+          gt(outbox.nextAttemptAt, now + FAILED_RETRY_MS),
+          sql`${outbox.failedVersion} IS NOT ${appVersion}`,
+        ),
+      );
+      try {
+        return db.transaction((tx) => {
+          const failed = tx
+            .select({
+              id: outbox.id,
+              dedupeKey: outbox.dedupeKey,
+              rowid: sql<number>`${outbox}.rowid`,
+              due: sql<number>`${due ?? sql`0`}`,
+            })
+            .from(outbox)
+            .where(eq(outbox.status, 'failed'))
+            .orderBy(desc(sql`${outbox}.rowid`))
+            .all();
+          let revived = 0;
+          for (const row of failed) {
+            const newer =
+              row.dedupeKey === null
+                ? undefined
+                : tx
+                    .select({ id: outbox.id })
+                    .from(outbox)
+                    .where(
+                      and(eq(outbox.dedupeKey, row.dedupeKey), sql`${outbox}.rowid > ${row.rowid}`),
+                    )
+                    .get();
+            if (newer !== undefined) {
+              tx.delete(outbox).where(eq(outbox.id, row.id)).run();
+            } else if (which === 'all' || Number(row.due) === 1) {
+              tx.update(outbox)
+                .set({
+                  status: 'pending',
+                  attemptCount: 0,
+                  nextAttemptAt: null,
+                  ...(which === 'all' ? { failedRounds: 0 } : {}),
+                })
+                .where(eq(outbox.id, row.id))
+                .run();
+              revived += 1;
+            }
+          }
+          return { ok: true, revived } as const;
         });
+      } catch {
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
     },
 
     cardRemovedAt(cardId) {

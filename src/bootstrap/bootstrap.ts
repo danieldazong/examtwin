@@ -77,6 +77,7 @@ export async function bootstrap(
     opened = await deps.openData({
       clock: deps.clock,
       newId: deps.newId,
+      appVersion: deps.appInfo.version,
       getExamConfig,
       accessPolicy: deps.accessPolicy,
       isDev: deps.isDev,

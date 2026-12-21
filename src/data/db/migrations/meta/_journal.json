@@ -50,6 +50,13 @@
       "when": 1797852976678,
       "tag": "0006_sync_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1797856760810,
+      "tag": "0007_failed_rounds",
+      "breakpoints": true
     }
   ]
 }

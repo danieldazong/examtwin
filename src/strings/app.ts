@@ -689,6 +689,7 @@ export const appStrings = {
           `${plural(count, '1 change', `${count} changes`)} waiting to back up`,
         paused: 'Backup paused: no connection',
         failed: (count: number) => `Some changes could not be backed up (${count})`,
+        tryAgain: 'Try again',
       },
       emailHelp: 'We will send a 6-digit code to this address. There is no password.',
       emailLabel: 'Email address',

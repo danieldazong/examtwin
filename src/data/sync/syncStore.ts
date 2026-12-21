@@ -8,6 +8,7 @@ import {
   createOutboxRepository,
   type OutboxCounts,
   type OutboxEvent,
+  type FailedChange,
   type OutboxFailureGroup,
   type SendableEvent,
   type SentRef,
@@ -23,8 +24,10 @@ import type { ExamSessionService } from '../services/examSessionService';
 import type { SaveListeners } from './saveListeners';
 import type { ServerAttempt, ServerProfile } from './serverRows';
 
-/** Tries before an event the server refuses is given up on (PROMPT 021). */
+/** Tries in one round before an event the server refuses is marked failed (PROMPT 021, D69). */
 export const MAX_REFUSALS = 3;
+/** Failed changes listed one by one in Diagnostics. */
+const MAX_LISTED_FAILURES = 50;
 /** Events per batch, oldest first. */
 export const BATCH_SIZE = 50;
 
@@ -39,6 +42,9 @@ export interface SyncStore {
   onSaved(listener: () => void): () => void;
   counts(): OutboxCounts;
   failures(): readonly OutboxFailureGroup[];
+  failedChanges(): readonly FailedChange[];
+  /** Gives failed events a new round of tries (D69). Returns how many. */
+  reviveFailed(which: 'due' | 'all', now: number): number;
   /** The next batch that is due, oldest first. Simulations in progress are never in it (D62). */
   next(now: number): {
     readonly events: readonly SendableEvent[];
@@ -66,6 +72,7 @@ export interface SyncStoreDeps {
   readonly getExamConfig: (examId: string) => unknown;
   readonly sessions: Pick<ExamSessionService, 'getAttemptResult'>;
   readonly saves: SaveListeners;
+  readonly appVersion: string;
 }
 
 /** Thrown inside a transaction to roll it back with an outcome. */
@@ -111,6 +118,9 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
 
     counts: () => outbox.counts(),
     failures: () => outbox.failures(),
+    failedChanges: () => outbox.failedChanges(MAX_LISTED_FAILURES),
+
+    reviveFailed: (which, now) => must(outbox.reviveFailed(which, now, deps.appVersion)).revived,
 
     next(now) {
       const { events, invalid } = must(outbox.listSendable(now, BATCH_SIZE));
@@ -147,6 +157,7 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
       const marked = outbox.markFailed(ref.id, code, now, {
         maxAttempts: MAX_REFUSALS,
         revision: ref.revision,
+        appVersion: deps.appVersion,
       });
       // not_found: the event changed while it was being sent, so this refusal is not about it.
       if (!marked.ok && marked.error.code !== 'not_found') must(marked);

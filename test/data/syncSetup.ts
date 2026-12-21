@@ -65,8 +65,12 @@ function fakeTimers(read: () => number) {
 export interface SyncSetupOptions {
   /** Reuses a phone's database. */
   readonly database?: TestDatabase;
+  /** The running app version (D69). */
+  readonly appVersion?: string;
   /** False: a build without a backend. */
   readonly configured?: boolean;
+  /** The phone's time at the start. */
+  readonly now?: number;
 }
 
 let content: Promise<Uint8Array> | null = null;
@@ -89,7 +93,7 @@ function contentDatabase(): Promise<Uint8Array> {
 export async function syncSetup(options: SyncSetupOptions = {}) {
   const database = options.database ?? (await openTestDatabaseCopy(await contentDatabase()));
   const { db, raw } = database;
-  let now = NOW;
+  let now = options.now ?? NOW;
   let active = true;
   const watchers = new Set<(active: boolean) => void>();
   const appState = {
@@ -117,6 +121,7 @@ export async function syncSetup(options: SyncSetupOptions = {}) {
   const data = createAppData(db, {
     clock,
     newId: scatteredUuids(),
+    appVersion: options.appVersion ?? '1.0.0',
     getExamConfig,
     accessPolicy: allowAll,
   });

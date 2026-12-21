@@ -10,7 +10,20 @@ const st = devStrings.outbox;
 
 function rowsOf(d: BackupDiagnostics) {
   const failures = d.failures.map((f) => st.failure(f.eventType, f.code, f.count)).join('\n');
+  const changes = d.failedChanges
+    .map((f) =>
+      st.change(
+        f.eventType,
+        f.code,
+        f.rounds,
+        f.nextRetryAt === null
+          ? st.noRetry
+          : st.nextRetry(new Date(f.nextRetryAt).toLocaleString()),
+      ),
+    )
+    .join('\n');
   return [
+    ['state', st.state, st.states[d.paused ?? 'working']],
     ['pending', st.pending, String(d.pending)],
     ['sent', st.sent, String(d.sent)],
     ['failed', st.failed, String(d.failed)],
@@ -20,6 +33,7 @@ function rowsOf(d: BackupDiagnostics) {
       d.lastSentAt === null ? st.never : new Date(d.lastSentAt).toLocaleString(),
     ],
     ['failures', st.failures, failures === '' ? st.none : failures],
+    ['changes', st.changes, changes === '' ? st.none : changes],
   ] as const;
 }
 

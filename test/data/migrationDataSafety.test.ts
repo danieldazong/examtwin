@@ -9,6 +9,7 @@ import type { AccessPolicy } from '@/data/services/accessPolicy';
 import { createExamSessionService } from '@/data/services/examSessionService';
 import { createFlashcardService } from '@/data/services/flashcardService';
 import { createPracticeService } from '@/data/services/practiceService';
+import { createOutboxRepository } from '@/data/repositories/outboxRepository';
 import { createUserExamRepository } from '@/data/repositories/userExamRepository';
 
 import { getExamConfig, NOW, sequentialUuids } from './fixtures';
@@ -100,12 +101,20 @@ const ADDED_ATTEMPT_COLUMNS = [
   /, [`"]?result_json[`"]? text(?=,)/,
 ];
 
+const VERSION_0006 = 7; // migrations 0000 to 0006
+/** The columns migration 0007 adds to outbox (PROMPT 021.1), as SQLite writes them. */
+const ADDED_ROUNDS =
+  /, [`"]?failed_rounds[`"]? integer DEFAULT 0 NOT NULL, [`"]?failed_version[`"]? text(?=,)/;
+
 /** The column migration 0006 adds to attempts and outbox (PROMPT 021), as SQLite writes it. */
 const ADDED_REVISION = /, [`"]?revision[`"]? integer DEFAULT 1 NOT NULL(?=,)/g;
 
 /** A table's or index's schema text without that column. It must be there once, and nowhere else. */
 function withoutRevision(name: string, sql: unknown): string {
-  const text = String(sql);
+  const added = String(sql);
+  // Migration 0007 changes the outbox table and nothing else.
+  expect({ name, rounds: ADDED_ROUNDS.test(added) }).toEqual({ name, rounds: name === 'outbox' });
+  const text = added.replace(ADDED_ROUNDS, '');
   const found = text.match(ADDED_REVISION)?.length ?? 0;
   expect({ name, revisionColumns: found }).toEqual({
     name,
@@ -622,8 +631,13 @@ describe('migration data safety: 0005 to latest with real data (PROMPT 021)', ()
     expect(Object.keys(after).filter((name) => !(name in beforeStructure))).toEqual([
       'sync_profile',
     ]);
+    const later: Record<string, string[]> = { outbox: ['failed_rounds', 'failed_version'] };
     for (const table of ['attempts', 'outbox']) {
-      expect(columnsOf(raw, table)).toEqual([...oldColumns[table]!, 'revision']);
+      expect(columnsOf(raw, table)).toEqual([
+        ...oldColumns[table]!,
+        'revision',
+        ...(later[table] ?? []),
+      ]);
       expect(rows(raw, `SELECT DISTINCT revision FROM ${table}`)).toEqual([{ revision: 1 }]);
     }
     expect(rows(raw, 'SELECT COUNT(*) AS n FROM sync_profile')).toEqual([{ n: 0 }]);
@@ -651,5 +665,39 @@ describe('migration data safety: 0005 to latest with real data (PROMPT 021)', ()
     });
     expect(userExams.setExamDate('ptce', '2027-04-01', NOW)).toEqual({ ok: true });
     expect(rows(raw, 'SELECT * FROM sync_profile')).toEqual([{ id: 1, revision: 2 }]);
+  });
+});
+
+describe('migration data safety: 0006 to latest with real data (PROMPT 021.1)', () => {
+  it('adds only the two outbox columns, keeps every row, and a failed change gets its first round', async () => {
+    const { db, raw } = await phoneOnVersion(VERSION_0006);
+    raw.run("UPDATE outbox SET status = 'failed', last_error = 'code_23514' WHERE rowid = 1");
+    const oldColumns = Object.fromEntries(tables(raw).map((t) => [t, columnsOf(raw, t)]));
+    expect(oldColumns.outbox).not.toContain('failed_rounds');
+    const before = contents(raw, oldColumns);
+    const beforeStructure = structure(raw);
+    expect(before.outbox!.length).toBeGreaterThanOrEqual(2);
+
+    await applyMigrations(db, bundledMigrations);
+
+    expect(contents(raw, oldColumns)).toEqual(before);
+    const after = structure(raw);
+    expect(Object.keys(after)).toEqual(Object.keys(beforeStructure));
+    for (const [name, was] of Object.entries(beforeStructure)) {
+      const sql =
+        name === 'outbox' ? String(after[name]?.sql).replace(ADDED_ROUNDS, '') : after[name]?.sql;
+      expect({ name, ...after[name], sql }).toEqual({ name, ...was });
+    }
+    expect(columnsOf(raw, 'outbox')).toEqual([
+      ...oldColumns.outbox!,
+      'failed_rounds',
+      'failed_version',
+    ]);
+    expect(rows(raw, 'SELECT DISTINCT failed_rounds, failed_version FROM outbox')).toEqual([
+      { failed_rounds: 0, failed_version: null },
+    ]);
+    expect(rows(raw, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+    const outbox = createOutboxRepository({ db });
+    expect(outbox.reviveFailed('due', NOW, '1.0.0')).toEqual({ ok: true, revived: 1 });
   });
 });
