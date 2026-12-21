@@ -814,7 +814,14 @@ Deleting an account (D74):
 5. Clear the phone's user data, end the session, and start the app again as a new guest.
 
 If the account is gone at a later start and the phone had noted step 3, its data is cleared, not sent to the
-new guest. Old sent outbox events are deleted once a day at start-up (D76).
+new guest.
+
+An email account that the server refuses (D77, PROMPT 023.1): `accountService` asks `GET /auth/v1/user` with the
+session's own token at start-up and on each return to the foreground. `user_not_found` makes the state
+`account_deleted`; `accountSwitch.watch` (started in `AppBootstrap`) then clears the data, ends the session and
+starts the app again, with a notice (`AccountNotice`). A refusal that cannot be confirmed makes the state
+`session_ended`, stored under `examtwin.account-ended`: no guest, no sync, until Sign in or Start fresh.
+`DownloadStore.claim` sends data again for a new account only when guest follows guest (`owner_is_guest`). Old sent outbox events are deleted once a day at start-up (D76).
 
 ## Data flows
 

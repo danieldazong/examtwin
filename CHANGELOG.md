@@ -8,6 +8,14 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Changed (PROMPT 023.1)
+
+- An email account deleted elsewhere is removed from the phone, with a notice, and never sent again.
+- When the server refuses an email account's session, the phone keeps its progress and asks the user to sign
+  in again or start fresh as a guest. No guest is made by itself.
+- App database migration 0010: one column in `sync_account`. Nothing existing is changed.
+- The Progress performance guard in the tests allows 3,000 ms.
+
 ### Added (PROMPT 023)
 
 - Settings > Account: "Delete account" (or "Delete my data" for a guest). It deletes the account and all its

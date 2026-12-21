@@ -1,7 +1,10 @@
 # Development status
 
 - Current milestone: M6 Backend and accounts (PROMPT 019 to 024). PROMPT 023 (clean-ups, Edge Functions and
-  account deletion) is built on `prompt-023-account-deletion` and waits for review. Not merged.
+  account deletion) is built on `prompt-023-account-deletion`. Not merged.
+  - Review (2026-12-21): changes required. PROMPT 023.1 on the same branch: D77 (a deleted or refused email
+    account), the progress performance guard at 3,000 ms, and the review's decisions (DECISIONS.md). It waits
+    for the next review, and the merge also for the owner's PROMPT 022 restore test.
   - What it does: Save your progress never says whether an email has an account (D75); sent outbox events go
     after 30 days (D76); Edge Functions with Deno tests in CI (A19); Delete account (D74).
   - **Waiting for the owner:** deploy `delete-account` (DEPLOYMENT.md). No db push in this prompt.

@@ -1022,6 +1022,23 @@ which tests it would run.
 | `supabase/functions/tests/delete_account_test.ts`      | The function: no or bad token, only the caller is deleted, no secret in a log (Deno, CI)  |
 | `supabase/tests/database/09_account_deletion.test.sql` | Every table cascades from the sign-in user; deleting removes every row (pgTAP, CI)        |
 
+### A deleted or refused email account (PROMPT 023.1, D77)
+
+| File                              | Covers                                                                                                                                                                                                                      |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/data/accountEnded.test.ts`  | Confirmed deletion clears and sends nothing; a refusal keeps every row, sends nothing, makes no guest; signing in to the same or another account; Start fresh; offline and server errors; an unknown owner is never a guest |
+| `test/app/accountEnded.test.tsx`  | The signed-out card, Sign in without and with the warning, Start fresh and its failure, the notice                                                                                                                          |
+| `test/data/accountSwitch.test.ts` | A lost guest is still sent again under new ids (D73)                                                                                                                                                                        |
+
+- These run the real supabase-js against the fake server. It can shorten sessions, expire access tokens and
+  take sessions back (until the user signs in with a code again).
+- The library starts up with real timers and reads the real clock to decide that a token has expired. So
+  the tests that need an expired session wait until the server has heard nothing for 1.1 s, and a reopened
+  phone is given up to 5 s to settle. Its refresh warnings are allowed, by exact text, in those tests only.
+- Two full runs failed before that (`.logs/check-0231-3-FAILED.log`, `.logs/check-0231-4-FAILED.log`): first
+  a library warning under load, then a stopped phone that refreshed its session late, so the reopened phone
+  found a valid one. Both were the tests' timing, not the app. Each fix was run five times at once, twice.
+
 - **The function tests run only in CI** (job **Edge Functions**), because Deno is not installed on the PC.
   They need no secret and no network permission: the sign-in server is a fake.
 - Not tested here: the real function on Supabase and the real deletion. The phone check below is the proof.
@@ -1088,6 +1105,17 @@ One check closes M6. Each prompt of the milestone adds its steps here.
      table, `deletion_requests` included.
   7. Choose an exam, then Settings > Account > Delete my data, type DELETE and confirm. The new guest is gone from
      Authentication > Users too.
+
+- [ ] PROMPT 023.1 (D77): an account deleted somewhere else. One phone is enough: the dashboard deletes it.
+  1. Save your progress with email (or sign in), answer a question, and wait for "Backed up just now".
+  2. Supabase > Authentication > Users: delete that user. Within the next hour, leave the app for a minute and
+     return to it. The exam picker opens with "This account was deleted. Your progress has been removed from
+     this phone." Tap OK: it does not come back. Progress is empty.
+  3. Sign in again with an email account and answer a question. Close the app. In the dashboard, delete the
+     user, then wait more than an hour before opening the app. Settings > Account says "You were signed out.
+     Sign in to keep backing up your progress." Progress still shows the answers.
+  4. Tap Start fresh as a guest, then Cancel: nothing changes. Tap it again and confirm: the exam picker opens
+     as a new guest, with no notice. In the dashboard, no row of the new guest holds the old answers.
 
 ## "A worker process has failed to exit gracefully" (PROMPT 020)
 

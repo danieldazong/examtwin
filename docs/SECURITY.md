@@ -127,6 +127,14 @@ open nothing else.
   30 days (weekly check, DEPLOYMENT.md).
 - Not deleted: a subscription with Apple or Google. The screen says so.
 
+## A deleted or refused account (PROMPT 023.1, D77)
+
+- An email account's data is never sent to another account without the user's choice: not to a new guest,
+  and not after a deletion. Only a lost guest's data is sent again (D73).
+- A deletion counts only when the server says `user_not_found`, asked with the session's own token.
+- The signed-out mark holds the account's id and email, encrypted like the session, and goes when the user
+  signs in or starts fresh. No token is kept in it.
+
 ## Input and webhooks
 
 - Edge functions validate all input with zod. Configs and question files are zod-validated (D6).

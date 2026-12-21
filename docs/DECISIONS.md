@@ -1380,9 +1380,62 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   deleted.
 - (detail) If the user leaves the screen while it runs and the account is deleted, the app still starts
   again as a new guest. The button cannot be pressed twice.
-- (detail) Another phone signed in to the deleted account keeps its own copy until its session ends. Then
-  it starts as a new guest, and the lost-guest rule of D73 sends that copy to the new guest account. Open
-  question for the reviewer.
+- Another phone signed in to the deleted account: decided by D77 (PROMPT 023.1). Its copy is never sent to
+  a new guest.
+- Reviewed on 2026-12-21 (PROMPT 023 review): changes required, done in PROMPT 023.1 (D77). The answers to
+  the report's risks 2 to 6 are recorded under "PROMPT 023 review decisions" below.
+
+## D77. A deleted or refused email account is never sent again
+
+- Date: 2026-12-21. Status: Approved (reviewer, PROMPT 023 review, and owner's answer of 2026-12-21).
+  Points marked "(detail)" were chosen while building.
+- The lost-guest rule of D73 (the data is sent again under new ids) applies only when the lost account was
+  a guest. The phone stores whether its data's owner is a guest (`sync_account.owner_is_guest`, app
+  migration 0010). An unknown owner (data from before 0010, until the next sync fills it in) never counts as
+  a guest.
+- **Confirmed deletion:** the server says that the email account's user no longer exists (`user_not_found`).
+  The phone clears its user data (content and app settings stay), starts a new guest and shows once: "This
+  account was deleted. Your progress has been removed from this phone." Nothing of the old account is sent
+  anywhere.
+- **Refused session, deletion not confirmed** (`refresh_token_not_found` or similar once the access token
+  has expired): nothing is cleared and no guest is made. The phone is "signed out": the app works with all
+  its data, nothing is sent or downloaded, and changes wait in the outbox. Settings > Account says "You were
+  signed out. Sign in to keep backing up your progress." with:
+  - "Sign in": the existing sign-in. The same account (the same email) gets no replace warning: the waiting
+    changes are sent and the download goes on. Another account gets the warning of D70.
+  - "Start fresh as a guest": after "This removes this phone's progress. Anything not backed up will be
+    lost.", the data is cleared and a new guest starts.
+- No connection, or a sign-in server that is unavailable: nothing changes, as before.
+- Why the split: Supabase answers a refresh for a deleted user with `refresh_token_not_found`, the same as
+  for a session that ended for another reason (checked in the auth server's source, 2026-12-21). Only while
+  the access token is still valid can the server say `user_not_found`.
+- (detail) When it is asked: at start-up for a stored email session, and each time the app comes to the
+  foreground, at most once a minute (`GET /auth/v1/user` with the session's own token). supabase-js
+  2.120.1 keeps a session whose refresh failed until the access token really expires, so this is when the
+  answer can be had. A refusal found later is "not confirmed".
+- (detail) The signed-out state is stored on the phone (encrypted, with the account's email, so that the same
+  account can be recognised), so a restart makes no guest. It goes when the user signs in or starts fresh.
+- (detail) A server error (HTTP 500) on refresh makes supabase-js drop the session once the token has
+  expired. The phone is then "signed out" too: nothing is cleared or sent. A 502, 503 or 504 and no
+  connection keep the session.
+- (detail) Start fresh ends the session first and then clears. If ending it fails, nothing has changed and
+  it says "That did not work. Please try again." If clearing fails afterwards, the new guest's first sync
+  clears the data, because it belongs to an email account.
+- (detail) The title of the Start fresh confirmation ("Start fresh as a guest?"), its buttons ("Start
+  fresh", "Cancel") and the notice's "OK" were chosen while building. The notice shows on the exam picker,
+  where the app opens after the clearing, and on Home until it is dismissed. No design exists for these.
+
+## PROMPT 023 review decisions (reviewer, 2026-12-21)
+
+- The service_role key's retirement (early 2027): moving the functions to the new secret keys is an M10
+  item.
+- verify_jwt with asymmetric signing keys is not confirmed in Supabase's documentation: the function's own
+  token check (`auth.getUser`) is what is relied on.
+- A stored deletion request cannot be cancelled: accepted.
+- D76: both "(detail)" choices approved: the newest sent event is kept, and a sent card removal is kept
+  while an add of the same card waits.
+- D72 and D73: their "(detail)" points are approved. D73's lost-guest point is narrowed by D77.
+- The progressService performance guard is raised from 1,000 to 3,000 ms (TESTING.md).
 
 ## D75. "Save your progress with email" says the same for every address
 
@@ -1395,7 +1448,8 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## D76. Sent outbox events are deleted after 30 days
 
-- Date: 2026-12-21. Status: Approved (owner, PROMPT 022 review), with "(detail)" points chosen while building.
+- Date: 2026-12-21. Status: Approved (owner, PROMPT 022 review). Its "(detail)" points: approved (reviewer,
+  PROMPT 023 review).
 - At start-up, at most once a day, the phone deletes outbox events that were sent more than 30 days ago.
   Waiting and failed events are never deleted, and no study data is touched.
 - (detail) The newest sent event is kept, whatever its age, so that "Backed up" still has a time.
