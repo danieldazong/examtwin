@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,6 +18,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { domainName } from '../results/resultsData';
 import { useCurrentExam } from '../useCurrentExam';
+import { useFocusReload } from '../useFocusReload';
 import { loadProgress, subtopicRows, type ProgressState } from './progressData';
 
 const p = appStrings.progress;
@@ -34,7 +35,7 @@ export function ProgressTopicsScreen({ rawDomainId }: { readonly rawDomainId?: s
   const exam = current?.config ?? null;
   const [state, setState] = useState<ProgressState>({ kind: 'loading' });
   const reload = useCallback(() => setState(loadProgress(services, exam)), [services, exam]);
-  useFocusEffect(reload);
+  useFocusReload(reload);
   const domain = exam?.domains.find((d) => d.id === rawDomainId) ?? null;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/progress'));
 

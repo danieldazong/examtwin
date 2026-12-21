@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { AccessibilityInfo, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -13,6 +13,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { ExamDialog } from '../exam/ExamDialog';
 import { useCurrentExam } from '../useCurrentExam';
+import { useFocusReload } from '../useFocusReload';
 
 const f = appStrings.flashcards;
 
@@ -95,7 +96,7 @@ export function MyCardsScreen() {
   const [pending, setPending] = useState<PersonalStudyCard | null>(null);
   const [failed, setFailed] = useState(false);
   const reload = useCallback(() => setState(loadMyCards(services, exam)), [services, exam]);
-  useFocusEffect(reload);
+  useFocusReload(reload);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/flashcards'));
   const confirmRemove = () => {

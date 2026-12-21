@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -10,6 +10,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { countdownText } from '../HomeScreen';
 import { useCurrentExam } from '../useCurrentExam';
+import { useFocusReload } from '../useFocusReload';
 import { useNow } from '../useNow';
 import { InSimulationCard } from './InSimulationCard';
 import { LimitCard } from './LimitCard';
@@ -386,7 +387,7 @@ export function PracticeScreen() {
   const [state, setState] = useState<PracticeHomeState>({ kind: 'loading' });
   const [size, setSize] = useState<PracticeSetSize>(DEFAULT_SET_SIZE);
   const reload = useCallback(() => setState(loadPracticeHome(services, exam)), [services, exam]);
-  useFocusEffect(reload);
+  useFocusReload(reload);
   return (
     <SafeAreaView
       edges={['top', 'right', 'left']}

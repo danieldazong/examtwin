@@ -9,25 +9,10 @@ import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { AccountField } from './AccountField';
+import { useCooldown } from './useCooldown';
 
 const st = appStrings.settings.account;
 const CODE_LENGTH = 6;
-
-/** Whole seconds until another code may be asked for, counting down; 0 when it may be now. */
-function useCooldown(account: AccountService, clock: Clock): number {
-  const left = () => {
-    const at = account.resendAllowedAt();
-    return at === null ? 0 : Math.ceil((at - clock()) / 1000);
-  };
-  const [, tick] = useState(0);
-  const seconds = left();
-  useEffect(() => {
-    if (seconds === 0) return undefined;
-    const timer = setTimeout(() => tick((n) => n + 1), 1000);
-    return () => clearTimeout(timer);
-  });
-  return seconds;
-}
 
 /**
  * "Save your progress with email" (PROMPT 020, D3): enter an email, get a 6-digit code, enter the

@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useServices } from '@/bootstrap/ServicesContext';
 import type { DiagnosticResult } from '@/data/diagnostics';
 import { BackendDiagnosticsSection } from '@/screens/dev/BackendDiagnostics';
+import { DownloadDiagnosticsSection } from '@/screens/dev/DownloadDiagnostics';
 import { OutboxDiagnosticsSection } from '@/screens/dev/OutboxDiagnostics';
 import { devStrings } from '@/strings';
 import { useTheme } from '@/theme';
@@ -60,6 +61,7 @@ function DiagnosticsScreen() {
       {/* A new key on every run, so "Run again" reads these again too. */}
       <BackendDiagnosticsSection key={`backend-${run}`} account={account} />
       <OutboxDiagnosticsSection key={`outbox-${run}`} backup={backup} />
+      <DownloadDiagnosticsSection key={`download-${run}`} backup={backup} />
       <Pressable accessibilityRole="button" onPress={runAgain} style={styles.button}>
         <Text style={styles.buttonText}>{devStrings.runAgain}</Text>
       </Pressable>

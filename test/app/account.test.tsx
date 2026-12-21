@@ -163,7 +163,7 @@ describe('Save your progress with email', () => {
 
   it('uses the exact words for an email that already has an account', () => {
     expect(st.errors.email_exists).toBe(
-      'This email already has an account. Signing in on this phone is coming soon.',
+      'This email already has an account. Go back and choose "Sign in to an existing account".',
     );
   });
 

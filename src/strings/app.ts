@@ -3,6 +3,23 @@
  * No exam or field values here: names, counts and disclaimers come from the configs.
  */
 
+/** Counts of the user's own progress (PROMPT 022). */
+interface ProgressCounts {
+  readonly simulations: number;
+  readonly answers: number;
+  readonly reviews: number;
+  readonly cards: number;
+}
+
+/** "3 simulations, 1 answer, 0 flashcard reviews" */
+function progressText({ simulations, answers, reviews }: ProgressCounts): string {
+  return [
+    plural(simulations, '1 simulation', `${simulations} simulations`),
+    plural(answers, '1 answer', `${answers} answers`),
+    plural(reviews, '1 flashcard review', `${reviews} flashcard reviews`),
+  ].join(', ');
+}
+
 function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
 }
@@ -695,6 +712,47 @@ export const appStrings = {
         failed: (count: number) => `Some changes could not be backed up (${count})`,
         tryAgain: 'Try again',
       },
+      /** Signing in to an existing account (PROMPT 022). It never says whether an email has one. */
+      signIn: {
+        title: 'Sign in to an existing account',
+        maybeSent:
+          "If this email has an account, we've sent a code. No code? Check the address, or use Save your progress with email.",
+        maybeResent: "If this email has an account, we've sent a new code. Use the newest one.",
+        confirm: 'Sign in',
+        replaceTitle: "Replace this phone's progress?",
+        replaceMessage: (p: ProgressCounts) =>
+          `Signing in will replace this phone's guest progress (${progressText(p)}) with your account's progress.`,
+        replaceConfirm: 'Sign in and replace',
+        restoringTitle: 'Restoring your progress',
+        restoring: (rows: number) =>
+          rows === 0
+            ? 'Downloading…'
+            : `Downloading… ${plural(rows, '1 item', `${rows} items`)} so far`,
+        restoreFailedTitle: 'Not everything is here yet',
+        restoreOffline:
+          "You're signed in, but there is no connection, so your progress could not be downloaded.",
+        restoreFailed: "You're signed in, but your progress could not be downloaded.",
+        restoreAgain: 'Try again',
+        restoreLater: 'Continue, download later',
+        restoredTitle: "You're signed in",
+        restored: (p: ProgressCounts) =>
+          `Restored: ${progressText(p)}, ${plural(p.cards, '1 card', `${p.cards} cards`)}`,
+        done: 'Continue',
+      },
+      signOut: {
+        link: 'Sign out',
+        title: 'Sign out?',
+        waiting: (count: number) =>
+          `${plural(count, "1 change hasn't", `${count} changes haven't`)} been backed up yet. Signing out now will lose ${plural(count, 'it', 'them')}.`,
+        backedUp:
+          'Your progress is backed up to your account. Signing out removes it from this phone.',
+        simulationInProgress:
+          'A simulation is still in progress. It is only on this phone and will be lost.',
+        backUpNow: 'Back up now',
+        anyway: 'Sign out anyway',
+        confirm: 'Sign out',
+        failed: 'Signing out did not work. Please try again.',
+      },
       emailHelp: 'We will send a 6-digit code to this address. There is no password.',
       emailLabel: 'Email address',
       send: 'Send code',
@@ -710,7 +768,8 @@ export const appStrings = {
       cancel: 'Cancel',
       errors: {
         invalid_email: 'Enter a valid email address.',
-        email_exists: 'This email already has an account. Signing in on this phone is coming soon.',
+        email_exists:
+          'This email already has an account. Go back and choose "Sign in to an existing account".',
         email_not_allowed: 'We cannot send a code to this email address yet.',
         cooldown: 'Please wait a minute before asking for another code.',
         too_many: 'Too many tries. Please wait a while, then try again.',

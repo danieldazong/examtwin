@@ -1,0 +1,326 @@
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+
+import { Button, Card, Text } from '@/components';
+import type { AccountService, EmailStepResult } from '@/data/backend/accountService';
+import type { AccountSwitch } from '@/data/sync/accountSwitch';
+import type { Problem } from '@/data/sync/syncService';
+import type { Clock } from '@/lib/clock';
+import { appStrings } from '@/strings';
+import { useTheme } from '@/theme/ThemeProvider';
+
+import { AccountField } from './AccountField';
+import { useCooldown } from './useCooldown';
+
+const st = appStrings.settings.account;
+const s = st.signIn;
+const CODE_LENGTH = 6;
+
+type Progress = ReturnType<AccountSwitch['progress']>;
+
+type Step =
+  | { readonly kind: 'email' }
+  | { readonly kind: 'code' }
+  /** This phone has guest progress: the user agrees before the code is checked (3c). */
+  | { readonly kind: 'replace'; readonly progress: Progress }
+  | { readonly kind: 'restoring'; readonly rows: number }
+  | { readonly kind: 'restore_failed'; readonly problem: Problem }
+  | { readonly kind: 'restored'; readonly progress: Progress };
+
+const hasProgress = (p: Progress) => p.simulations + p.answers + p.reviews + p.cards > 0;
+
+/**
+ * "Sign in to an existing account" (PROMPT 022): email, 6-digit code, a warning if this phone has guest
+ * progress, then the download. Whether an email has an account is never said: after the email step the
+ * words are always the same.
+ */
+export function SignIn({
+  account,
+  accountSwitch,
+  clock,
+  onClose,
+  onSignedIn,
+  onDone,
+}: {
+  readonly account: AccountService;
+  readonly accountSwitch: AccountSwitch;
+  readonly clock: Clock;
+  /** Called when it is cancelled: nothing has changed. */
+  readonly onClose: () => void;
+  /** Called once the code was right: this phone's old progress is gone from here on. */
+  readonly onSignedIn: () => void;
+  /** Called at the end, once signed in: the app starts again on the account's progress. */
+  readonly onDone: () => void;
+}) {
+  const theme = useTheme();
+  const [step, setStep] = useState<Step>({ kind: 'email' });
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState<'send' | 'verify' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
+  /** The user agreed to the replacement once; a wrong code does not ask again. */
+  const agreed = useRef(false);
+  const cooldown = useCooldown(account, clock);
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
+  const run = async (kind: 'send' | 'verify', request: () => Promise<EmailStepResult>) => {
+    setBusy(kind);
+    setError(null);
+    setResent(false);
+    const result = await request();
+    if (!open.current) return false;
+    setBusy(null);
+    if (!result.ok) setError(st.errors[result.code]);
+    return result.ok;
+  };
+
+  const send = async () => {
+    if (busy !== null) return;
+    const again = step.kind === 'code';
+    if (!(await run('send', () => account.sendSignInCode(email)))) return;
+    setCode('');
+    setResent(again);
+    setStep({ kind: 'code' });
+  };
+
+  const restore = async () => {
+    setStep({ kind: 'restoring', rows: 0 });
+    const result = await accountSwitch.restore((rows) => {
+      if (open.current) setStep({ kind: 'restoring', rows });
+    });
+    if (!open.current) return;
+    setStep(
+      result.ok
+        ? { kind: 'restored', progress: result.progress }
+        : { kind: 'restore_failed', problem: result.problem },
+    );
+  };
+
+  const signIn = async () => {
+    setStep({ kind: 'code' });
+    let signedIn = false;
+    await run('verify', async () => {
+      const result = await accountSwitch.signIn(email, code);
+      signedIn = result.ok;
+      return result;
+    });
+    if (!signedIn) return;
+    if (!open.current) {
+      // The user left the screen meanwhile. The old progress is gone, so the app starts again.
+      onDone();
+      return;
+    }
+    onSignedIn();
+    await restore();
+  };
+
+  const confirm = () => {
+    if (busy !== null) return;
+    const progress = accountSwitch.progress();
+    if (hasProgress(progress) && !agreed.current) setStep({ kind: 'replace', progress });
+    else void signIn();
+  };
+
+  const changeEmail = () => {
+    setStep({ kind: 'email' });
+    setError(null);
+    setResent(false);
+  };
+
+  switch (step.kind) {
+    case 'email':
+      return (
+        <Card testID="sign-in">
+          <Text variant="titleLg" color="primary" accessibilityRole="header">
+            {s.title}
+          </Text>
+          <Text variant="bodyMd">{st.emailHelp}</Text>
+          <AccountField
+            label={st.emailLabel}
+            value={email}
+            onChangeText={setEmail}
+            onSubmit={() => void send()}
+            disabled={busy !== null}
+            error={error}
+            autoComplete="email"
+            keyboardType="email-address"
+            textContentType="emailAddress"
+            testID="sign-in-email"
+          />
+          <View style={{ gap: theme.spacing.sm }}>
+            <Button
+              label={cooldown === 0 ? st.send : st.sendIn(cooldown)}
+              onPress={() => void send()}
+              disabled={cooldown > 0 || email.trim() === ''}
+              loading={busy === 'send'}
+              fullWidth
+              testID="sign-in-send"
+            />
+            <Button
+              label={st.cancel}
+              variant="outline"
+              onPress={onClose}
+              fullWidth
+              testID="sign-in-cancel"
+            />
+          </View>
+        </Card>
+      );
+    case 'code':
+      return (
+        <Card testID="sign-in">
+          <Text variant="titleLg" color="primary" accessibilityRole="header">
+            {st.codeTitle}
+          </Text>
+          <Text variant="bodyMd" testID="sign-in-maybe-sent">
+            {s.maybeSent}
+          </Text>
+          <AccountField
+            label={st.codeLabel}
+            value={code}
+            onChangeText={(text) => setCode(text.replace(/\D/g, '').slice(0, CODE_LENGTH))}
+            onSubmit={confirm}
+            disabled={busy !== null}
+            error={error}
+            autoComplete="one-time-code"
+            keyboardType="number-pad"
+            textContentType="oneTimeCode"
+            testID="sign-in-code"
+          />
+          {resent ? (
+            <Text
+              variant="bodySm"
+              color="success"
+              accessibilityLiveRegion="polite"
+              testID="sign-in-resent"
+            >
+              {s.maybeResent}
+            </Text>
+          ) : null}
+          <View style={{ gap: theme.spacing.sm }}>
+            <Button
+              label={s.confirm}
+              onPress={confirm}
+              disabled={code.length !== CODE_LENGTH || busy === 'send'}
+              loading={busy === 'verify'}
+              fullWidth
+              testID="sign-in-confirm"
+            />
+            <Button
+              label={cooldown === 0 ? st.resend : st.resendIn(cooldown)}
+              variant="outline"
+              onPress={() => void send()}
+              disabled={cooldown > 0 || busy === 'verify'}
+              loading={busy === 'send'}
+              fullWidth
+              testID="sign-in-resend"
+            />
+            <Button
+              label={st.changeEmail}
+              variant="text"
+              onPress={changeEmail}
+              disabled={busy !== null}
+              fullWidth
+              testID="sign-in-change"
+            />
+            <Button
+              label={st.cancel}
+              variant="text"
+              onPress={onClose}
+              disabled={busy === 'verify'}
+              fullWidth
+              testID="sign-in-cancel"
+            />
+          </View>
+        </Card>
+      );
+    case 'replace':
+      return (
+        <Card testID="sign-in-replace">
+          <Text variant="titleLg" color="error" accessibilityRole="header">
+            {s.replaceTitle}
+          </Text>
+          <Text variant="bodyMd" testID="sign-in-replace-text">
+            {s.replaceMessage(step.progress)}
+          </Text>
+          <View style={{ gap: theme.spacing.sm }}>
+            <Button
+              label={s.replaceConfirm}
+              variant="secondary"
+              icon="delete"
+              onPress={() => {
+                agreed.current = true;
+                void signIn();
+              }}
+              fullWidth
+              testID="sign-in-replace-confirm"
+            />
+            <Button
+              label={st.cancel}
+              variant="outline"
+              onPress={onClose}
+              fullWidth
+              testID="sign-in-replace-cancel"
+            />
+          </View>
+        </Card>
+      );
+    case 'restoring':
+      return (
+        <Card testID="sign-in-restoring">
+          <Text variant="titleLg" color="primary" accessibilityRole="header">
+            {s.restoringTitle}
+          </Text>
+          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <Text variant="bodyMd" accessibilityLiveRegion="polite" testID="sign-in-rows">
+            {s.restoring(step.rows)}
+          </Text>
+        </Card>
+      );
+    case 'restore_failed':
+      return (
+        <Card testID="sign-in-restore-failed">
+          <Text variant="titleLg" color="error" accessibilityRole="header">
+            {s.restoreFailedTitle}
+          </Text>
+          <Text variant="bodyMd" accessibilityRole="alert">
+            {step.problem === 'connection' ? s.restoreOffline : s.restoreFailed}
+          </Text>
+          <View style={{ gap: theme.spacing.sm }}>
+            <Button
+              label={s.restoreAgain}
+              onPress={() => void restore()}
+              fullWidth
+              testID="sign-in-restore-again"
+            />
+            <Button
+              label={s.restoreLater}
+              variant="outline"
+              onPress={onDone}
+              fullWidth
+              testID="sign-in-restore-later"
+            />
+          </View>
+        </Card>
+      );
+    case 'restored':
+      return (
+        <Card testID="sign-in-restored">
+          <Text variant="titleLg" color="primary" accessibilityRole="header">
+            {s.restoredTitle}
+          </Text>
+          <Text variant="bodyMd" accessibilityLiveRegion="polite" testID="sign-in-restored-text">
+            {s.restored(step.progress)}
+          </Text>
+          <Button label={s.done} onPress={onDone} fullWidth testID="sign-in-done" />
+        </Card>
+      );
+  }
+}

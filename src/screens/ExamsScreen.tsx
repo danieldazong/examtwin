@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -25,6 +25,7 @@ import { formatScore, InProgressCard, rowLabel } from './simulationCards';
 import { loadSimulationCatalog } from './simulationCatalog';
 import { hasFullAccess, simulationRows, type SimulationRow } from './simulationRows';
 import { useCurrentExam } from './useCurrentExam';
+import { useFocusReload } from './useFocusReload';
 import { useNow } from './useNow';
 
 // Kept here too: tests and earlier code import them from the Exams screen.
@@ -465,7 +466,7 @@ function useExamsState(exam: ExamConfig | null): {
   }, [services, exam]);
   const [state, setState] = useState<ExamsViewState>({ kind: 'loading' });
   const reload = useCallback(() => setState(read()), [read]);
-  useFocusEffect(reload);
+  useFocusReload(reload);
   return { state, reload };
 }
 

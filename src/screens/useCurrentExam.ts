@@ -1,8 +1,9 @@
-import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { useServices } from '@/bootstrap/ServicesContext';
 import type { ExamConfig } from '@/config/schemas/examConfig';
+
+import { useFocusReload } from './useFocusReload';
 
 export interface CurrentExam {
   readonly config: ExamConfig;
@@ -26,6 +27,6 @@ export function useCurrentExam(): { readonly current: CurrentExam | null; refres
 
   const [current, setCurrent] = useState(read);
   const refresh = useCallback(() => setCurrent(read()), [read]);
-  useFocusEffect(refresh);
+  useFocusReload(refresh);
   return { current, refresh };
 }

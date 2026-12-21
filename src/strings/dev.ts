@@ -90,6 +90,18 @@ export const devStrings = {
     notYet: 'Not since the app was opened',
     notChecked: 'Not checked',
   },
+  download: {
+    title: 'Download',
+    lastFull: 'Last full download',
+    lastIncremental: 'Last incremental download',
+    rows: 'Rows received on the last run',
+    skipped: 'Rows left out as invalid on the last run',
+    cursor: 'Newest row seen (server time)',
+    count: (table: string, count: number) => `${table}: ${count}`,
+    cursorOf: (table: string, at: string) => `${table}: ${at}`,
+    never: 'Never',
+    none: 'None',
+  },
   outbox: {
     title: 'Outbox',
     pending: 'Waiting to be sent',

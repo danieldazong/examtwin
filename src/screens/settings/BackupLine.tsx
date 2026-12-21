@@ -50,9 +50,12 @@ export function backupText(
 export function BackupLine({
   backup,
   clock,
+  withRetry = true,
 }: {
   readonly backup: SyncService;
   readonly clock: Clock;
+  /** False where another button already sends everything (Sign out). */
+  readonly withRetry?: boolean;
 }) {
   const status = useSyncExternalStore(backup.subscribe, backup.getStatus);
   const [, refresh] = useState(0);
@@ -68,7 +71,7 @@ export function BackupLine({
       <Text variant="bodySm" color="onSurfaceVariant" testID="settings-backup">
         {text}
       </Text>
-      {status.kind === 'failed' ? (
+      {status.kind === 'failed' && withRetry ? (
         <Button
           label={st.tryAgain}
           variant="secondary"

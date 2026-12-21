@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -32,6 +32,7 @@ import { masteryText } from './progress/progressData';
 import { readinessLook } from './results/readinessView';
 import { domainName } from './results/resultsData';
 import { useCurrentExam } from './useCurrentExam';
+import { useFocusReload } from './useFocusReload';
 import { useNow } from './useNow';
 
 const h = appStrings.home;
@@ -429,7 +430,7 @@ export function HomeScreen() {
     setQotdSaveFailed(false);
     setState(loadHome(services, exam, { examDate, now: clock() }));
   }, [services, exam, examDate, clock]);
-  useFocusEffect(reload);
+  useFocusReload(reload);
   const answerQotd = useCallback(
     (questionId: string, index: number) => {
       if (exam === null) return;

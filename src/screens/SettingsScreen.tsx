@@ -12,6 +12,8 @@ import { DevContentError } from '@/data/devContent';
 import { ExamDateField } from './ExamDateField';
 import { BackupLine } from './settings/BackupLine';
 import { SaveProgress } from './settings/SaveProgress';
+import { SignIn } from './settings/SignIn';
+import { SignOut } from './settings/SignOut';
 import { useAccountState, useProfileSaveFailed } from './settings/useAccountState';
 import { useCurrentExam } from './useCurrentExam';
 
@@ -112,14 +114,26 @@ function devContentFailure(error: unknown): string {
 export function SettingsScreen() {
   const theme = useTheme();
   const router = useRouter();
-  const { userExams, clock, appInfo, resetLocalData, devContent, account, backup } = useServices();
+  const {
+    userExams,
+    clock,
+    appInfo,
+    resetLocalData,
+    devContent,
+    account,
+    backup,
+    accountSwitch,
+    restartApp,
+  } = useServices();
   const accountState = useAccountState(account);
   const profileSaveFailed = useProfileSaveFailed(account);
   const { current, refresh } = useCurrentExam();
   const [saveError, setSaveError] = useState(false);
-  const [confirming, setConfirming] = useState<'reset' | 'remove-dev' | 'save-progress' | null>(
-    null,
-  );
+  const [confirming, setConfirming] = useState<
+    'reset' | 'remove-dev' | 'save-progress' | 'sign-in' | 'sign-out' | null
+  >(null);
+  /** Signed in to another account: the screens below still show the old one, so leaving starts again. */
+  const [signedIn, setSignedIn] = useState(false);
   const [devResult, setDevResult] = useState<{ ok: boolean; text: string } | null>(null);
   const [resetting, setResetting] = useState(false);
   const [resetFailed, setResetFailed] = useState(false);
@@ -177,7 +191,7 @@ export function SettingsScreen() {
         <IconButton
           icon="back"
           label={st.back}
-          onPress={() => router.back()}
+          onPress={() => (signedIn ? void restartApp() : router.back())}
           testID="settings-back"
         />
         <Text variant="headlineMd" color="primary" accessibilityRole="header">
@@ -187,6 +201,23 @@ export function SettingsScreen() {
 
       {confirming === 'save-progress' ? (
         <SaveProgress account={account} clock={clock} onClose={() => setConfirming(null)} />
+      ) : confirming === 'sign-in' ? (
+        <SignIn
+          account={account}
+          accountSwitch={accountSwitch}
+          clock={clock}
+          onClose={() => setConfirming(null)}
+          onSignedIn={() => setSignedIn(true)}
+          onDone={() => void restartApp()}
+        />
+      ) : confirming === 'sign-out' ? (
+        <SignOut
+          accountSwitch={accountSwitch}
+          backup={backup}
+          clock={clock}
+          onClose={() => setConfirming(null)}
+          onDone={() => void restartApp()}
+        />
       ) : confirming === 'reset' ? (
         <Confirmation
           text={RESET_TEXT}
@@ -250,13 +281,32 @@ export function SettingsScreen() {
               <BackupLine backup={backup} clock={clock} />
               {/* Without a backend in this build there is nowhere to save to. */}
               {accountState.kind === 'email' || accountState.kind === 'off' ? null : (
-                <Button
-                  label={st.account.save}
-                  onPress={() => setConfirming('save-progress')}
-                  fullWidth
-                  testID="settings-save-progress"
-                />
+                <>
+                  <Button
+                    label={st.account.save}
+                    onPress={() => setConfirming('save-progress')}
+                    fullWidth
+                    testID="settings-save-progress"
+                  />
+                  <Button
+                    label={st.account.signIn.title}
+                    variant="text"
+                    onPress={() => setConfirming('sign-in')}
+                    fullWidth
+                    testID="settings-sign-in"
+                  />
+                </>
               )}
+              {/* Guests have no sign out: nobody could sign in to their account again. */}
+              {accountState.kind === 'email' ? (
+                <Button
+                  label={st.account.signOut.link}
+                  variant="outline"
+                  onPress={() => setConfirming('sign-out')}
+                  fullWidth
+                  testID="settings-sign-out"
+                />
+              ) : null}
             </Card>
             {profileSaveFailed ? (
               <Text

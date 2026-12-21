@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -22,6 +22,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import type { HomeReadiness } from '../home/homeData';
 import { readinessLook } from '../results/readinessView';
 import { useCurrentExam } from '../useCurrentExam';
+import { useFocusReload } from '../useFocusReload';
 import { useNow } from '../useNow';
 import {
   activityLabel,
@@ -550,7 +551,7 @@ export function ProgressScreen() {
   const exam = current?.config ?? null;
   const [state, setState] = useState<ProgressState>({ kind: 'loading' });
   const reload = useCallback(() => setState(loadProgress(services, exam)), [services, exam]);
-  useFocusEffect(reload);
+  useFocusReload(reload);
   const streak = state.kind === 'ready' ? state.data.streak : 0;
   return (
     <SafeAreaView

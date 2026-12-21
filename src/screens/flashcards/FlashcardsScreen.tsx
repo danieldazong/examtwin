@@ -1,4 +1,4 @@
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { countdownText } from '../HomeScreen';
 import { PracticeHeader } from '../practice/PracticeScreen';
 import { useCurrentExam } from '../useCurrentExam';
+import { useFocusReload } from '../useFocusReload';
 import { useNow } from '../useNow';
 import {
   loadFlashcardsHome,
@@ -220,7 +221,7 @@ export function FlashcardsScreen() {
   const exam = current?.config ?? null;
   const [state, setState] = useState<FlashcardsHomeState>({ kind: 'loading' });
   const reload = useCallback(() => setState(loadFlashcardsHome(services, exam)), [services, exam]);
-  useFocusEffect(reload);
+  useFocusReload(reload);
   return (
     <SafeAreaView
       edges={['top', 'right', 'left']}
