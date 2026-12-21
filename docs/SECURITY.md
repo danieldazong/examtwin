@@ -49,6 +49,8 @@ open nothing else.
   "[hidden]". Even so, never pass it personal data on purpose.
 - Errors from Supabase are reduced to a short code before anything else sees them. Their text is not
   shown or logged by the app. The Supabase library can write its own warnings to the development console.
+- Diagnostics shows and logs a database error's own text in development builds only: masked, at most 200
+  characters, and never Drizzle's message, which can hold the query's values.
 - Screens and Diagnostics show a masked address (`d***@gmail.com`) and the first 8 characters of the user
   id.
 

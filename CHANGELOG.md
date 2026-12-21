@@ -8,6 +8,18 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Fixed (PROMPT 020.1)
+
+- Opening Diagnostics (development builds) no longer stops the app from saving until it is restarted.
+- Failed saves are never silent: new messages for exam changes lost when time runs out and for the online
+  profile; the messages in practice, flashcards and My cards can no longer be scrolled out of sight.
+- Starting a simulation shows its error message when the database throws an error, instead of a spinning
+  button.
+
+### Added (PROMPT 020.1)
+
+- Diagnostics shows the database's own error under a failed check, in development builds only.
+
 ### Added (PROMPT 020)
 
 - Guest sign-in in the background, with quiet retries. The app still works fully offline and without a

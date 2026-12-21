@@ -1,7 +1,7 @@
 # Development status
 
 - Current milestone: M6 Backend and accounts (PROMPT 019 to 022). PROMPT 020.1 (the
-  Diagnostics database failure) is in progress on `prompt-020-1-diagnostics-fix`.
+  Diagnostics database failure) is built on `prompt-020-1-diagnostics-fix` and awaits review.
 - PROMPT 020 (guest sign-in, saving progress with an email, backend diagnostics) was approved and
   merged to `main` by fast-forward at a7c726a on 2026-12-19. The owner's words: "PROMPT 020 approved,
   CI green, merge it". `npm run check` on main before the push: exit 0, 1,644 tests in 98 suites.
@@ -27,6 +27,12 @@
     passed except "Write and read round trip".
   - Not explained: the phone check of 2026-12-15 recorded all 7 checks as passed, but in the reproduction
     the round trip of that version fails too.
+  - Fix: the reads are finished, Diagnostics has its own connection, a failed check shows the database's
+    own message in development builds, and ESLint forbids the unfinished read.
+  - Every save path was checked for silent failures. Two were silent and now have a message: exam changes
+    still unsaved when time runs out, and the profile row on the server. Three messages that could be
+    scrolled out of sight were moved. Starting a simulation no longer hangs if the database throws.
+  - Not checked on a phone yet: TESTING.md, "M6 phone check".
 - PROMPT 019 (server schema, RLS, database tests, Home order) was approved by the reviewer and merged
   to `main` by fast-forward at 662aa20 on 2026-12-19.
   - CI, as the owner stated: "CI on 662aa20: GREEN. All three jobs passed, including Database with 191

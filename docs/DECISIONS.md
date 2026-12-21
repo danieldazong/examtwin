@@ -1241,3 +1241,14 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   code is more than an hour old by the phone's clock, and "not right" otherwise.
 - "Your progress is backed up" is the approved wording, but study data is first sent in PROMPT 021. Kept
   (owner, 2026-12-21): nothing ships to users before that.
+
+## PROMPT 020.1 choices and design differences (awaiting review)
+
+- New messages, in the existing styles and never blocking:
+  - Results, when exam changes were still unsaved as the simulation ended (D37's banner): "Your last
+    changes could not be saved before the simulation ended. They are not in these results."
+  - Settings > Account, while the profile row cannot be saved on the server: "Your exam choice is saved on
+    this phone but not online yet. The app will try again." Being offline does not show it.
+- Moved, because they could be scrolled out of sight: the failed-save messages in practice and flashcard
+  study now sit above the buttons, and the one in My cards above the list.
+- Diagnostics has its own connection, and raw `db.get(sql...)` is forbidden in `src` (ARCHITECTURE.md).

@@ -314,6 +314,17 @@ exists, and a write and read round trip through `userExamRepository.setCurrentEx
 active exam, after which the `user_exams` rows are restored exactly. Each check is PASS or FAIL
 with a reason code; the text lives in `src/strings/dev.ts`.
 
+Since PROMPT 020.1:
+
+- Diagnostics opens a connection of its own (`openAppDatabaseConnection(name, { shared: false })`) and
+  closes it after every run. expo-sqlite otherwise gives every caller that opens the same file the same
+  connection, so a statement left unfinished in one place stops saving everywhere.
+- Rows are read with `db.all(sql...)`, never with Drizzle's raw `db.get(sql...)`, which leaves its
+  statement unfinished. ESLint forbids it in `src`. The query builder's `.get()` is fine.
+- In development builds a failed check also shows, and logs, what the database said
+  (`src/data/databaseErrorText.ts`): the innermost error only, masked by the logger, at most 200
+  characters. Drizzle's outer message is never used: it can hold the query and its values.
+
 Below it, the Backend section (PROMPT 020, `src/screens/dev/BackendDiagnostics.tsx`) shows: configured,
 key type safe, session (none, guest or email), the first 8 characters of the user id, the last
 successful server contact since the app was opened, and whether the user's own `profiles` row can be

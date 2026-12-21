@@ -933,6 +933,29 @@ isolation tests in `02_isolation.test.sql`. The first test fails until that is d
   Supabase's documentation: the phone check against `examtwin-dev` is the real proof.
 - Screen tests use `fakeAccount` (`test/helpers/account.ts`), which has no backend unless told otherwise.
 
+## Diagnostics and failed saves (PROMPT 020.1)
+
+| File                                  | Covers                                                                       |
+| ------------------------------------- | ---------------------------------------------------------------------------- |
+| `test/data/deviceDiagnostics.test.ts` | Diagnostics twice on the app's open database, then a save; the error text    |
+| `test/lint/rawGetBoundary.test.ts`    | Raw `db.get(sql...)` is an error in `src`; other `get` calls are not         |
+| `test/app/saveFailures.test.tsx`      | Every save path without a forced failure before: the message, then the retry |
+
+- `deviceDiagnostics.test.ts` runs expo-sqlite's own JavaScript and Drizzle's expo driver on a real file.
+  Only the native module is replaced (`test/helpers/phoneSqlite.ts`, on Node's built-in SQLite). sql.js
+  could not show the bug: its driver finishes every statement. With the old code the first two tests
+  fail with the phone's error. It is still an emulation: the phone check below is the proof.
+- `saveFailures.test.tsx` uses `PRAGMA query_only`: writes fail and reads work, as they did on the phone.
+- Failed saves tested elsewhere: exam answers (`examScreen`, `examLeave`), Submit (`reviewGrid`), End
+  and start (`oneSimulation`), the profile row (`account`, `accountService`).
+
+## M6 phone check (PROMPTs 019 to 022)
+
+One check closes M6. Each prompt of the milestone adds its steps here.
+
+- [ ] PROMPT 020.1: "Open Diagnostics twice (every check passes both times), then answer a practice
+      question, close and reopen the app, and confirm the answer was saved."
+
 ## "A worker process has failed to exit gracefully" (PROMPT 020)
 
 Some full runs end with this warning, with every test passing and exit code 0.
