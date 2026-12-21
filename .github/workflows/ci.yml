@@ -94,3 +94,29 @@ jobs:
       - name: Stop Supabase
         if: always()
         run: npx supabase stop --no-backup
+
+  # Type-checks the Edge Functions and runs their tests with Deno, the runtime they are deployed to.
+  # The tests use a fake server: at test time there is no network permission, and no secret is needed.
+  functions:
+    name: Edge Functions (Deno tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      # The functions name their packages, with versions, in their own imports.
+      DENO_NO_PACKAGE_JSON: '1'
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: '2.9.9'
+      - name: Check types
+        run: deno check --no-config --no-lock --node-modules-dir=none supabase/functions/*/*.ts
+      - name: Run the function tests
+        run: >-
+          deno test --no-config --no-lock --node-modules-dir=none
+          --no-prompt --allow-env --allow-read
+          supabase/functions/tests/

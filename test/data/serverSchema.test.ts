@@ -72,3 +72,32 @@ describe('the migrations', () => {
     expect(migrations).not.toMatch(/sb_(publishable|secret)_|eyJ[A-Za-z0-9_-]{10}/);
   });
 });
+
+describe('the Edge Functions (PROMPT 023)', () => {
+  const read = (name: string) => readFileSync(`${root}/${name}`, 'utf8');
+  const files = ['_shared/caller.ts', 'delete-account/handler.ts', 'delete-account/index.ts'];
+  const code = files.map((name) => read(`functions/${name}`)).join('\n');
+
+  it('hold no key and name no hosted project, and nor does the configuration', () => {
+    const all = code + read('config.toml') + read('functions/tests/delete_account_test.ts');
+    expect(all).not.toMatch(/https:\/\/[a-z0-9]+\.supabase\.(co|in)\b/);
+    expect(all).not.toMatch(/sb_(publishable|secret)_|eyJ[A-Za-z0-9_-]{10}/);
+  });
+
+  it('take the user from the token only: nothing reads the body or the address', () => {
+    expect(code).not.toMatch(/\.(json|text|formData|arrayBuffer|blob|body)\b\s*\(?\)?\s*[;)]/);
+    expect(code).not.toMatch(/request\.(url|body|json|text)/);
+  });
+
+  it('are refused without a valid token by Supabase itself, too', () => {
+    expect(read('config.toml')).toContain('[functions.delete-account]\nverify_jwt = true');
+  });
+
+  it('use the same Supabase library as the app', () => {
+    const { dependencies } = JSON.parse(readFileSync('package.json', 'utf8')) as {
+      dependencies: Record<string, string>;
+    };
+    const version = dependencies['@supabase/supabase-js']!.replace(/^[^0-9]/, '');
+    expect(code).toContain(`npm:@supabase/supabase-js@${version}'`);
+  });
+});

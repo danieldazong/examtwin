@@ -10,5 +10,5 @@
     }
   },
   "include": ["**/*.ts", "**/*.tsx"],
-  "exclude": ["node_modules", "design", "website"]
+  "exclude": ["node_modules", "design", "website", "supabase/functions"]
 }

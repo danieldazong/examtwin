@@ -61,3 +61,8 @@ content_path = "./supabase/templates/code.html"
 
 [auth.sms]
 enabled = false
+
+# Deployed by the owner (docs/DEPLOYMENT.md). verify_jwt: Supabase refuses a request without a valid
+# token before the function runs. The function checks the token itself as well.
+[functions.delete-account]
+verify_jwt = true
