@@ -42,6 +42,20 @@ describe('the server accepts exactly the values the app sends', () => {
   });
 });
 
+describe('changed_at (D66)', () => {
+  it.each(['profiles', 'attempts', 'practice_answers', 'flashcard_reviews', 'personal_cards'])(
+    '%s has the column and the trigger that sets it',
+    (table) => {
+      expect(migrations).toContain(
+        `alter table public.${table} add column changed_at timestamptz not null default now();`,
+      );
+      expect(migrations).toContain(
+        `create trigger c_set_changed_at before insert or update on public.${table}\n`,
+      );
+    },
+  );
+});
+
 describe('the migrations', () => {
   it('name no hosted Supabase project and hold no key', () => {
     expect(migrations).not.toMatch(/supabase\.(co|in)\b/);

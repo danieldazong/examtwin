@@ -24,6 +24,7 @@ them; if one looks wrong, raise it and ask.
 | D61          | 2026-12-19 | Approved with a condition (PROMPT 019 review) |
 | D62, D63     | 2026-12-19 | Approved (owner, PROMPT 020)                  |
 | A17          | 2026-12-19 | Approved (owner, PROMPT 020)                  |
+| D66          | 2026-12-21 | Approved (owner, PROMPT 021)                  |
 
 ## D1. Only free content ships in the app
 
@@ -1196,6 +1197,21 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   `now()`) and never by the app. A phone asks for rows by `received_at`, starting a few minutes before
   its last pull; ids remove the duplicates.
 - Reason: Asking by answer time would miss answers that another phone gave offline and sent late.
+
+## D66. The server records when it last stored every row
+
+- Date: 2026-12-21. Status: Approved (owner, PROMPT 021). It replaces D63's `received_at`, for every
+  table instead of two.
+- Decision: `profiles`, `attempts`, `practice_answers`, `flashcard_reviews` and `personal_cards` have
+  `changed_at`. A trigger sets it to the server's time on every insert and update and overwrites whatever
+  the client sends. A phone asks for rows by (`user_id`, `changed_at`, `id`), which is indexed.
+- Reason: One rule downloads new and changed rows of every table, and no phone's clock matters.
+- An update ignored by its revision (D61) and a repeated send of the same row do not move `changed_at`.
+- `profiles` has no new index: a user has one row, found by its primary key.
+- For PROMPT 022: `now()` is when the server's transaction began, so a slow write can appear with a time
+  a little in the past. Ask again from a few minutes before the last download; ids remove duplicates.
+- `attempts.ended_at` comes with the same migration (D62). It is never before `started_at` and, like
+  every other time from a phone, never more than one day ahead of the server.
 
 ## A17. expo-crypto and aes-js for the encrypted session
 
