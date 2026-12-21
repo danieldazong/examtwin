@@ -1,10 +1,32 @@
 # Development status
 
-- Current milestone: M6 Backend and accounts (PROMPT 019 to 022). PROMPT 020 (guest sign-in, saving
-  progress with an email, backend diagnostics) is built on `prompt-020-sign-in` and waits for review.
-  - Tested with a fake server only. Nothing has been run on a phone or against `examtwin-dev` yet.
-  - Open question: `examtwin-dev` may not allow the code email's template (DEPLOYMENT.md, "Sign-in
-    settings of examtwin-dev").
+- Current milestone: M6 Backend and accounts (PROMPT 019 to 022). PROMPT 020.1 (the
+  Diagnostics database failure) is in progress on `prompt-020-1-diagnostics-fix`.
+- PROMPT 020 (guest sign-in, saving progress with an email, backend diagnostics) was approved and
+  merged to `main` by fast-forward at a7c726a on 2026-12-19. The owner's words: "PROMPT 020 approved,
+  CI green, merge it". `npm run check` on main before the push: exit 0, 1,644 tests in 98 suites.
+  - Owner's smoke test on the iPhone against `examtwin-dev` (2026-12-21): guest sign-in works; there is
+    one user (id starting 87a9cca9), the same after reopening the app; its `profiles` row exists.
+  - The first try showed "address must start with https://": the owner's `.env` was missing "https:". The
+    check worked as intended; no code change.
+  - Not tested yet: the email steps, which wait for Resend (A14).
+  - Decided by the owner: A14 changed (Resend now); "Your progress is backed up" stays, because nothing
+    ships before PROMPT 021 makes it true; the Account section and text field, D64 and D65 approved.
+- PROMPT 020.1, the Diagnostics failure (found by the owner on 2026-12-21). "Database opened" failed on a
+  second Diagnostics run, while the app could still read its data.
+  - Cause: the check of `PRAGMA journal_mode` read one row with Drizzle's raw `db.get` and never finished
+    the statement. SQLite counts it as a write in progress and refuses every later `COMMIT` on that
+    connection: "cannot commit transaction - SQL statements in progress".
+  - expo-sqlite gives every caller that opens the same file the same connection, so Diagnostics was using
+    the app's. After one Diagnostics run **the app could not save anything until it was restarted**.
+    Failed saves were rolled back; nothing stored was lost or changed.
+  - History: the unfinished read dates from PROMPT 008 (7ce7c25). It began to affect the app in PROMPT 010
+    (d4ca3d6), when the app started to keep the database open. PROMPTs 018 and 020 did not cause it.
+  - Evidence: reproduced on the PC with the real expo-sqlite JavaScript and Drizzle driver on a real file.
+    The owner's phone matches: the second run failed at "Database opened"; after a restart every check
+    passed except "Write and read round trip".
+  - Not explained: the phone check of 2026-12-15 recorded all 7 checks as passed, but in the reproduction
+    the round trip of that version fails too.
 - PROMPT 019 (server schema, RLS, database tests, Home order) was approved by the reviewer and merged
   to `main` by fast-forward at 662aa20 on 2026-12-19.
   - CI, as the owner stated: "CI on 662aa20: GREEN. All three jobs passed, including Database with 191
@@ -28,9 +50,9 @@
   - The first `npm run check` on main for that merge failed for memory (exit 1, 2 tests); after the
     owner restarted the PC the second passed (exit 0, 183 s, 1,489 tests in 87 suites) and main
     was pushed. Details in TESTING.md, "Parallel workers and memory".
+- M5 phone check, step 3 (Diagnostics): closed on 2026-12-21. JSON functions PASS, SQLite 3.53.3.
 - Not yet reported from the M5 phone check, and NOT recorded as passed (the owner will send them):
-  - step 3, Diagnostics: the JSON check result and the SQLite version: not yet reported;
-  - step 23, the `npm run bench` lines: not yet reported.
+  step 23, the `npm run bench` lines.
 - M5 phone check (TESTING.md, "M5 phone check", 25 steps), recorded exactly as the owner wrote
   it: "M5 phone check passed".
   - Not stated, so not recorded as checked step by step: which steps were run and the
@@ -489,10 +511,8 @@ Still open:
 
 ## Pending owner decisions
 
-- PROMPT 020: how to send the code emails if `examtwin-dev` does not allow the template. Suggested: set up
-  Resend now instead of in M11 (changes A14).
-- PROMPT 020: D64, D65 and the choices listed after them in DECISIONS.md.
-- PROMPT 020: "your progress is backed up" is shown before any study data is sent (PROMPT 021).
+- PROMPT 020 decisions (A14, D64, D65, the Account section, the "backed up" wording): decided on
+  2026-12-21. The owner is arranging the domain for Resend.
 - PROMPT 018 decisions (D58, D59, rule choices, design differences): approved by the owner on
   2026-12-18 and by the reviewer on 2026-12-19. The plan card's place: decided in D60.
 - PROMPT 017 decisions (D56, D57, design differences, deviations): approved on 2026-12-18.

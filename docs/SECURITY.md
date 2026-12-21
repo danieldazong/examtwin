@@ -94,7 +94,8 @@ open nothing else.
     holds the content; the service does not exist outside development builds.
 - Only `src/data/devContent.ts` may import `@dev-content` (ESLint, tested).
 - The bundle proof (docs/TESTING.md) shows the content is absent without the variable.
-- Still to come in M11 (release hardening): run the bundle proof against the real EAS production
+- Still to come in M11 (release hardening): make a release build fail if any `EXPO_PUBLIC_` value looks
+  like a server key (D65); run the bundle proof against the real EAS production
   build artifact, check the EAS profiles and CI environment never set `EXPO_PUBLIC_DEV_CONTENT`,
   and confirm Settings > Developer is absent in the release build on a device.
 - Access: the Exams list, the Intro and the paywall placeholder only ask the access policy

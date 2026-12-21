@@ -71,12 +71,14 @@ M7 content notes (owner, PROMPT 016 review):
 | 021    | Sync and restore (D61 to D63), signing in on another phone, signing out, the carried outbox revision number |
 | 022    | Account deletion, Report a problem and the M6 phone check                                                   |
 
-PROMPT 019 is merged (662aa20). PROMPT 020 is built and waits for review.
+PROMPT 019 is merged (662aa20) and PROMPT 020 too (a7c726a). PROMPT 020.1 fixes the Diagnostics
+database failure before PROMPT 021 starts.
 
 Carried into PROMPT 021 (mandatory): outbox rows get a revision number, and `markSent` only succeeds
 when the revision matches, so an unsent newer change is never marked as sent.
 
-Sign in with Apple and Google are in M8 (A13). Resend replaces the default auth emails in M11 (A14).
+Sign in with Apple and Google are in M8 (A13). Resend replaces the default auth emails now, not in M11
+(A14, changed on 2026-12-21).
 
 "Today's plan" (F13, the daily study goal on Home) is M5. Maestro end-to-end tests moved from M4 to
 M10 (owner decision, 2026-12-17); M4 closes with a full-journey Jest test.

@@ -1143,6 +1143,9 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - Date: 2026-12-19. Status: Approved (owner, PROMPT 019).
 - Decision: Development uses Supabase's built-in email sender. Resend replaces it before the beta
   (M11).
+- Change (owner, 2026-12-21): Resend is set up now, not in M11. Free Supabase projects created since
+  3 June 2026 cannot change the email templates with the built-in sender, and it sends only to team
+  members, 2 emails an hour. The owner is arranging the domain; the email smoke test waits for it.
 
 ## A15. The Supabase CLI is a development dependency
 
@@ -1203,7 +1206,7 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## D64. How the sign-in session is stored on the phone
 
-- Date: 2026-12-19. Status: Built in PROMPT 020 from its specification; details for the review.
+- Date: 2026-12-19. Status: Approved (owner, 2026-12-21); built in PROMPT 020.
 - Decision: The session is encrypted with AES-256 (CTR mode) and kept in AsyncStorage. Its random
   256-bit key is made once by `expo-crypto` and kept in SecureStore, readable after the first unlock
   and on this phone only. Every write uses a new random starting value (IV), stored next to the data.
@@ -1215,15 +1218,16 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## D65. The app refuses a server key
 
-- Date: 2026-12-19. Status: Built in PROMPT 020 from its specification; details for the review.
+- Date: 2026-12-19. Status: Approved (owner, 2026-12-21); built in PROMPT 020.
 - Decision: If the configured key is a secret key (`sb_secret_`), an older token whose role is anything
   but `anon`, or a token whose role cannot be read, the backend stays off and Diagnostics shows
   "Server key detected: remove it". A missing address or key also turns it off, and the app works fully
   offline. The address must start with `https://`.
 - Reason: A server key skips Row Level Security. The check stops its use, but a key that was in `.env`
   while the app was bundled is already in that bundle: replace it in the dashboard as well.
+- M11 (owner, 2026-12-21): a release build must fail if any `EXPO_PUBLIC_` value looks like a server key.
 
-## PROMPT 020 choices and design differences (for the review)
+## PROMPT 020 choices and design differences (approved with PROMPT 020)
 
 - /design has no account screen and no text field. Settings gets an Account section in the existing
   row style, and a new field (`AccountField`) uses the existing tokens. While an email is being added,
@@ -1235,4 +1239,5 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   new guest. Study data on the phone is not touched.
 - The server gives the same answer for a wrong code and an expired one. The app says "expired" when the
   code is more than an hour old by the phone's clock, and "not right" otherwise.
-- "Your progress is backed up" is the approved wording, but study data is first sent in PROMPT 021.
+- "Your progress is backed up" is the approved wording, but study data is first sent in PROMPT 021. Kept
+  (owner, 2026-12-21): nothing ships to users before that.

@@ -65,8 +65,8 @@ Rules:
 **Known limit (Supabase documentation, December 2026):** a free project created since 3 June 2026 cannot
 change these templates while it uses Supabase's built-in email sender. The default email may then hold a
 link and no code, and the app has no use for a link. The built-in sender also sends only to members of
-the project's organization, at most 2 emails an hour. A custom SMTP sender (for example Resend, planned
-for M11 in A14) removes both limits.
+the project's organization, at most 2 emails an hour. A custom SMTP sender removes both limits:
+Resend is being set up now (A14, changed on 2026-12-21).
 
 On the PC, `.env` holds `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. After changing
 it, restart Metro with `npx expo start --clear`. Without them the app works with no backend.
