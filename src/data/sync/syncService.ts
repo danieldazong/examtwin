@@ -8,6 +8,9 @@ import {
   type FailedChange,
   type OutboxFailureGroup,
 } from '../repositories/outboxRepository';
+import type { LocalProgress } from '../repositories/userDataRepository';
+import { download } from './download';
+import type { DownloadState, DownloadStore } from './downloadStore';
 import {
   ATTEMPT_COLUMNS,
   attemptRowOf,
@@ -26,9 +29,10 @@ import {
 import type { ApplyOutcome, OutboxEvent, SendableEvent, SentRef, SyncStore } from './syncStore';
 
 /*
- * Sends the outbox to the server (PROMPT 021, D4, D61, D62). One run at a time, oldest first, on app
- * start, when the app comes to the foreground and 5 seconds after the last local save. Nothing here
- * ever blocks the app: without a connection the events simply wait.
+ * Sends the outbox to the server (PROMPT 021, D4, D61, D62) and then downloads what changed there
+ * (PROMPT 022, D72). One run at a time, oldest first, on app start, when the app comes to the foreground
+ * and 5 seconds after the last local save. Nothing here ever blocks the app: without a connection the
+ * events simply wait.
  */
 
 export const SAVE_DEBOUNCE_MS = 5_000;
@@ -70,10 +74,24 @@ export interface SyncService {
   /** Calls back whenever the status may have changed; returns the function that stops it. */
   subscribe(listener: () => void): () => void;
   diagnostics(): BackupDiagnostics;
+  /** When and how much was downloaded last (Diagnostics). Counts and times only. */
+  downloadDiagnostics(): DownloadState;
+  /**
+   * After signing in (PROMPT 022): downloads everything now and says how it went. If it fails, the sync
+   * goes on trying by itself, and this may be called again. `onRows`: the rows received so far.
+   */
+  restore(onRows: (rows: number) => void): Promise<RestoreResult>;
+  /** Calls back after a download that changed something on this phone. */
+  onDownloaded(listener: () => void): () => void;
 }
+
+export type RestoreResult =
+  | { readonly ok: true; readonly progress: LocalProgress }
+  | { readonly ok: false; readonly problem: Problem };
 
 export interface SyncServiceDeps {
   readonly store: SyncStore;
+  readonly downloads: DownloadStore;
   readonly account: Pick<AccountService, 'getState' | 'serverPort' | 'profileSaveFailed'>;
   readonly appState: AppStateSource;
   readonly clock: Clock;
@@ -99,6 +117,13 @@ interface Prepared {
   readonly row: ServerRow;
 }
 
+/** The account to work for. `changed`: the outbox was changed for it and must be read again. */
+interface Link {
+  readonly port: ServerPort;
+  readonly changed: boolean;
+}
+
+const NO_DOWNLOADS: DownloadState = { lastFullAt: null, lastIncrementalAt: null, tables: [] };
 const NONE: BackupStatus = { kind: 'none' };
 const EMPTY: BackupDiagnostics = {
   pending: 0,
@@ -136,17 +161,27 @@ export function groupEvents(events: readonly SendableEvent[]): SendableEvent[][]
 }
 
 export function createSyncService(deps: SyncServiceDeps): SyncService {
-  const { store, account, appState, clock, fieldId } = deps;
+  const { store, downloads, account, appState, clock, fieldId } = deps;
   const schedule = deps.schedule ?? scheduleTimer;
   const listeners = new Set<() => void>();
+  const downloadListeners = new Set<() => void>();
 
   /** The current start(); a stopped one never touches the database again. */
   let session: { stopped: boolean; readonly stop: () => void } | null = null;
   let running = false;
   let again = false;
+  /** Something may have changed on the server, so the next run downloads. */
+  let downloadDue = false;
+  /** The user is waiting for this run. */
+  let hurry = false;
+  let onRows: (rows: number) => void = () => undefined;
+  /** Called when no run is going on any more. */
+  let waiters: (() => void)[] = [];
   let failures = 0;
   let retryAt = 0;
   let problem: Problem | null = null;
+  /** The account whose profile was looked at since the start, before the first full download. */
+  let metProfileOf: string | null = null;
   let status: BackupStatus | null = null;
   let cancelDebounce = () => undefined as void;
   let cancelRetry = () => undefined as void;
@@ -305,6 +340,59 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     return profile === null ? 'unusable' : store.applyProfile(ref, profile, fieldId, now);
   }
 
+  /**
+   * The signed-in account, once the data on this phone is known to be its own (PROMPT 022). Before
+   * anything was ever downloaded, the server's profile is looked at first, so that a choice made after
+   * a reset counts as the newer one.
+   */
+  async function connect(own: { readonly stopped: boolean }): Promise<Link | Outcome> {
+    const port = await account.serverPort(hurry);
+    if (own.stopped) return 'stopped';
+    if (port === null) return account.profileSaveFailed() ? 'server' : 'connection';
+    const claimed = downloads.claim(port.userId, account.getState().kind !== 'email', clock());
+    if (claimed) metProfileOf = null;
+    if (metProfileOf === port.userId || downloads.wasDownloaded())
+      return { port, changed: claimed };
+    const answer = await port.read('profiles', PROFILE_COLUMNS, [port.userId]);
+    if (own.stopped) return 'stopped';
+    if (!answer.ok) return answer.kind === 'refused' ? 'server' : PROBLEMS[answer.kind];
+    const copy = parseServerProfile(answer.rows[0]);
+    if (copy !== null) downloads.meetProfile(copy, fieldId, clock());
+    metProfileOf = port.userId;
+    return { port, changed: true };
+  }
+
+  /** Sends what is due, then downloads if the app was opened, something was sent, or it never has. */
+  async function work(own: { readonly stopped: boolean }): Promise<Outcome> {
+    const sent = await drain(own);
+    if (sent !== 'done') return sent;
+    if (!downloadDue && downloads.isComplete()) return 'done';
+    const link = await connect(own);
+    if (typeof link === 'string') return link;
+    // What is asked for from here on needs another download.
+    downloadDue = false;
+    const result = await download({
+      port: link.port,
+      store: downloads,
+      fieldId,
+      clock,
+      own,
+      onRows: (rows) => onRows(rows),
+    }).catch((error: unknown) => {
+      downloadDue = true;
+      throw error;
+    });
+    if (result.kind === 'stopped') return 'stopped';
+    if (result.kind === 'failed') {
+      downloadDue = true;
+      const { kind } = result.answer;
+      return kind === 'refused' ? 'server' : PROBLEMS[kind];
+    }
+    if (result.changed > 0) for (const listener of [...downloadListeners]) listener();
+    // Two phones made the same card: one of them is now waiting to be removed on the server.
+    return drain(own);
+  }
+
   /** Sends everything that is due. Asks for the account only when there is something to send. */
   async function drain(own: { readonly stopped: boolean }): Promise<Outcome> {
     store.queueFirstProfile(clock());
@@ -313,12 +401,16 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       for (const ref of invalid) store.markRefused(ref, 'bad_payload', clock());
       if (events.length === 0 && invalid.length === 0) return 'done';
       if (events.length === 0) continue;
-      const port = await account.serverPort();
-      if (own.stopped) return 'stopped';
-      if (port === null) return account.profileSaveFailed() ? 'server' : 'connection';
+      const link = await connect(own);
+      if (typeof link === 'string') return link;
+      if (link.changed) {
+        store.queueFirstProfile(clock());
+        continue;
+      }
       for (const group of groupEvents(events)) {
-        const outcome = await sendGroup(port, group, own);
+        const outcome = await sendGroup(link.port, group, own);
         if (outcome !== 'done') return outcome;
+        downloadDue = true;
         failures = 0;
         problem = null;
         changed();
@@ -341,7 +433,10 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
   function run(force: boolean): void {
     const own = session;
     if (own === null) return;
-    if (force) revive('due');
+    if (force) {
+      downloadDue = true;
+      revive('due');
+    }
     if (running) {
       again = true;
       return;
@@ -354,15 +449,17 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       return;
     }
     running = true;
-    void drain(own)
+    void work(own)
       .catch((): Outcome => 'storage')
       .then((outcome) => {
         running = false;
+        hurry = false;
         const rerun = again;
         again = false;
         if (own.stopped) {
           // Started again while the old run was still waiting for an answer.
           if (session !== null) run(false);
+          settle();
           return;
         }
         if (outcome === 'done' || outcome === 'stopped') {
@@ -377,7 +474,15 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
         changed();
         if (rerun) run(false);
         else planRetry();
+        settle();
       });
+  }
+
+  function settle(): void {
+    if (running) return;
+    const waiting = waiters;
+    waiters = [];
+    for (const done of waiting) done();
   }
 
   /** One timer for the next try: after a failed run, or when a refused event may be tried again. */
@@ -426,30 +531,68 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     session?.stop();
   }
 
+  function start(): () => void {
+    if (session !== null || account.getState().kind === 'off') return stop;
+    const stopSaved = store.onSaved(onSaved);
+    const stopAppState = appState.subscribe((active) => {
+      if (active) run(true);
+      else cancelRetry();
+    });
+    const own = {
+      stopped: false,
+      stop() {
+        own.stopped = true;
+        session = null;
+        metProfileOf = null;
+        stopSaved();
+        stopAppState();
+        cancelDebounce();
+        cancelRetry();
+      },
+    };
+    session = own;
+    if (appState.isActive()) run(true);
+    return stop;
+  }
+
   return {
-    start() {
-      if (session !== null || account.getState().kind === 'off') return stop;
-      const stopSaved = store.onSaved(onSaved);
-      const stopAppState = appState.subscribe((active) => {
-        if (active) run(true);
-        else cancelRetry();
-      });
-      const own = {
-        stopped: false,
-        stop() {
-          own.stopped = true;
-          session = null;
-          stopSaved();
-          stopAppState();
-          cancelDebounce();
-          cancelRetry();
-        },
-      };
-      session = own;
-      if (appState.isActive()) run(true);
-      return stop;
-    },
+    start,
     stop,
+
+    async restore(rows) {
+      onRows = rows;
+      try {
+        // Waits out a run of before, whose answers are not used any more.
+        if (running) await new Promise<void>((done) => waiters.push(done));
+        hurry = true;
+        retryAt = 0;
+        problem = null;
+        if (session === null) start();
+        if (!running) run(true);
+        if (running) await new Promise<void>((done) => waiters.push(done));
+        if (downloads.wasDownloaded()) return { ok: true, progress: downloads.progress() };
+      } catch {
+        return { ok: false, problem: 'storage' };
+      } finally {
+        onRows = () => undefined;
+      }
+      return { ok: false, problem: problem ?? 'connection' };
+    },
+
+    onDownloaded(listener) {
+      downloadListeners.add(listener);
+      return () => {
+        downloadListeners.delete(listener);
+      };
+    },
+
+    downloadDiagnostics() {
+      try {
+        return downloads.state();
+      } catch {
+        return NO_DOWNLOADS;
+      }
+    },
 
     retryFailed() {
       if (session === null) return;

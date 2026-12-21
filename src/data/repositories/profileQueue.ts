@@ -1,7 +1,7 @@
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 
 import type { AppDatabase } from '../db/database';
-import { syncProfile, userExams } from '../db/schema';
+import { outbox, syncProfile, userExams } from '../db/schema';
 import { createOutboxRepository, OUTBOX_EVENT_VERSION } from './outboxRepository';
 
 /*
@@ -35,6 +35,16 @@ export function currentProfile(db: AppDatabase): LocalProfile | null {
 export function profileRevision(db: AppDatabase): number | null {
   const row = db.select({ revision: syncProfile.revision }).from(syncProfile).get();
   return row?.revision ?? null;
+}
+
+/** True while a choice made on this phone has not reached the server. */
+export function isProfileWaiting(db: AppDatabase): boolean {
+  const waiting = db
+    .select({ id: outbox.id })
+    .from(outbox)
+    .where(and(eq(outbox.dedupeKey, PROFILE_DEDUPE_KEY), ne(outbox.status, 'sent')))
+    .get();
+  return waiting !== undefined;
 }
 
 export function setProfileRevision(db: AppDatabase, revision: number): void {

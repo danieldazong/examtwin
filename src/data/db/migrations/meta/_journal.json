@@ -57,6 +57,13 @@
       "when": 1797856760810,
       "tag": "0007_failed_rounds",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797879447924,
+      "tag": "0008_downloads",
+      "breakpoints": true
     }
   ]
 }

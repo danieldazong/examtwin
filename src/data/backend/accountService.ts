@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Clock } from '@/lib/clock';
 import { maskEmail } from '@/lib/maskEmail';
 
-import { emailErrorCode, type EmailErrorCode } from './authErrors';
+import { emailErrorCode, signInCodeError, type EmailErrorCode } from './authErrors';
 import { createBackendClient, SESSION_STORAGE_KEY } from './client';
 import type { BackendConfig, BackendOffReason } from './config';
 import { createServerPort, type ServerPort } from './serverPort';
@@ -72,14 +72,30 @@ export interface AccountService {
   /** Sends a 6-digit code to this address, to link it to the current account (D3). */
   sendEmailCode(email: string): Promise<EmailStepResult>;
   verifyEmailCode(email: string, code: string): Promise<EmailStepResult>;
+  /**
+   * Sends a 6-digit code to sign in to an account that exists already (PROMPT 022). It never says
+   * whether there is one: for an address without an account the answer is the same.
+   */
+  sendSignInCode(email: string): Promise<EmailStepResult>;
+  /**
+   * Signs in with that code. The new session replaces the one on this phone, so the caller must have
+   * stopped the sync first. A refused code changes nothing.
+   */
+  verifySignInCode(email: string, code: string): Promise<EmailStepResult>;
+  /**
+   * Ends the session on this phone, also without a connection. A new guest account follows when the
+   * service is started again. False when the phone could not remove the session.
+   */
+  signOut(): Promise<boolean>;
   /** When another code may be asked for (epoch ms), or null when it may be now. */
   resendAllowedAt(): number | null;
   diagnostics(): Promise<BackendDiagnostics>;
   /**
    * What the sync may ask the server as the signed-in user (PROMPT 021), once there is a session and a
    * profile row; tries to get them first. Null without a backend, or when that did not work yet.
+   * `hurry`: the user is waiting, so it does not wait for the next automatic try.
    */
-  serverPort(): Promise<ServerPort | null>;
+  serverPort(hurry?: boolean): Promise<ServerPort | null>;
 }
 
 /** The server accepts one code request per minute. */
@@ -129,6 +145,12 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
 
   function setState(next: AccountState): void {
     if (JSON.stringify(next) === JSON.stringify(state)) return;
+    const before = signedIn()?.userId ?? null;
+    if (before !== null && 'userId' in next && next.userId !== before) {
+      // Another account: its profile row was not looked at yet.
+      profileReady = false;
+      profileFailed = false;
+    }
     state = next;
     notify();
   }
@@ -260,6 +282,68 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     return connecting;
   }
 
+  /** One request for a code: checks the address and the waiting time, and has a session first. */
+  async function requestCode(
+    rawEmail: string,
+    send: (client: SupabaseClient, email: string) => Promise<EmailErrorCode | null>,
+  ): Promise<EmailStepResult> {
+    if (config.kind === 'off') return { ok: false, code: 'off' };
+    const email = normaliseEmail(rawEmail);
+    if (!emailSchema.safeParse(email).success) return { ok: false, code: 'invalid_email' };
+    if (resendAt !== null && clock() < resendAt) return { ok: false, code: 'cooldown' };
+    // The user is waiting, so this does not wait for the next automatic try.
+    if (signedIn() === null) await connect();
+    if (signedIn() === null) return { ok: false, code: 'offline' };
+    try {
+      const code = await send(getClient(config), email);
+      if (code !== null) {
+        if (code === 'too_many') resendAt = clock() + RESEND_COOLDOWN_MS;
+        return { ok: false, code };
+      }
+      codeSentAt = clock();
+      resendAt = codeSentAt + RESEND_COOLDOWN_MS;
+      return { ok: true };
+    } catch {
+      return { ok: false, code: 'unknown' };
+    }
+  }
+
+  /** One try of a code. The email it was sent to is only used for this request. */
+  async function checkCode(
+    rawEmail: string,
+    rawCode: string,
+    type: 'email_change' | 'email',
+  ): Promise<EmailStepResult> {
+    if (config.kind === 'off') return { ok: false, code: 'off' };
+    const token = rawCode.trim();
+    if (!codeSchema.safeParse(token).success) return { ok: false, code: 'wrong_code' };
+    if (signedIn() === null) return { ok: false, code: 'unknown' };
+    // An attempt still running could otherwise put the old account back.
+    if (connecting !== null) await connecting;
+    try {
+      const { auth } = getClient(config);
+      const { data, error } = await auth.verifyOtp({
+        email: normaliseEmail(rawEmail),
+        token,
+        type,
+      });
+      if (error !== null) {
+        const reason = emailErrorCode(error);
+        const old = codeSentAt !== null && clock() - codeSentAt >= CODE_LIFETIME_MS;
+        return { ok: false, code: reason === 'wrong_code' && old ? 'expired_code' : reason };
+      }
+      if (data.user === null) return { ok: false, code: 'unknown' };
+      setState(stateOf(data.user));
+      resendAt = null;
+      codeSentAt = null;
+      // Gets a token that no longer says "anonymous". If it fails, the next refresh does it.
+      if (type === 'email_change') await auth.refreshSession().catch(ignore);
+      return { ok: true };
+    } catch {
+      return { ok: false, code: 'unknown' };
+    }
+  }
+
   return {
     getState: () => state,
 
@@ -288,65 +372,52 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       };
     },
 
-    async sendEmailCode(rawEmail) {
-      if (config.kind === 'off') return { ok: false, code: 'off' };
-      const email = normaliseEmail(rawEmail);
-      if (!emailSchema.safeParse(email).success) return { ok: false, code: 'invalid_email' };
-      if (resendAt !== null && clock() < resendAt) return { ok: false, code: 'cooldown' };
-      // The user is waiting, so this does not wait for the next automatic try.
-      if (signedIn() === null) await connect();
-      if (signedIn() === null) return { ok: false, code: 'offline' };
-      try {
-        const { data, error } = await getClient(config).auth.updateUser({ email });
-        if (error !== null) {
-          const code = emailErrorCode(error);
-          if (code === 'too_many') resendAt = clock() + RESEND_COOLDOWN_MS;
-          return { ok: false, code };
-        }
-        codeSentAt = clock();
-        resendAt = codeSentAt + RESEND_COOLDOWN_MS;
+    sendEmailCode: (rawEmail) =>
+      requestCode(rawEmail, async ({ auth }, email) => {
+        const { data, error } = await auth.updateUser({ email });
+        if (error !== null) return emailErrorCode(error);
         setState(stateOf(data.user));
-        return { ok: true };
-      } catch {
-        return { ok: false, code: 'unknown' };
-      }
-    },
+        return null;
+      }),
 
-    async verifyEmailCode(rawEmail, rawCode) {
-      if (config.kind === 'off') return { ok: false, code: 'off' };
-      const code = rawCode.trim();
-      if (!codeSchema.safeParse(code).success) return { ok: false, code: 'wrong_code' };
-      if (signedIn() === null) return { ok: false, code: 'unknown' };
+    verifyEmailCode: (email, code) => checkCode(email, code, 'email_change'),
+
+    sendSignInCode: (rawEmail) =>
+      requestCode(rawEmail, async ({ auth }, email) => {
+        const { error } = await auth.signInWithOtp({ email, options: { shouldCreateUser: false } });
+        return error === null ? null : signInCodeError(error);
+      }),
+
+    verifySignInCode: (email, code) => checkCode(email, code, 'email'),
+
+    async signOut() {
+      if (config.kind === 'off') return false;
+      if (connecting !== null) await connecting;
       try {
-        const { auth } = getClient(config);
-        const { data, error } = await auth.verifyOtp({
-          email: normaliseEmail(rawEmail),
-          token: code,
-          type: 'email_change',
-        });
-        if (error !== null) {
-          const reason = emailErrorCode(error);
-          const old = codeSentAt !== null && clock() - codeSentAt >= CODE_LIFETIME_MS;
-          return { ok: false, code: reason === 'wrong_code' && old ? 'expired_code' : reason };
-        }
-        if (data.user === null) return { ok: false, code: 'unknown' };
-        setState(stateOf(data.user));
-        resendAt = null;
-        codeSentAt = null;
-        // Gets a token that no longer says "anonymous". If it fails, the next refresh does it.
-        await auth.refreshSession().catch(ignore);
-        return { ok: true };
+        await storage.prepare();
+        // The session leaves the phone first; the server is then told, if there is a connection.
+        await getClient(config).auth.signOut({ scope: 'local' });
+        if ((await storage.getItem(SESSION_STORAGE_KEY)) !== null) return false;
       } catch {
-        return { ok: false, code: 'unknown' };
+        return false;
       }
+      profileReady = false;
+      profileFailed = false;
+      failures = 0;
+      retryAt = 0;
+      resendAt = null;
+      codeSentAt = null;
+      setState({ kind: 'signed_out' });
+      return true;
     },
 
     resendAllowedAt: () => (resendAt !== null && clock() < resendAt ? resendAt : null),
 
-    async serverPort() {
+    async serverPort(hurry = false) {
       if (config.kind === 'off') return null;
       if (connecting !== null) await connecting;
-      else if ((signedIn() === null || !profileReady) && clock() >= retryAt) await connect();
+      const missing = signedIn() === null || !profileReady;
+      if (missing && (hurry || clock() >= retryAt)) await connect();
       const user = signedIn();
       return user !== null && profileReady
         ? createServerPort(getClient(config), user.userId)

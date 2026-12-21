@@ -20,6 +20,7 @@ import {
 } from '../services/attemptResult';
 import { createContentRepository } from './contentRepository';
 import { chunk, DATABASE_ERROR_MESSAGE, failure, isEpochMs, type Failure } from './shared';
+import { withContent } from './storedSession';
 
 export type AttemptMode = (typeof ATTEMPT_MODES)[number];
 
@@ -255,9 +256,10 @@ export interface ScoredSimulation {
   readonly result: ProgressResult | null;
   /**
    * Positions of the unscored (pretest) questions. Used only to leave them out of mastery
-   * counts; never returned to the screens.
+   * counts; never returned to the screens. Null for a downloaded simulation whose form is not on
+   * this phone: nobody here can tell which ones they are (PROMPT 022).
    */
-  readonly unscoredPositions: ReadonlySet<number>;
+  readonly unscoredPositions: ReadonlySet<number> | null;
 }
 
 export const MAX_LIST_LIMIT = 100;
@@ -318,6 +320,9 @@ function rowValues(
     resultJson: options.result == null ? null : JSON.stringify(options.result),
   };
 }
+
+/** What the query of listScoredSimulations answers when the form of a downloaded one is not here. */
+const FORM_MISSING = 'form_missing';
 
 /** Unscored positions as SQLite returns them: a JSON array of whole numbers above 0. */
 function parseUnscoredPositions(json: unknown): ReadonlySet<number> | null {
@@ -484,11 +489,12 @@ export function createAttemptRepository(deps: { readonly db: AppDatabase }): Att
         `${loaded.missing.length} question(s) of form "${form.form.id}" are not installed`,
       );
     }
+    const questionsById = new Map(loaded.questions.map((q) => [q.id, q] as const));
     const restored = restoreSession({
-      stored: row.sessionJson,
+      stored: withContent(row.sessionJson, form.form, questionsById),
       form: form.form,
       examConfig: options.examConfig,
-      questionsById: new Map(loaded.questions.map((q) => [q.id, q] as const)),
+      questionsById,
       now: options.now,
     });
     if (!restored.ok) {
@@ -654,10 +660,16 @@ export function createAttemptRepository(deps: { readonly db: AppDatabase }): Att
           scorePct: attempts.scorePct,
           resultJson: attempts.resultJson,
           // The unscored positions, read inside SQLite so the session JSON (with its option text)
-          // is never parsed in JavaScript (2g). A session without an items array gives null.
+          // is never parsed in JavaScript (2g). A session without an items array gives null. A
+          // downloaded one has no options and does not know them: its form does (PROMPT 022).
           unscored: sql<
             string | null
-          >`CASE WHEN json_type(${attempts.sessionJson}, '$.items') = 'array'
+          >`CASE WHEN json_array_length(${attempts.sessionJson}, '$.items[0].options') = 0
+            THEN CASE WHEN EXISTS (SELECT 1 FROM exam_forms WHERE exam_forms.id = attempts.form_id)
+              THEN (SELECT json_group_array(form_item.position) FROM exam_form_items AS form_item
+                    WHERE form_item.form_id = attempts.form_id AND form_item.is_pretest = 1)
+              ELSE ${FORM_MISSING} END
+            WHEN json_type(${attempts.sessionJson}, '$.items') = 'array'
             THEN (SELECT json_group_array(json_extract(item.value, '$.position'))
                   FROM json_each(${attempts.sessionJson}, '$.items') AS item
                   WHERE json_extract(item.value, '$.isPretest') = 1)
@@ -683,10 +695,11 @@ export function createAttemptRepository(deps: { readonly db: AppDatabase }): Att
       const simulations: ScoredSimulation[] = [];
       for (const row of rows) {
         const result = parseProgressResult(row.resultJson ?? null);
-        const unscoredPositions = parseUnscoredPositions(row.unscored);
+        const formMissing = row.unscored === FORM_MISSING;
+        const unscoredPositions = formMissing ? null : parseUnscoredPositions(row.unscored);
         if (
           result === undefined ||
-          unscoredPositions === null ||
+          (unscoredPositions === null && !formMissing) ||
           !isEpochMs(row.submittedAt) ||
           typeof row.scorePct !== 'number'
         ) {

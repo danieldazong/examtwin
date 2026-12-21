@@ -17,6 +17,7 @@ import { createExamSessionService, type ExamSessionService } from './services/ex
 import { createFlashcardService, type FlashcardService } from './services/flashcardService';
 import { createPracticeService, type PracticeService } from './services/practiceService';
 import { createProgressService, type ProgressService } from './services/progressService';
+import { createDownloadStore, type DownloadStore } from './sync/downloadStore';
 import { createSaveListeners, withSaveListener } from './sync/saveListeners';
 import { createSyncStore, type SyncStore } from './sync/syncStore';
 
@@ -60,6 +61,8 @@ export interface AppData {
   readonly devContent: DevContentService | null;
   /** The sync's side of this database (PROMPT 021). Only the sync service uses it. */
   readonly syncStore: SyncStore;
+  /** The download's side of it (PROMPT 022). Only the sync and the account switch use it. */
+  readonly downloadStore: DownloadStore;
 }
 
 /** AppData plus the way to close its database connection. */
@@ -133,6 +136,12 @@ export function createAppData(plainDb: AppDatabase, deps: AppDataDeps): AppData 
       getExamConfig: deps.getExamConfig,
       sessions,
       saves,
+      appVersion: deps.appVersion ?? 'unknown',
+    }),
+    downloadStore: createDownloadStore({
+      db: plainDb,
+      newId: deps.newId,
+      getExamConfig: deps.getExamConfig,
       appVersion: deps.appVersion ?? 'unknown',
     }),
   };

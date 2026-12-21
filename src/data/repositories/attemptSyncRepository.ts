@@ -1,11 +1,18 @@
 import { and, eq } from 'drizzle-orm';
 
-import { storedSessionSchema, type ExamSession } from '@/engine';
+import {
+  MS_PER_MINUTE,
+  SESSION_SCHEMA_VERSION,
+  storedSessionSchema,
+  type ExamSession,
+} from '@/engine';
+
+import { examConfigSchema } from '@/config/schemas/examConfig';
 
 import type { AppDatabase } from '../db/database';
 import { attempts, examForms } from '../db/schema';
 import { parseStoredResult, type AttemptResult } from '../services/attemptResult';
-import { parseJson } from './shared';
+import { needsContent, readStoredSession } from './storedSession';
 
 /*
  * What the sync reads and writes of a simulation attempt (PROMPT 021). The session is read as it was
@@ -25,6 +32,7 @@ export interface AttemptForSync {
 
 /** A finished attempt as the server holds it, checked and with times in epoch ms. */
 export interface AttemptCopy {
+  readonly id: string;
   readonly exam_id: string;
   readonly form_id: string;
   readonly status: 'submitted' | 'expired_submitted' | 'abandoned';
@@ -51,6 +59,65 @@ export interface AttemptSyncRepository {
    * nothing is written, when the copy does not fit the local attempt.
    */
   applyServerCopy(id: string, copy: AttemptCopy, now: number): boolean;
+  /**
+   * PROMPT 022: saves a downloaded attempt. One that is already here is replaced only by a higher
+   * revision. A new one is kept even when its content is not on this phone (storedSession.ts).
+   */
+  saveServerCopy(copy: AttemptCopy, now: number): 'saved' | 'unchanged' | 'unusable';
+}
+
+/** A submitted attempt has its time; an abandoned one has neither a time nor a result. */
+function endFits(copy: AttemptCopy): boolean {
+  return copy.status === 'abandoned'
+    ? copy.submitted_at === null && copy.result === null
+    : copy.submitted_at !== null;
+}
+
+const answersOf = (copy: AttemptCopy) =>
+  copy.answers.map(({ selectedIndex, flagged, answeredAt }) => ({
+    selectedIndex,
+    flagged,
+    answeredAt,
+  }));
+
+/**
+ * A session for an attempt this phone has never had, or null when the copy does not fit together. When
+ * it would have ended comes from its result, or from the exam's time limit for one without a result.
+ */
+function sessionOfCopy(copy: AttemptCopy, examMinutes: number | null): ExamSession | null {
+  const { result } = copy;
+  const inOrder = copy.answers.every((answer, i) => answer.position === i + 1);
+  const resultFits =
+    result === null ||
+    (result.items.length === copy.answers.length &&
+      result.items.every((item, i) => {
+        const answer = copy.answers[i];
+        return (
+          item.questionId === answer?.questionId && item.selectedIndex === answer.selectedIndex
+        );
+      }));
+  if (!endFits(copy) || !inOrder || !resultFits) return null;
+  const limit =
+    result?.timeLimitMs ??
+    (examMinutes === null ? copy.ended_at - copy.started_at : examMinutes * MS_PER_MINUTE);
+  const checked = storedSessionSchema.safeParse({
+    schemaVersion: SESSION_SCHEMA_VERSION,
+    examId: copy.exam_id,
+    formId: copy.form_id,
+    startedAt: copy.started_at,
+    endsAt: copy.started_at + limit,
+    status: copy.status,
+    items: copy.answers.map(({ position, questionId }) => ({
+      position,
+      questionId,
+      isPretest: false,
+      options: [],
+    })),
+    answers: answersOf(copy),
+    submittedAt: copy.submitted_at,
+    abandonedAt: copy.status === 'abandoned' ? copy.ended_at : null,
+  });
+  return checked.success ? checked.data : null;
 }
 
 /** The local session with the server's answers and end, or null when they do not fit together. */
@@ -61,29 +128,25 @@ function sessionFromCopy(local: ExamSession, copy: AttemptCopy): ExamSession | n
     local.startedAt === copy.started_at &&
     local.items.length === copy.answers.length;
   if (!sameAttempt) return null;
+  const withoutOptions = needsContent(local);
   const answersFit = local.items.every((item, i) => {
     const answer = copy.answers[i];
     return (
       answer !== undefined &&
       answer.position === item.position &&
       answer.questionId === item.questionId &&
-      (answer.selectedIndex === null || answer.selectedIndex < item.options.length)
+      (answer.selectedIndex === null ||
+        withoutOptions ||
+        answer.selectedIndex < item.options.length)
     );
   });
   const abandoned = copy.status === 'abandoned';
-  // A submitted attempt always has its time and its result; an abandoned one has neither.
-  const endFits = abandoned
-    ? copy.submitted_at === null && copy.result === null
-    : copy.submitted_at !== null && copy.result !== null;
-  if (!answersFit || !endFits) return null;
+  // The local result is only replaced by another one, never removed.
+  if (!answersFit || !endFits(copy) || (!abandoned && copy.result === null)) return null;
   const session = {
     ...local,
     status: copy.status,
-    answers: copy.answers.map(({ selectedIndex, flagged, answeredAt }) => ({
-      selectedIndex,
-      flagged,
-      answeredAt,
-    })),
+    answers: answersOf(copy),
     submittedAt: copy.submitted_at,
     abandonedAt: abandoned ? copy.ended_at : null,
   };
@@ -93,17 +156,17 @@ function sessionFromCopy(local: ExamSession, copy: AttemptCopy): ExamSession | n
 
 export function createAttemptSyncRepository(deps: {
   readonly db: AppDatabase;
+  /** The (untrusted) exam configs, for the time limit of a downloaded attempt without a result. */
+  readonly getExamConfig?: (examId: string) => unknown;
 }): AttemptSyncRepository {
   const { db } = deps;
 
-  function readSession(sessionJson: string): ExamSession | null {
-    const json = parseJson(sessionJson);
-    if (!json.ok) return null;
-    const parsed = storedSessionSchema.safeParse(json.value);
-    return parsed.success ? parsed.data : null;
+  function minutesOf(examId: string): number | null {
+    const parsed = examConfigSchema.safeParse(deps.getExamConfig?.(examId));
+    return parsed.success ? parsed.data.minutes : null;
   }
 
-  return {
+  const repository: AttemptSyncRepository = {
     read(id) {
       const row = db
         .select({ attempt: attempts, number: examForms.number })
@@ -112,7 +175,7 @@ export function createAttemptSyncRepository(deps: {
         .where(and(eq(attempts.id, id), eq(attempts.mode, 'simulation')))
         .get();
       if (row === undefined) return null;
-      const session = readSession(row.attempt.sessionJson);
+      const session = readStoredSession(row.attempt.sessionJson);
       const result = parseStoredResult(row.attempt.resultJson);
       if (session === null || !result.ok) return null;
       return {
@@ -131,7 +194,7 @@ export function createAttemptSyncRepository(deps: {
         .from(attempts)
         .where(eq(attempts.id, id))
         .get();
-      const local = row === undefined ? null : readSession(row.sessionJson);
+      const local = row === undefined ? null : readStoredSession(row.sessionJson);
       const session = local === null ? null : sessionFromCopy(local, copy);
       if (session === null) return false;
       db.update(attempts)
@@ -150,5 +213,41 @@ export function createAttemptSyncRepository(deps: {
         .run();
       return true;
     },
+
+    saveServerCopy(copy, now) {
+      const existing = db
+        .select({ revision: attempts.revision })
+        .from(attempts)
+        .where(eq(attempts.id, copy.id))
+        .get();
+      if (existing !== undefined) {
+        if (copy.revision <= existing.revision) return 'unchanged';
+        return repository.applyServerCopy(copy.id, copy, now) ? 'saved' : 'unusable';
+      }
+      const session = sessionOfCopy(copy, minutesOf(copy.exam_id));
+      if (session === null) return 'unusable';
+      db.insert(attempts)
+        .values({
+          id: copy.id,
+          examId: session.examId,
+          formId: session.formId,
+          mode: 'simulation',
+          status: session.status,
+          startedAt: session.startedAt,
+          endsAt: session.endsAt,
+          submittedAt: session.submittedAt,
+          abandonedAt: session.abandonedAt,
+          scorePct: copy.result?.scoreTenths ?? null,
+          sessionJson: JSON.stringify(session),
+          schemaVersion: session.schemaVersion,
+          updatedAt: now,
+          currentPosition: copy.current_position,
+          resultJson: copy.result === null ? null : JSON.stringify(copy.result),
+          revision: copy.revision,
+        })
+        .run();
+      return 'saved';
+    },
   };
+  return repository;
 }

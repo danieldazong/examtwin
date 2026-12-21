@@ -1,0 +1,107 @@
+import type { AccountService, EmailStepResult } from '../backend/accountService';
+import type { LocalProgress } from '../repositories/userDataRepository';
+import type { DownloadStore } from './downloadStore';
+import type { RestoreResult, SyncService } from './syncService';
+
+/*
+ * Changing the account on this phone (PROMPT 022): signing in to an existing one and signing out. In both,
+ * the sync is stopped first, so nothing of one account can be sent to the other. The phone also stores
+ * whose data it holds: if the app is closed halfway, the sync finishes the job at the next start
+ * (DownloadStore.claim).
+ */
+
+/** What would be lost by signing in or out, as this phone knows it. Counts only. */
+export interface WhatIsAtStake {
+  /** Changes that have not reached the server, waiting or refused. */
+  readonly waiting: number;
+  /** A running simulation is only on this phone (D62). */
+  readonly simulationInProgress: boolean;
+}
+
+export interface AccountSwitch {
+  /** The progress on this phone, for the warning before it is replaced. */
+  progress(): LocalProgress;
+  atStake(): WhatIsAtStake;
+  /**
+   * Checks the code and signs in. When it is right, this phone's old data is cleared; content and app
+   * settings stay. A wrong code changes nothing. Then call restore.
+   */
+  signIn(email: string, code: string): Promise<EmailStepResult>;
+  /** Downloads the account's progress. It may be called again after a failure. */
+  restore(onRows: (rows: number) => void): Promise<RestoreResult>;
+  /**
+   * Clears this phone's data and ends the session. The caller then starts the app again, which makes a
+   * new guest account. False when it did not work: the user is still signed in and loses nothing
+   * that was backed up.
+   */
+  signOut(): Promise<boolean>;
+}
+
+export interface AccountSwitchDeps {
+  readonly account: Pick<AccountService, 'getState' | 'verifySignInCode' | 'signOut'>;
+  readonly sync: SyncService;
+  readonly downloads: DownloadStore;
+  readonly clock: () => number;
+}
+
+export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
+  const { account, sync, downloads, clock } = deps;
+
+  function userId(): string | null {
+    const state = account.getState();
+    return state.kind === 'guest' || state.kind === 'email' ? state.userId : null;
+  }
+
+  return {
+    progress: () => downloads.progress(),
+
+    atStake() {
+      const { pending, failed } = sync.diagnostics();
+      return {
+        waiting: pending + failed,
+        simulationInProgress: downloads.hasSimulationInProgress(),
+      };
+    },
+
+    async signIn(email, code) {
+      const before = userId();
+      sync.stop();
+      try {
+        // Written down before the session changes, so that this data can never pass for the new account's.
+        if (before !== null) downloads.claim(before, true, clock());
+      } catch {
+        sync.start();
+        return { ok: false, code: 'unknown' };
+      }
+      const result = await account.verifySignInCode(email, code);
+      const after = userId();
+      if (!result.ok || after === null) {
+        sync.start();
+        return result.ok ? { ok: false, code: 'unknown' } : result;
+      }
+      try {
+        if (after !== before) downloads.startOver(after);
+      } catch {
+        // The database refused. The sync clears the old data before it does anything else.
+      }
+      return { ok: true };
+    },
+
+    restore: (onRows) => sync.restore(onRows),
+
+    async signOut() {
+      sync.stop();
+      try {
+        // Before the session ends: a phone without a session must never still hold this data.
+        downloads.clear();
+      } catch {
+        sync.start();
+        return false;
+      }
+      if (await account.signOut()) return true;
+      // Still signed in: the sync downloads everything again.
+      sync.start();
+      return false;
+    },
+  };
+}

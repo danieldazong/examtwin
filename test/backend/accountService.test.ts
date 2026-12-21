@@ -24,6 +24,8 @@ import { memoryPhone } from './memoryStores';
 const SIGNUP = 'POST /auth/v1/signup';
 const UPDATE_USER = 'PUT /auth/v1/user';
 const VERIFY = 'POST /auth/v1/verify';
+const OTP = 'POST /auth/v1/otp';
+const LOGOUT = 'POST /auth/v1/logout';
 const READ_PROFILE = 'GET /rest/v1/profiles';
 const WRITE_PROFILE = 'POST /rest/v1/profiles';
 
@@ -515,6 +517,176 @@ describe('saving progress with an email', () => {
     server.setOffline(false);
     expect(await account.sendEmailCode('dana@example.com')).toEqual({ ok: true });
     expect(account.getState().kind).toBe('guest');
+  });
+});
+
+describe('signing in to an existing account (PROMPT 022)', () => {
+  const EMAIL = 'dana@example.com';
+
+  it('sends a code without ever making an account, and signs in with it', async () => {
+    const { account, server } = setUp();
+    const theirs = server.addAccount(EMAIL);
+    await started(account);
+    expect(await account.sendSignInCode(' Dana@Example.com ')).toEqual({ ok: true });
+    expect(server.last(OTP)?.body).toMatchObject({ email: EMAIL, create_user: false });
+    // The guest stays the guest until the code is right.
+    expect(account.getState().kind).toBe('guest');
+
+    expect(await account.verifySignInCode(EMAIL, ' 123456 ')).toEqual({ ok: true });
+    expect(server.last(VERIFY)?.body).toMatchObject({
+      email: EMAIL,
+      token: '123456',
+      type: 'email',
+    });
+    expect(account.getState()).toEqual({
+      kind: 'email',
+      userId: theirs,
+      maskedEmail: 'd***@example.com',
+    });
+    expect(server.count(SIGNUP)).toBe(1);
+    // The profile row is looked at again for the new account.
+    expect((await account.serverPort())?.userId).toBe(theirs);
+  });
+
+  it('answers the same for an email with and without an account, the 60 seconds included', async () => {
+    const answers = [];
+    for (const known of [true, false]) {
+      const { account, server, now } = setUp();
+      if (known) server.addAccount(EMAIL);
+      await started(account);
+      const first = await account.sendSignInCode(EMAIL);
+      const wait = account.resendAllowedAt() === now() + RESEND_COOLDOWN_MS;
+      const second = await account.sendSignInCode(EMAIL);
+      const wrong = await account.verifySignInCode(EMAIL, '000000');
+      answers.push({ first, wait, second, wrong });
+      expect(server.count(OTP)).toBe(1);
+    }
+    expect(answers[0]).toEqual(answers[1]);
+    expect(answers[0]).toEqual({
+      first: { ok: true },
+      wait: true,
+      second: { ok: false, code: 'cooldown' },
+      wrong: { ok: false, code: 'wrong_code' },
+    });
+  });
+
+  it.each([
+    ['otp_disabled', 422],
+    ['user_not_found', 400],
+    ['signup_disabled', 422],
+    ['over_email_send_rate_limit', 429],
+    ['email_address_not_authorized', 400],
+    // Checked only when the email is sent, so only for an account.
+    ['email_address_invalid', 400],
+    ['unexpected_failure', 500],
+    ['something_new', 400],
+  ])(
+    'never shows the server error %s (%d): it could tell about the account',
+    async (code, status) => {
+      const { account, server } = setUp();
+      await started(account);
+      server.override(OTP, authError(status, code));
+      expect(await account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+      expect(account.resendAllowedAt()).not.toBeNull();
+    },
+  );
+
+  it.each([
+    ['validation_failed', 400, 'invalid_email'],
+    ['over_request_rate_limit', 429, 'too_many'],
+  ] as const)(
+    'shows %s (%d), which says nothing about the account',
+    async (code, status, shown) => {
+      const { account, server } = setUp();
+      await started(account);
+      server.override(OTP, authError(status, code));
+      expect(await account.sendSignInCode(EMAIL)).toEqual({ ok: false, code: shown });
+    },
+  );
+
+  it.each(['', 'dana', 'dana@example'])('refuses the address "%s" itself', async (email) => {
+    const { account, server } = setUp();
+    await started(account);
+    expect(await account.sendSignInCode(email)).toEqual({ ok: false, code: 'invalid_email' });
+    expect(server.count(OTP)).toBe(0);
+  });
+
+  it('reports no connection at both steps, and stays the guest', async () => {
+    const { account, server } = setUp();
+    server.addAccount(EMAIL);
+    await started(account);
+    server.setOffline(true);
+    const offline = { ok: false, code: 'offline' };
+    expect(await account.sendSignInCode(EMAIL)).toEqual(offline);
+    expect(account.resendAllowedAt()).toBeNull();
+    expect(await account.verifySignInCode(EMAIL, '123456')).toEqual(offline);
+    expect(account.getState().kind).toBe('guest');
+  });
+
+  it('tells a wrong code from an old one, and too many tries', async () => {
+    const { account, server, advance } = setUp();
+    server.addAccount(EMAIL);
+    await started(account);
+    await account.sendSignInCode(EMAIL);
+    const wrong = () => account.verifySignInCode(EMAIL, '000000');
+    expect(await wrong()).toEqual({ ok: false, code: 'wrong_code' });
+    advance(CODE_LIFETIME_MS);
+    expect(await wrong()).toEqual({ ok: false, code: 'expired_code' });
+    server.override(VERIFY, authError(429, 'over_request_rate_limit'));
+    expect(await wrong()).toEqual({ ok: false, code: 'too_many' });
+    expect(account.getState().kind).toBe('guest');
+  });
+
+  it.each(['', '12345', 'abcdef'])('refuses the code "%s" itself', async (code) => {
+    const { account, server } = setUp();
+    await started(account);
+    expect(await account.verifySignInCode(EMAIL, code)).toEqual({ ok: false, code: 'wrong_code' });
+    expect(server.count(VERIFY)).toBe(0);
+  });
+
+  it('is off without a backend', async () => {
+    const { account, server } = setUp({ config: { kind: 'off', reason: 'not_configured' } });
+    const off = { ok: false, code: 'off' };
+    expect(await account.sendSignInCode(EMAIL)).toEqual(off);
+    expect(await account.verifySignInCode(EMAIL, '123456')).toEqual(off);
+    expect(await account.signOut()).toBe(false);
+    expect(server.requests).toEqual([]);
+  });
+});
+
+describe('signing out (PROMPT 022)', () => {
+  const signedIn = async (setup: ReturnType<typeof setUp>) => {
+    setup.server.addAccount('dana@example.com');
+    const stop = await started(setup.account);
+    await setup.account.sendSignInCode('dana@example.com');
+    await setup.account.verifySignInCode('dana@example.com', '123456');
+    expect(setup.account.getState().kind).toBe('email');
+    return stop;
+  };
+
+  it('ends the session of this phone only, and the next start makes a new guest', async () => {
+    const setup = setUp();
+    const { account, server, open } = setup;
+    const stop = await signedIn(setup);
+    expect(await account.signOut()).toBe(true);
+    expect(server.requests.at(-1)?.path).toContain('/logout?scope=local');
+    expect(server.count(LOGOUT)).toBe(1);
+    expect(account.getState()).toEqual({ kind: 'signed_out' });
+    stop();
+    // Also when the app is opened again: nothing of the old session is left.
+    const again = open();
+    await started(again);
+    expect(again.getState()).toMatchObject({ kind: 'guest' });
+    expect(server.count(SIGNUP)).toBe(2);
+  });
+
+  it('works without a connection', async () => {
+    const setup = setUp();
+    const { account, server } = setup;
+    await signedIn(setup);
+    server.setOffline(true);
+    expect(await account.signOut()).toBe(true);
+    expect(account.getState()).toEqual({ kind: 'signed_out' });
   });
 });
 

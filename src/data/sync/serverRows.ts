@@ -4,7 +4,14 @@ import { contentIdSchema, slugSchema } from '@/config/schemas/common';
 
 import { FLASHCARD_RATINGS, FLASHCARD_REVIEW_SOURCES, PRACTICE_SOURCES } from '../db/schema';
 import type { AttemptForSync } from '../repositories/attemptSyncRepository';
+import {
+  flashcardReviewSchema,
+  personalCardSchema,
+  type FlashcardReview,
+  type PersonalCard,
+} from '../repositories/flashcardRepository';
 import type { OutboxEvent } from '../repositories/outboxRepository';
+import { practiceAnswerSchema, type PracticeAnswer } from '../repositories/practiceRepository';
 import { isoDateSchema } from '../repositories/shared';
 import { attemptResultSchema } from '../services/attemptResult';
 
@@ -262,12 +269,36 @@ const profileCopy = z.object({
   revision,
 });
 
+const practiceAnswerCopy = practiceAnswerRow
+  .omit({ user_id: true })
+  .extend({ answered_at: serverTimestamp })
+  .strip();
+const reviewCopy = flashcardReviewRow
+  .omit({ user_id: true })
+  .extend({ reviewed_at: serverTimestamp })
+  .strip();
+const cardCopy = personalCardRow
+  .omit({ user_id: true })
+  .extend({ created_at: serverTimestamp, deleted_at: serverTimestamp.nullable() })
+  .strip();
+
 export type ServerAttempt = z.infer<typeof attemptCopy>;
 export type ServerProfile = z.infer<typeof profileCopy>;
 
 /** The columns read back, by table. */
 export const ATTEMPT_COLUMNS = Object.keys(attemptCopy.shape).join(',');
 export const PROFILE_COLUMNS = Object.keys(profileCopy.shape).join(',');
+export const PRACTICE_ANSWER_COLUMNS = Object.keys(practiceAnswerCopy.shape).join(',');
+export const REVIEW_COLUMNS = Object.keys(reviewCopy.shape).join(',');
+export const CARD_COLUMNS = Object.keys(cardCopy.shape).join(',');
+
+const markSchema = z.object({ id: z.uuid(), changed_at: z.iso.datetime({ offset: true }) });
+
+/** Where a row stands in the server's order (D66), or null when it does not say. */
+export function changeMark(row: unknown): { readonly at: string; readonly id: string } | null {
+  const parsed = markSchema.safeParse(row);
+  return parsed.success ? { at: parsed.data.changed_at, id: parsed.data.id } : null;
+}
 
 const versionSchema = z.object({ id: z.uuid(), revision });
 
@@ -280,6 +311,50 @@ export function rowVersion(row: unknown): z.infer<typeof versionSchema> | null {
 export function parseServerAttempt(row: unknown): ServerAttempt | null {
   const parsed = attemptCopy.safeParse(row);
   return parsed.success ? parsed.data : null;
+}
+
+/** A downloaded answer in the phone's form, checked by the same schema as one given here. */
+export function parseServerAnswer(row: unknown): PracticeAnswer | null {
+  const { success, data } = practiceAnswerCopy.safeParse(row);
+  if (!success) return null;
+  const local = practiceAnswerSchema.safeParse({
+    id: data.id,
+    examId: data.exam_id,
+    questionId: data.question_id,
+    selectedIndex: data.selected_option.charCodeAt(0) - 'A'.charCodeAt(0),
+    isCorrect: data.correct,
+    answeredAt: data.answered_at,
+    source: data.source,
+  });
+  return local.success ? local.data : null;
+}
+
+export function parseServerReview(row: unknown): FlashcardReview | null {
+  const { success, data } = reviewCopy.safeParse(row);
+  if (!success) return null;
+  const local = flashcardReviewSchema.safeParse({
+    id: data.id,
+    examId: data.exam_id,
+    cardId: data.card_id,
+    rating: data.rating,
+    reviewedAt: data.reviewed_at,
+    source: data.source,
+  });
+  return local.success ? local.data : null;
+}
+
+export function parseServerCard(
+  row: unknown,
+): { readonly card: PersonalCard; readonly removed: boolean } | null {
+  const { success, data } = cardCopy.safeParse(row);
+  if (!success) return null;
+  const local = personalCardSchema.safeParse({
+    id: data.id,
+    examId: data.exam_id,
+    questionId: data.question_id,
+    createdAt: data.created_at,
+  });
+  return local.success ? { card: local.data, removed: data.deleted_at !== null } : null;
 }
 
 export function parseServerProfile(row: unknown): ServerProfile | null {

@@ -28,6 +28,8 @@ import { applyMigrations, createTestDatabase, createTestDatabaseAt, rows } from 
  * the same checks from 0004.
  * PROMPT 021 adds migration 0006 (attempts.revision, outbox.revision and the new table sync_profile)
  * and the same checks from 0005.
+ * PROMPT 022 adds migration 0008 (the new tables sync_account and sync_downloads) and the same checks
+ * from 0007.
  */
 
 type Raw = Parameters<typeof rows>[0];
@@ -43,8 +45,12 @@ const ADDED_TABLES = [
   'flashcards',
   'personal_cards',
   'practice_answers',
+  'sync_account',
+  'sync_downloads',
   'sync_profile',
 ];
+/** Tables added by migration 0008 (PROMPT 022). */
+const DOWNLOAD_TABLES = ['sync_account', 'sync_downloads'];
 /** Tables and indexes added by migration 0005 (PROMPT 016). */
 const FLASHCARD_OBJECTS = [
   'flashcard_reviews',
@@ -102,6 +108,7 @@ const ADDED_ATTEMPT_COLUMNS = [
 ];
 
 const VERSION_0006 = 7; // migrations 0000 to 0006
+const VERSION_0007 = 8; // migrations 0000 to 0007
 /** The columns migration 0007 adds to outbox (PROMPT 021.1), as SQLite writes them. */
 const ADDED_ROUNDS =
   /, [`"]?failed_rounds[`"]? integer DEFAULT 0 NOT NULL, [`"]?failed_version[`"]? text(?=,)/;
@@ -418,6 +425,7 @@ describe('migration data safety: 0003 to latest with real data (PROMPT 015)', ()
         'practice_answers_exam_answered_idx',
         'practice_answers_question_idx',
         ...FLASHCARD_OBJECTS,
+        ...DOWNLOAD_TABLES,
         'sync_profile',
       ].sort(),
     );
@@ -497,6 +505,7 @@ describe('migration data safety: 0004 to latest with real data (PROMPT 016)', ()
         'flashcard_reviews',
         'flashcards',
         'personal_cards',
+        ...DOWNLOAD_TABLES,
         'sync_profile',
       ].sort(),
     );
@@ -510,7 +519,7 @@ describe('migration data safety: 0004 to latest with real data (PROMPT 016)', ()
       Object.keys(after)
         .filter((name) => !(name in beforeStructure))
         .sort(),
-    ).toEqual([...FLASHCARD_OBJECTS, 'sync_profile']);
+    ).toEqual([...FLASHCARD_OBJECTS, ...DOWNLOAD_TABLES, 'sync_profile']);
     expect(columnsOf(raw, 'flashcards')).toEqual([
       'id',
       'exam_id',
@@ -621,7 +630,9 @@ describe('migration data safety: 0005 to latest with real data (PROMPT 021)', ()
 
     await applyMigrations(db, bundledMigrations);
 
-    expect(tables(raw)).toEqual([...Object.keys(oldColumns), 'sync_profile'].sort());
+    expect(tables(raw)).toEqual(
+      [...Object.keys(oldColumns), ...DOWNLOAD_TABLES, 'sync_profile'].sort(),
+    );
     expect(contents(raw, oldColumns)).toEqual(before);
     const after = structure(raw);
     for (const [name, was] of Object.entries(beforeStructure)) {
@@ -629,6 +640,7 @@ describe('migration data safety: 0005 to latest with real data (PROMPT 021)', ()
       expect({ name, ...after[name], sql }).toEqual({ name, ...was });
     }
     expect(Object.keys(after).filter((name) => !(name in beforeStructure))).toEqual([
+      ...DOWNLOAD_TABLES,
       'sync_profile',
     ]);
     const later: Record<string, string[]> = { outbox: ['failed_rounds', 'failed_version'] };
@@ -682,7 +694,9 @@ describe('migration data safety: 0006 to latest with real data (PROMPT 021.1)', 
 
     expect(contents(raw, oldColumns)).toEqual(before);
     const after = structure(raw);
-    expect(Object.keys(after)).toEqual(Object.keys(beforeStructure));
+    expect(Object.keys(after)).toEqual(
+      [...Object.keys(beforeStructure), ...DOWNLOAD_TABLES].sort(),
+    );
     for (const [name, was] of Object.entries(beforeStructure)) {
       const sql =
         name === 'outbox' ? String(after[name]?.sql).replace(ADDED_ROUNDS, '') : after[name]?.sql;
@@ -699,5 +713,49 @@ describe('migration data safety: 0006 to latest with real data (PROMPT 021.1)', 
     expect(rows(raw, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
     const outbox = createOutboxRepository({ db });
     expect(outbox.reviveFailed('due', NOW, '1.0.0')).toEqual({ ok: true, revived: 1 });
+  });
+});
+
+describe('migration data safety: 0007 to latest with real data (PROMPT 022)', () => {
+  it('adds only the two download tables, empty, and changes no old table, row or value', async () => {
+    const { db, raw } = await phoneOnVersion(VERSION_0007);
+    raw.run(`INSERT INTO sync_profile (id, revision) VALUES (1, 4)`);
+    raw.run(`UPDATE outbox SET status = 'sent', sent_at = ${NOW} WHERE rowid = 1`);
+    const oldColumns = Object.fromEntries(tables(raw).map((t) => [t, columnsOf(raw, t)]));
+    const before = contents(raw, oldColumns);
+    const beforeStructure = structure(raw);
+    expect(before.outbox!.length).toBeGreaterThanOrEqual(2);
+
+    await applyMigrations(db, bundledMigrations);
+
+    expect(contents(raw, oldColumns)).toEqual(before);
+    const after = structure(raw);
+    for (const [name, was] of Object.entries(beforeStructure)) {
+      expect({ name, ...after[name] }).toEqual({ name, ...was });
+    }
+    expect(Object.keys(after).filter((name) => !(name in beforeStructure))).toEqual(
+      DOWNLOAD_TABLES,
+    );
+    expect(columnsOf(raw, 'sync_account')).toEqual([
+      'id',
+      'user_id',
+      'last_full_at',
+      'last_incremental_at',
+      'skipped_version',
+    ]);
+    expect(columnsOf(raw, 'sync_downloads')).toEqual(['table_name', 'cursor', 'rows', 'skipped']);
+    for (const table of DOWNLOAD_TABLES) {
+      expect(rows(raw, `SELECT COUNT(*) AS n FROM ${table}`)).toEqual([{ n: 0 }]);
+    }
+    expect(rows(raw, 'PRAGMA foreign_key_check')).toEqual([]);
+    expect(rows(raw, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+  });
+
+  it('holds one account at most', async () => {
+    const { raw } = await createTestDatabase();
+    const add = (id: number) => () =>
+      raw.run(`INSERT INTO sync_account (id, user_id) VALUES (${id}, 'a')`);
+    expect(add(1)).not.toThrow();
+    expect(add(2)).toThrow();
   });
 });

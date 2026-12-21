@@ -334,6 +334,8 @@ export interface OutboxRepository {
   ): { readonly ok: true; readonly revived: number } | OutboxFailure;
   /** When this personal card was removed on the phone, or null: a removal always wins. */
   cardRemovedAt(cardId: string): number | null;
+  /** Every personal card with a removal in the outbox, sent or not. */
+  removedCardIds(): Set<string>;
   /** Deletes sent rows sent before `olderThan`. Returns how many were deleted. */
   purgeSent(olderThan: number): { readonly ok: true; readonly deleted: number } | OutboxFailure;
   /**
@@ -727,6 +729,15 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
         )
         .all();
       return row?.at ?? null;
+    },
+
+    removedCardIds() {
+      const found = db
+        .select({ id: sql<string | null>`${payloadField('$.cardId')}` })
+        .from(outbox)
+        .where(and(eq(outbox.entity, 'personal_card'), eq(outbox.operation, 'delete')))
+        .all();
+      return new Set(found.flatMap(({ id }) => (id === null ? [] : [id])));
     },
 
     deleteForAttempts(attemptIds) {

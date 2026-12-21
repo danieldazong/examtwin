@@ -54,6 +54,16 @@ interface FakeUser {
   is_anonymous: boolean;
 }
 
+/** Compares two of the server's times, microseconds included. */
+function compareTimes(a: unknown, b: string): number {
+  const key = (text: string) => {
+    const [, seconds = '', fraction = ''] = /^(.{19})\.?(\d*)/.exec(text) ?? [];
+    return `${seconds}.${fraction.padEnd(6, '0')}`;
+  };
+  const [x, y] = [key(String(a)), key(b)];
+  return x < y ? -1 : x > y ? 1 : 0;
+}
+
 /** An error as the auth server sends it. */
 export const authError = (status: number, code: string): FakeAnswer => ({
   status,
@@ -79,35 +89,90 @@ export function createFakeServer() {
   let offline = false;
   let users = 0;
   let tokens = 0;
+  /** Who makes the request being answered: several phones may use one server. */
   let current: FakeUser | null = null;
-  let pendingEmail: string | null = null;
+  /** Users by access token and by refresh token. */
+  const byToken = new Map<string, FakeUser>();
+  /** Emails waiting for a code to be linked to a user. */
+  const pendingEmails = new Map<string, FakeUser>();
+  /** Accounts that have an email. */
+  const accounts = new Map<string, FakeUser>();
+  /** The server's time for changed_at, and when each row was last stored (D66). */
+  let serverNow = () => 1_800_000_000_000;
+  const changedAt = new Map<string, string>();
 
-  function session() {
+  function newUser(email: string): FakeUser {
+    users += 1;
+    return {
+      id: `${String(users).repeat(8)}-1111-4111-8111-111111111111`,
+      email,
+      is_anonymous: email === '',
+    };
+  }
+
+  function session(user: FakeUser | null) {
     tokens += 1;
+    if (user !== null) {
+      byToken.set(`eyJaccess.secret.${tokens}`, user);
+      byToken.set(`refresh-secret-${tokens}`, user);
+    }
     return {
       access_token: `eyJaccess.secret.${tokens}`,
       token_type: 'bearer',
       expires_in: 3600,
       expires_at: Math.floor(Date.now() / 1000) + 3600,
       refresh_token: `refresh-secret-${tokens}`,
-      user: { ...current, aud: 'authenticated', app_metadata: {}, user_metadata: {} },
+      user: { ...user, aud: 'authenticated', app_metadata: {}, user_metadata: {} },
     };
+  }
+
+  /** Postgres writes microseconds. A row a test put in the table itself counts as stored just now. */
+  function changeTime(table: FakeTable, row: Row): string {
+    const key = `${table}/${String(row.id)}`;
+    let at = changedAt.get(key);
+    if (at === undefined) {
+      at = new Date(serverNow()).toISOString().replace('Z', '000+00:00');
+      changedAt.set(key, at);
+    }
+    return at;
   }
 
   /** The rows a query may see: the user's own (Row Level Security), narrowed by its filters. */
   function select(table: FakeTable, query: URLSearchParams): Row[] {
     const own = table === 'profiles' ? 'id' : 'user_id';
-    return [...tables[table].values()].filter((row) => {
+    const stored = [...tables[table].values()].map((row): Row =>
+      query.has('order') ? { ...row, changed_at: changeTime(table, row) } : row,
+    );
+    const found = stored.filter((row) => {
       if (row[own] !== current?.id) return false;
       return [...query].every(([name, filter]) => {
-        if (['select', 'columns', 'on_conflict', 'limit'].includes(name)) return true;
+        if (['select', 'columns', 'on_conflict', 'limit', 'order'].includes(name)) return true;
         if (filter.startsWith('eq.')) return String(row[name]) === filter.slice(3);
+        if (filter.startsWith('neq.')) return String(row[name]) !== filter.slice(4);
+        if (filter.startsWith('gte.')) return compareTimes(row[name], filter.slice(4)) >= 0;
+        const after =
+          /^\(changed_at\.gt\."([^"]+)",and\(changed_at\.eq\."([^"]+)",id\.gt\.([0-9a-f-]+)\)\)$/.exec(
+            filter,
+          );
+        if (name === 'or' && after !== null) {
+          const order = compareTimes(row.changed_at, after[1]!);
+          return order > 0 || (order === 0 && String(row.id) > after[3]!);
+        }
         if (filter === 'is.null') return row[name] === null || row[name] === undefined;
         const list = /^in\.\((.*)\)$/.exec(filter)?.[1];
         if (list !== undefined) return list.split(',').includes(String(row[name]));
         throw new Error(`the fake server does not know the filter ${name}=${filter}`);
       });
     });
+    if (query.has('order')) {
+      if (query.get('order') !== 'changed_at.asc,id.asc') throw new Error('unknown order');
+      found.sort(
+        (a, b) =>
+          compareTimes(a.changed_at, String(b.changed_at)) ||
+          (String(a.id) < String(b.id) ? -1 : 1),
+      );
+    }
+    return found.slice(0, Number(query.get('limit') ?? Infinity));
   }
 
   /** The rules of the real tables that matter to the app: owner, repeats and revisions (D61). */
@@ -139,7 +204,11 @@ export function createFakeServer() {
           written.push({ ...old, ...row });
       }
     }
-    for (const row of written) tables[table].set(String(row.id), row);
+    for (const row of written) {
+      tables[table].set(String(row.id), row);
+      changedAt.delete(`${table}/${String(row.id)}`);
+      changeTime(table, row);
+    }
     const returned = query.has('select') ? written.map(({ id }) => ({ id })) : null;
     return { status: request.method === 'PATCH' ? 200 : 201, body: returned };
   }
@@ -160,23 +229,35 @@ export function createFakeServer() {
     const body = (request.body ?? {}) as Record<string, unknown>;
     switch (key) {
       case 'POST /auth/v1/signup':
-        users += 1;
-        current = {
-          id: `${String(users).repeat(8)}-1111-4111-8111-111111111111`,
-          email: '',
-          is_anonymous: true,
-        };
-        return { status: 200, body: session() };
-      case 'PUT /auth/v1/user':
-        pendingEmail = String(body.email);
-        return { status: 200, body: { ...current, new_email: pendingEmail } };
-      case 'POST /auth/v1/verify':
-        if (body.token !== '123456') return authError(403, 'otp_expired');
-        if (current !== null)
-          current = { ...current, email: pendingEmail ?? '', is_anonymous: false };
-        return { status: 200, body: session() };
+        return { status: 200, body: session(newUser('')) };
+      case 'PUT /auth/v1/user': {
+        const email = String(body.email);
+        if (accounts.has(email)) return authError(422, 'email_exists');
+        if (current !== null) pendingEmails.set(email, current);
+        return { status: 200, body: { ...current, new_email: email } };
+      }
+      case 'POST /auth/v1/otp':
+        // As Supabase answers for create_user: false when nobody has this email.
+        if (body.create_user !== false) throw new Error('signing in must never make an account');
+        return accounts.has(String(body.email))
+          ? { status: 200, body: {} }
+          : authError(422, 'otp_disabled');
+      case 'POST /auth/v1/verify': {
+        const email = String(body.email);
+        const user = body.type === 'email_change' ? pendingEmails.get(email) : accounts.get(email);
+        if (body.token !== '123456' || user === undefined) return authError(403, 'otp_expired');
+        user.email = email;
+        user.is_anonymous = false;
+        accounts.set(email, user);
+        return { status: 200, body: session(user) };
+      }
       case 'POST /auth/v1/token':
-        return { status: 200, body: session() };
+        return {
+          status: 200,
+          body: session(byToken.get(String(body.refresh_token)) ?? current),
+        };
+      case 'POST /auth/v1/logout':
+        return { status: 204, body: null };
       default:
         throw new Error(`the fake server does not know ${key}`);
     }
@@ -193,6 +274,8 @@ export function createFakeServer() {
     };
     requests.push(request);
     if (offline) throw new TypeError('Network request failed');
+    const token = (request.headers.get('authorization') ?? '').replace('Bearer ', '');
+    current = byToken.get(token) ?? null;
     const key = `${request.method} ${url.pathname}`;
     const { status, body } = overrides.get(key) ?? answer(key, request);
     const interruption = interruptions.get(key);
@@ -215,6 +298,21 @@ export function createFakeServer() {
     /** `work` runs once while the next such request is on its way: it is stored, not yet answered. */
     whileSending(key: string, work: () => void | Promise<void>) {
       interruptions.set(key, work);
+    },
+    /** The server's clock, for changed_at. */
+    setClock(clock: () => number) {
+      serverNow = clock;
+    },
+    /** When a row was last stored, as the server writes it. */
+    changedAt: (table: FakeTable, id: string) => changedAt.get(`${table}/${id}`),
+    setChangedAt(table: FakeTable, id: string, at: string) {
+      changedAt.set(`${table}/${id}`, at);
+    },
+    /** An account made on another phone. Returns its user id. */
+    addAccount(email: string): string {
+      const user = newUser(email);
+      accounts.set(email, user);
+      return user.id;
     },
     /** Requests by "METHOD /path", without the query. */
     count: (key: string) =>

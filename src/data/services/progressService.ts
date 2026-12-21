@@ -170,7 +170,7 @@ interface Simulation {
   readonly scoreTenths: number;
   readonly attemptId: string;
   readonly result: ProgressResult;
-  readonly unscoredPositions: ReadonlySet<number>;
+  readonly unscoredPositions: ReadonlySet<number> | null;
 }
 
 /** Everything read from storage, once per call, each event with its local day worked out once. */
@@ -275,7 +275,8 @@ export function createProgressService(deps: ProgressServiceDeps): ProgressServic
     };
 
     for (const sim of facts.simulations) {
-      if (!inWindow(sim.day)) continue;
+      // Without its form nobody can tell which questions were unscored, so it waits for its content.
+      if (!inWindow(sim.day) || sim.unscoredPositions === null) continue;
       for (const item of sim.result.items) {
         if (item.selectedIndex === null || sim.unscoredPositions.has(item.position)) continue;
         count(item.domainId, item.subtopicId, item.isCorrect);

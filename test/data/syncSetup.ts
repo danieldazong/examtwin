@@ -5,6 +5,7 @@ import { createAppData } from '@/data/appData';
 import { createAccountService } from '@/data/backend/accountService';
 import { createDevContentService } from '@/data/devContent';
 import type { AccessPolicy } from '@/data/services/accessPolicy';
+import { createAccountSwitch } from '@/data/sync/accountSwitch';
 import { createSyncService } from '@/data/sync/syncService';
 
 import { createFakeServer, FAKE_KEY, FAKE_URL } from '../backend/fakeServer';
@@ -37,12 +38,12 @@ export const settle = async () => {
 };
 
 /** Random-looking but repeatable UUIDs, so they do not sort in the order they were made. */
-function scatteredUuids(): () => string {
+function scatteredUuids(device: number): () => string {
   let n = 0;
   return () => {
     n += 1;
     const head = ((n * 2654435761) >>> 0).toString(16).padStart(8, '0');
-    return `${head}-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    return `${head}-000${device}-4000-8000-${String(n).padStart(12, '0')}`;
   };
 }
 
@@ -71,6 +72,14 @@ export interface SyncSetupOptions {
   readonly configured?: boolean;
   /** The phone's time at the start. */
   readonly now?: number;
+  /** Another phone's server: both phones then share it. */
+  readonly server?: ReturnType<typeof createFakeServer>;
+  /** Reuses a phone's stored session, as when the app is opened again. */
+  readonly storage?: ReturnType<typeof memoryPhone>;
+  /** Another number on every phone, so that their ids differ. */
+  readonly device?: number;
+  /** False: the content was never loaded on this phone. */
+  readonly content?: boolean;
 }
 
 let content: Promise<Uint8Array> | null = null;
@@ -91,7 +100,11 @@ function contentDatabase(): Promise<Uint8Array> {
 }
 
 export async function syncSetup(options: SyncSetupOptions = {}) {
-  const database = options.database ?? (await openTestDatabaseCopy(await contentDatabase()));
+  const database =
+    options.database ??
+    (options.content === false
+      ? await createTestDatabase()
+      : await openTestDatabaseCopy(await contentDatabase()));
   const { db, raw } = database;
   let now = options.now ?? NOW;
   let active = true;
@@ -106,8 +119,9 @@ export async function syncSetup(options: SyncSetupOptions = {}) {
     },
   };
   const clock = () => now;
-  const server = createFakeServer();
-  const phone = memoryPhone();
+  const server = options.server ?? createFakeServer();
+  if (options.server === undefined) server.setClock(clock);
+  const phone = options.storage ?? memoryPhone();
   const account = createAccountService({
     config:
       options.configured === false
@@ -120,7 +134,7 @@ export async function syncSetup(options: SyncSetupOptions = {}) {
   });
   const data = createAppData(db, {
     clock,
-    newId: scatteredUuids(),
+    newId: scatteredUuids(options.device ?? 0),
     appVersion: options.appVersion ?? '1.0.0',
     getExamConfig,
     accessPolicy: allowAll,
@@ -128,21 +142,30 @@ export async function syncSetup(options: SyncSetupOptions = {}) {
   const timers = fakeTimers(clock);
   const sync = createSyncService({
     store: data.syncStore,
+    downloads: data.downloadStore,
     account,
     appState,
     clock,
     fieldId: FIELD,
     schedule: timers.schedule,
   });
+  const accountSwitch = createAccountSwitch({
+    account,
+    sync,
+    downloads: data.downloadStore,
+    clock,
+  });
   const stops: (() => void)[] = [];
 
   return {
+    storage: phone,
     database,
     db,
     raw,
     data,
     server,
     account,
+    accountSwitch,
     sync,
     timers,
     clock,

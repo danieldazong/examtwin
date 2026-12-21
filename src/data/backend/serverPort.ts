@@ -40,6 +40,23 @@ export interface ServerPort {
     columns: string,
     ids: readonly string[],
   ): Promise<ServerAnswer>;
+  /**
+   * PROMPT 022: one page of the user's rows, oldest change first (D66), with their changed_at. `from`:
+   * with an id, the rows after that one; without, every row changed at that time or later; null, all.
+   * Simulations in progress are left out (D62).
+   */
+  readChanged(
+    table: 'attempts' | 'practice_answers' | 'flashcard_reviews' | 'personal_cards',
+    columns: string,
+    from: ChangedFrom | null,
+    limit: number,
+  ): Promise<ServerAnswer>;
+}
+
+/** A place in the server's order. Both values are checked before they come here. */
+export interface ChangedFrom {
+  readonly at: string;
+  readonly id: string | null;
 }
 
 /**
@@ -114,5 +131,22 @@ export function createServerPort(db: SupabaseClient, userId: string): ServerPort
           .in('id', [...ids])
           .retry(false),
       ),
+    readChanged(table, columns, from, limit) {
+      let query = db.from(table).select(`${columns},changed_at`).eq('user_id', userId);
+      if (table === 'attempts') query = query.neq('status', 'in_progress');
+      if (from !== null && from.id === null) query = query.gte('changed_at', from.at);
+      if (from !== null && from.id !== null) {
+        query = query.or(
+          `changed_at.gt."${from.at}",and(changed_at.eq."${from.at}",id.gt.${from.id})`,
+        );
+      }
+      return answered(
+        query
+          .order('changed_at', { ascending: true })
+          .order('id', { ascending: true })
+          .limit(limit)
+          .retry(false),
+      );
+    },
   };
 }

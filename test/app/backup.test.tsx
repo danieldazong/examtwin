@@ -50,6 +50,7 @@ function workingPort(overrides: Partial<ServerPort> = {}): ServerPort {
     saveAttempts: stored,
     saveProfile: (row) => stored([row]),
     read: async () => ({ ok: true, rows: [] }),
+    readChanged: async () => ({ ok: true, rows: [] }),
     ...overrides,
   };
 }
@@ -209,6 +210,9 @@ describe('BackupLine over time', () => {
         failedChanges: [],
         paused: null,
       }),
+      downloadDiagnostics: () => ({ lastFullAt: null, lastIncrementalAt: null, tables: [] }),
+      restore: async () => ({ ok: false, problem: 'connection' }),
+      onDownloaded: () => () => undefined,
     };
     await renderWithTheme(<BackupLine backup={backup} clock={() => now} />);
     expect(screen.getByText('Backed up just now')).toBeTruthy();

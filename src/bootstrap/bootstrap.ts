@@ -5,6 +5,7 @@ import type { AccountService, AppStateSource } from '@/data/backend/accountServi
 import type { DiagnosticResult } from '@/data/diagnostics';
 import type { IdGenerator } from '@/data/ids';
 import type { AccessPolicy } from '@/data/services/accessPolicy';
+import { createAccountSwitch } from '@/data/sync/accountSwitch';
 import { createSyncService } from '@/data/sync/syncService';
 import type { Clock } from '@/lib/clock';
 
@@ -38,7 +39,7 @@ export type BootstrapOutcome =
   | { readonly kind: 'database_error'; readonly devDetail: string | null };
 
 export interface BootstrapOptions {
-  /** Called after "Reset local data" has deleted the database, to run start-up again. */
+  /** Runs start-up again: after "Reset local data", signing in and signing out. */
   readonly restart: () => void;
 }
 
@@ -86,9 +87,10 @@ export async function bootstrap(
     return { kind: 'database_error', devDetail: detail('database', error) };
   }
 
-  const { close: _close, syncStore, ...data } = opened;
+  const { close: _close, syncStore, downloadStore, ...data } = opened;
   const backup = createSyncService({
     store: syncStore,
+    downloads: downloadStore,
     account: deps.account,
     appState: deps.appState,
     clock: deps.clock,
@@ -101,6 +103,18 @@ export async function bootstrap(
     accessPolicy: deps.accessPolicy,
     account: deps.account,
     backup,
+    accountSwitch: createAccountSwitch({
+      account: deps.account,
+      sync: backup,
+      downloads: downloadStore,
+      clock: deps.clock,
+    }),
+    restartApp: async () => {
+      backup.stop();
+      // Start-up opens the database again. If closing it fails, the same connection is used.
+      await opened.close().catch(() => undefined);
+      options.restart();
+    },
     field: loaded.field,
     exams: loaded.exams,
     getExamConfig,

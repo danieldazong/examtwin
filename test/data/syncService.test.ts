@@ -125,6 +125,26 @@ describe('what is sent, by event type', () => {
     });
   });
 
+  it('every rating is its own row, also when a card is rated again in the same session', async () => {
+    const p = await phone();
+    await p.start();
+    // Again, and a moment later Good; a third at the very same time as the second.
+    p.data.flashcards.rate(EXAM, DECK, CARD.id, 'again');
+    p.setNow(NOW + SECOND);
+    p.data.flashcards.rate(EXAM, DECK, CARD.id, 'good');
+    p.data.flashcards.rate(EXAM, DECK, CARD.id, 'good');
+    expect(p.outbox()).toHaveLength(3);
+    await p.advance(SAVE_DEBOUNCE_MS);
+    const stored = [...p.server.tables.flashcard_reviews.values()];
+    expect(stored.map((row) => [row.card_id, row.rating])).toEqual([
+      [CARD.id, 'again'],
+      [CARD.id, 'good'],
+      [CARD.id, 'good'],
+    ]);
+    expect(new Set(stored.map((row) => row.id)).size).toBe(3);
+    expect(statuses(p)).toEqual(['sent', 'sent', 'sent']);
+  });
+
   it('a personal card, then its removal', async () => {
     const p = await phone();
     const card = addCard(p);
@@ -461,7 +481,8 @@ describe('D61: when the server ignores a revision', () => {
     const before = p.raw.exec('SELECT * FROM attempts')[0]!.values;
     p.raw.run(`UPDATE outbox SET status = 'pending', sent_at = NULL`);
     await p.setActive(true);
-    expect(p.server.last('GET /rest/v1/attempts')?.path).toContain(id);
+    const reads = p.server.requests.filter((r) => r.path.startsWith('/rest/v1/attempts?'));
+    expect(reads.some((r) => r.method === 'GET' && r.path.includes(id))).toBe(true);
     expect(statuses(p)).toEqual(['sent']);
     expect(p.raw.exec('SELECT * FROM attempts')[0]!.values).toEqual(before);
   });
@@ -600,13 +621,18 @@ describe('batches, order and one sender', () => {
     expect(statuses(p)).toEqual(['sent', 'sent']);
   });
 
-  it('nothing to send means no request about it', async () => {
+  it('nothing to send: the foreground only asks what changed, and time alone asks nothing', async () => {
     const p = await phone();
     await p.start();
     const before = p.server.requests.length;
-    await p.setActive(true);
     await p.advance(10 * MINUTE);
     expect(p.server.requests).toHaveLength(before);
+    // PROMPT 022: one read of each of the five tables, and no write.
+    await p.setActive(true);
+    const asked = p.server.requests.slice(before);
+    expect(asked.map((r) => r.method)).toEqual(['GET', 'GET', 'GET', 'GET', 'GET']);
+    await p.advance(10 * MINUTE);
+    expect(p.server.requests).toHaveLength(before + 5);
   });
 });
 

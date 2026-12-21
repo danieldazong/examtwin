@@ -31,6 +31,19 @@ const BY_CODE: Readonly<Record<string, EmailErrorCode>> = {
   otp_expired: 'wrong_code',
 };
 
+/**
+ * Why no sign-in code could be sent, or null when the user must be told the same as after a success
+ * (PROMPT 022, 3b). Only what is decided before the server looks for the account may be shown: an address
+ * in the wrong form, no connection at all, or too many requests from this phone. Every other answer, from
+ * "no such account" to an email that could not be sent, would tell whether the account exists.
+ */
+export function signInCodeError(error: unknown): EmailErrorCode | null {
+  const { code, status } = (error ?? {}) as { code?: unknown; status?: unknown };
+  if (code === 'over_request_rate_limit') return 'too_many';
+  if (code === 'validation_failed') return 'invalid_email';
+  return status === 0 && emailErrorCode(error) === 'offline' ? 'offline' : null;
+}
+
 /** Sorts an error from the Supabase client. Reads only its name, code and status, never its text. */
 export function emailErrorCode(error: unknown): EmailErrorCode {
   // Error properties can be inherited, so they are picked one by one.

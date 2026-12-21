@@ -34,6 +34,13 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
   const verifyEmailCode = jest.fn<(email: string, code: string) => Promise<EmailStepResult>>(
     async () => ({ ok: true }),
   );
+  const sendSignInCode = jest.fn<(email: string) => Promise<EmailStepResult>>(async () => ({
+    ok: true,
+  }));
+  const verifySignInCode = jest.fn<(email: string, code: string) => Promise<EmailStepResult>>(
+    async () => ({ ok: true }),
+  );
+  const signOut = jest.fn<() => Promise<boolean>>(async () => true);
   const start = jest.fn<(readProfile: () => ProfileSeed) => () => void>(() => stop);
   const diagnostics = jest.fn<() => Promise<BackendDiagnostics>>(async () => OFF_DIAGNOSTICS);
   /** No server unless a test gives one: the sync then finds no connection. */
@@ -50,6 +57,9 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     start,
     sendEmailCode,
     verifyEmailCode,
+    sendSignInCode,
+    verifySignInCode,
+    signOut,
     resendAllowedAt: () => resendAt,
     diagnostics,
     serverPort,
@@ -61,6 +71,9 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     stop,
     sendEmailCode,
     verifyEmailCode,
+    sendSignInCode,
+    verifySignInCode,
+    signOut,
     diagnostics,
     setState(next: AccountState) {
       state = next;

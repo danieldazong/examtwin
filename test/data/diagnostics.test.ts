@@ -59,6 +59,8 @@ describe('runDiagnostics (sql.js, real migrations)', () => {
       'personal_cards',
       'practice_answers',
       'questions',
+      'sync_account',
+      'sync_downloads',
       'sync_profile',
       'user_exams',
     ]);
@@ -83,7 +85,7 @@ describe('runDiagnostics (sql.js, real migrations)', () => {
       passed: false,
       reason: 'migrations_missing',
       detail:
-        '0001_outbox_dedupe, 0002_current_position, 0003_attempt_result, 0004_practice_answers, 0005_flashcards, 0006_sync_revisions, 0007_failed_rounds',
+        '0001_outbox_dedupe, 0002_current_position, 0003_attempt_result, 0004_practice_answers, 0005_flashcards, 0006_sync_revisions, 0007_failed_rounds, 0008_downloads',
     });
   });
 

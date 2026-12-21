@@ -5,6 +5,7 @@ import type { AccountService } from '@/data/backend/accountService';
 import type { DiagnosticResult } from '@/data/diagnostics';
 import type { IdGenerator } from '@/data/ids';
 import type { AccessPolicy } from '@/data/services/accessPolicy';
+import type { AccountSwitch } from '@/data/sync/accountSwitch';
 import type { SyncService } from '@/data/sync/syncService';
 import type { Clock } from '@/lib/clock';
 
@@ -18,7 +19,7 @@ export interface AppInfo {
  * Everything screens may use, provided by the service container (useServices). Screens never
  * import src/data/db or read the device clock themselves (D20, D29).
  */
-export interface Services extends Omit<AppData, 'syncStore'> {
+export interface Services extends Omit<AppData, 'syncStore' | 'downloadStore'> {
   readonly clock: Clock;
   readonly newId: IdGenerator;
   readonly accessPolicy: AccessPolicy;
@@ -26,6 +27,10 @@ export interface Services extends Omit<AppData, 'syncStore'> {
   readonly account: AccountService;
   /** Sends the user's progress to the server and says how that stands (PROMPT 021). */
   readonly backup: SyncService;
+  /** Signing in to an existing account and signing out (PROMPT 022). */
+  readonly accountSwitch: AccountSwitch;
+  /** Starts the app again at first-run routing, on the data that is now on the phone. */
+  restartApp(): Promise<void>;
   /** The active field and its validated exams, in config order. */
   readonly field: FieldConfig;
   readonly exams: readonly ExamConfig[];

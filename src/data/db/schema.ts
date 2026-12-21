@@ -211,6 +211,36 @@ export const syncProfile = sqliteTable(
   ],
 );
 
+/**
+ * Whose data this phone holds, and when it was last downloaded (PROMPT 022, migration 0008). One row at
+ * most; none until the first contact with the server, and none after signing out.
+ */
+export const syncAccount = sqliteTable(
+  'sync_account',
+  {
+    id: integer('id').primaryKey(),
+    /** The account (guest or email) the user's data belongs to. */
+    userId: text('user_id').notNull(),
+    /** When everything was last downloaded (epoch ms); null until that has worked once. */
+    lastFullAt: integer('last_full_at'),
+    lastIncrementalAt: integer('last_incremental_at'),
+    /** The app version that left out rows it could not read; another version downloads all again. */
+    skippedVersion: text('skipped_version'),
+  },
+  (t) => [check('sync_account_one_row_check', sql`${t.id} = 1`)],
+);
+
+/** How far each server table was downloaded, and the counts of its last run (migration 0008). */
+export const syncDownloads = sqliteTable('sync_downloads', {
+  table: text('table_name', {
+    enum: ['profiles', 'attempts', 'practice_answers', 'flashcard_reviews', 'personal_cards'],
+  }).primaryKey(),
+  /** The server's changed_at of the newest row seen, exactly as the server wrote it. */
+  cursor: text('cursor'),
+  rows: integer('rows').notNull(),
+  skipped: integer('skipped').notNull(),
+});
+
 /** Where a practice answer was given (PROMPT 015). */
 export const PRACTICE_SOURCES = ['practice', 'qotd', 'retake', 'domain'] as const;
 
