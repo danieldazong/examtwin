@@ -1,4 +1,5 @@
 import type { AppDatabase } from '../db/database';
+import { syncAccount } from '../db/schema';
 import type { IdGenerator } from '../ids';
 import {
   createAttemptSyncRepository,
@@ -31,6 +32,11 @@ const MAX_LISTED_FAILURES = 50;
 /** Events per batch, oldest first. */
 export const BATCH_SIZE = 50;
 
+/** Sent events are kept this long (PROMPT 023). The study data itself is never removed. */
+export const SENT_KEPT_MS = 30 * 24 * 60 * 60_000;
+/** Old events are looked for at most this often. */
+export const CLEAN_UP_EVERY_MS = 24 * 60 * 60_000;
+
 /** The database refused a read or a write: the sender stops and tries again later. */
 export class SyncStorageError extends Error {}
 
@@ -60,6 +66,11 @@ export interface SyncStore {
   /** When the phone removed this personal card, or null if it did not. */
   cardRemovedAt(cardId: string): number | null;
   markSent(refs: readonly SentRef[], now: number): void;
+  /**
+   * Deletes events sent more than 30 days ago, at most once a day (PROMPT 023). What waits or failed
+   * stays, and so does the newest sent event: the backup line in Settings reads its time.
+   */
+  removeOldSent(now: number): void;
   /** Counts a refusal. After MAX_REFUSALS the event is failed and stays on the phone. */
   markRefused(ref: SentRef, code: string, now: number): void;
   applyAttempt(ref: SentRef, copy: ServerAttempt, now: number): ApplyOutcome;
@@ -151,6 +162,21 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
 
     markSent(refs, now) {
       if (refs.length > 0) must(outbox.markSent(refs, now));
+    },
+
+    removeOldSent(now) {
+      const [owner] = db.select({ at: syncAccount.outboxCleanedAt }).from(syncAccount).all();
+      // No account was ever met, so nothing was ever sent.
+      if (owner === undefined) return;
+      // A time in the future means that the phone's clock was set back since.
+      const { at } = owner;
+      if (at !== null && at <= now && now - at < CLEAN_UP_EVERY_MS) return;
+      db.transaction((tx) => {
+        const queue = createOutboxRepository({ db: tx });
+        const newest = queue.counts().lastSentAt ?? 0;
+        must(queue.purgeSent(Math.max(0, Math.min(now - SENT_KEPT_MS, newest))));
+        tx.update(syncAccount).set({ outboxCleanedAt: now }).run();
+      });
     },
 
     markRefused(ref, code, now) {

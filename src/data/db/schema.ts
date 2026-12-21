@@ -226,6 +226,13 @@ export const syncAccount = sqliteTable(
     lastIncrementalAt: integer('last_incremental_at'),
     /** The app version that left out rows it could not read; another version downloads all again. */
     skippedVersion: text('skipped_version'),
+    /** Migration 0009 (PROMPT 023): when old sent events were last removed from the outbox. */
+    outboxCleanedAt: integer('outbox_cleaned_at'),
+    /**
+     * Migration 0009 (PROMPT 023, D74): when the user asked to delete this account, once the server has
+     * the request. If the account is then gone, this data must be cleared and never sent again.
+     */
+    deletionRequestedAt: integer('deletion_requested_at'),
   },
   (t) => [check('sync_account_one_row_check', sql`${t.id} = 1`)],
 );

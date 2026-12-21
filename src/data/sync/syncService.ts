@@ -533,6 +533,11 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
 
   function start(): () => void {
     if (session !== null || account.getState().kind === 'off') return stop;
+    try {
+      store.removeOldSent(clock());
+    } catch {
+      // Only old events take up room. The next start tries again.
+    }
     const stopSaved = store.onSaved(onSaved);
     const stopAppState = appState.subscribe((active) => {
       if (active) run(true);

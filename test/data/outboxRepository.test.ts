@@ -632,6 +632,37 @@ describe('outbox repository', () => {
       expect(repo.purgeSent(NOW + 5 * SECOND)).toEqual({ ok: true, deleted: 0 });
     });
 
+    it('keeps the removal of a card while an "add" of the same card is still here', async () => {
+      const { repo, enqueue, raw } = await setup();
+      const card = (cardId: string, eventType: 'personal_card.add' | 'personal_card.remove') => {
+        const more =
+          eventType === 'personal_card.add'
+            ? { questionId: 'FAKE-SYN-0001', createdAt: NOW }
+            : { removedAt: NOW + 5 };
+        const made = enqueue(
+          { eventType, eventVersion: 1, cardId, examId: 'fake', ...more },
+          NOW,
+          null,
+        );
+        if (!made.ok) throw new Error(made.error.code);
+        return made.id;
+      };
+      const failedAdd = card(ATTEMPT, 'personal_card.add');
+      const itsRemoval = card(ATTEMPT, 'personal_card.remove');
+      const otherRemoval = card(OTHER_ATTEMPT, 'personal_card.remove');
+      raw.run(`UPDATE outbox SET status = 'failed' WHERE id = ?`, [failedAdd]);
+      repo.markSent(
+        [itsRemoval, otherRemoval].map((id) => ({ id, revision: 1 })),
+        NOW,
+      );
+      expect(repo.purgeSent(NOW + MINUTE)).toEqual({ ok: true, deleted: 1 });
+      expect(repo.cardRemovedAt(ATTEMPT)).toBe(NOW + 5);
+      expect(repo.cardRemovedAt(OTHER_ATTEMPT)).toBeNull();
+      // Once the "add" was sent too, both may go.
+      raw.run(`UPDATE outbox SET status = 'sent', sent_at = ${NOW} WHERE id = ?`, [failedAdd]);
+      expect(repo.purgeSent(NOW + MINUTE)).toEqual({ ok: true, deleted: 2 });
+    });
+
     it('rejects a bad cut-off', async () => {
       const { repo } = await setup();
       const result = repo.purgeSent(-5);

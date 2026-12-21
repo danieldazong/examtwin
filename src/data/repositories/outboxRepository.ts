@@ -1,4 +1,18 @@
-import { and, asc, desc, eq, gt, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 import { z } from 'zod';
 
 import { contentIdSchema, formatZodIssues, slugSchema } from '@/config/schemas/common';
@@ -336,7 +350,11 @@ export interface OutboxRepository {
   cardRemovedAt(cardId: string): number | null;
   /** Every personal card with a removal in the outbox, sent or not. */
   removedCardIds(): Set<string>;
-  /** Deletes sent rows sent before `olderThan`. Returns how many were deleted. */
+  /**
+   * Deletes sent rows sent before `olderThan`. Returns how many were deleted. The removal of a personal
+   * card stays while an "add" of the same card is still here: without it, sending that one again would
+   * bring the card back.
+   */
   purgeSent(olderThan: number): { readonly ok: true; readonly deleted: number } | OutboxFailure;
   /**
    * Development content only (D33): deletes every event of these attempts, whatever its status.
@@ -768,6 +786,13 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
       const old = and(
         eq(outbox.status, 'sent'),
         lt(sql`coalesce(${outbox.sentAt}, ${outbox.createdAt})`, olderThan),
+        or(
+          ne(outbox.entity, 'personal_card'),
+          ne(outbox.operation, 'delete'),
+          sql`${payloadField('$.cardId')} NOT IN (
+            SELECT json_extract(other.payload_json, '$.cardId') FROM outbox AS other
+            WHERE other.entity = 'personal_card' AND other.status <> 'sent')`,
+        ),
       );
       try {
         return db.transaction((tx) => {
