@@ -57,6 +57,16 @@ describe('changed_at (D66)', () => {
 });
 
 describe('the migrations', () => {
+  it('only add, apart from the one check the owner approved replacing (D71)', () => {
+    const removing = migrations
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('--'))
+      .filter((line) => /\b(drop|truncate|rename|delete from|alter column)\b/i.test(line));
+    expect(removing.map((line) => line.trim())).toEqual([
+      'drop constraint attempts_answers_type_check,',
+    ]);
+  });
+
   it('name no hosted Supabase project and hold no key', () => {
     expect(migrations).not.toMatch(/supabase\.(co|in)\b/);
     expect(migrations).not.toMatch(/sb_(publishable|secret)_|eyJ[A-Za-z0-9_-]{10}/);

@@ -12,6 +12,7 @@ import {
   ATTEMPT_COLUMNS,
   attemptRowOf,
   flashcardReviewRowOf,
+  hasNewerAnswers,
   parseServerAttempt,
   parseServerProfile,
   personalCardRemovalOf,
@@ -291,6 +292,12 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
 
   function applyCopy(attempts: boolean, ref: SentRef, copy: unknown, now: number): ApplyOutcome {
     if (attempts) {
+      if (hasNewerAnswers(copy)) {
+        // Another phone with a newer app sent more than this one can read. The local copy stays, and
+        // there is nothing to report: the server holds the newer one (D71).
+        store.markSent([ref], now);
+        return 'applied';
+      }
       const attempt = parseServerAttempt(copy);
       return attempt === null ? 'unusable' : store.applyAttempt(ref, attempt, now);
     }

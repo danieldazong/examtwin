@@ -60,6 +60,14 @@ const attemptAnswer = z.strictObject({
   answeredAt: z.number().int().min(0).nullable(),
 });
 
+/**
+ * The form of attempts.answers this app writes (D71): { schemaVersion, items }. Version 1 was the plain
+ * list that PROMPT 021 sent.
+ */
+export const ANSWERS_VERSION = 2;
+
+const answerItems = z.array(attemptAnswer).max(1000);
+
 /** Only finished simulations have a row (D62): "in_progress" is not a valid status here. */
 export const FINISHED_STATUSES = ['submitted', 'expired_submitted', 'abandoned'] as const;
 
@@ -73,7 +81,7 @@ const attemptRow = z.strictObject({
   started_at: isoTime,
   submitted_at: isoTime.nullable(),
   ended_at: isoTime,
-  answers: z.array(attemptAnswer).max(1000),
+  answers: z.strictObject({ schemaVersion: z.literal(ANSWERS_VERSION), items: answerItems }),
   current_position: z.number().int().min(1).nullable(),
   result: attemptResultSchema.nullable(),
   revision,
@@ -173,13 +181,16 @@ export function attemptRowOf(attempt: AttemptForSync, userId: string): AttemptRo
     started_at: serverTime(session.startedAt),
     submitted_at: serverTime(session.submittedAt),
     ended_at: serverTime(session.submittedAt ?? session.abandonedAt),
-    answers: session.items.map((item, i) => ({
-      position: item.position,
-      questionId: item.questionId,
-      selectedIndex: session.answers[i]?.selectedIndex ?? null,
-      flagged: session.answers[i]?.flagged ?? false,
-      answeredAt: session.answers[i]?.answeredAt ?? null,
-    })),
+    answers: {
+      schemaVersion: ANSWERS_VERSION,
+      items: session.items.map((item, i) => ({
+        position: item.position,
+        questionId: item.questionId,
+        selectedIndex: session.answers[i]?.selectedIndex ?? null,
+        flagged: session.answers[i]?.flagged ?? false,
+        answeredAt: session.answers[i]?.answeredAt ?? null,
+      })),
+    },
     current_position: attempt.currentPosition,
     result: attempt.result,
     revision: attempt.revision,
@@ -207,6 +218,28 @@ const serverTimestamp = z.iso
   .datetime({ offset: true })
   .transform((text) => Math.floor(Date.parse(text)));
 
+/** Both known forms of attempts.answers, read as the list of answers. */
+const readAnswers = z.union([
+  answerItems,
+  z
+    .object({ schemaVersion: z.literal(ANSWERS_VERSION), items: answerItems })
+    .transform(({ items }) => items),
+]);
+
+const newerAnswers = z.object({
+  answers: z.object({
+    schemaVersion: z
+      .number()
+      .int()
+      .min(ANSWERS_VERSION + 1),
+  }),
+});
+
+/** True for an attempt whose answers a newer app version wrote, in a form this one cannot read. */
+export function hasNewerAnswers(row: unknown): boolean {
+  return newerAnswers.safeParse(row).success;
+}
+
 const attemptCopy = z.object({
   id: z.uuid(),
   exam_id: slugSchema,
@@ -215,7 +248,7 @@ const attemptCopy = z.object({
   started_at: serverTimestamp,
   submitted_at: serverTimestamp.nullable(),
   ended_at: serverTimestamp,
-  answers: z.array(attemptAnswer).max(1000),
+  answers: readAnswers,
   current_position: z.number().int().min(1).nullable(),
   result: attemptResultSchema.nullable(),
   revision,

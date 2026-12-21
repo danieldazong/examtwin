@@ -181,7 +181,12 @@ describe('what is sent, by event type', () => {
     });
     const stored = p.data.sessions.getAttemptResult(id);
     expect(row.result).toEqual(stored.ok && stored.result);
-    const answers = row.answers as Record<string, unknown>[];
+    // D71: the answers say which form they have.
+    const { schemaVersion, items: answers } = row.answers as {
+      schemaVersion: number;
+      items: Record<string, unknown>[];
+    };
+    expect(schemaVersion).toBe(2);
     expect(answers).toHaveLength(done.session.items.length);
     expect(answers[0]).toEqual({
       position: 1,
@@ -405,15 +410,20 @@ describe('D61: when the server ignores a revision', () => {
     expect(current.ok && current.exam?.examId).toBe(EXAM);
   });
 
-  it('attempt: a higher server revision replaces the local answers and result', async () => {
+  it.each([
+    ['version 2, as this app sends it', (items: unknown[]) => ({ schemaVersion: 2, items })],
+    ['version 1, the plain list of PROMPT 021', (items: unknown[]) => items],
+  ])('attempt: a higher server revision replaces the local copy (%s)', async (_name, form) => {
     const p = await phone();
     const id = submitted(p);
     await p.start();
     const local = p.data.sessions.getAttemptResult(id);
     if (!local.ok) throw new Error(local.error.code);
     const row = only(p, 'attempts');
-    const answers = (row.answers as { position: number }[]).map((a) =>
-      a.position === 3 ? { ...a, selectedIndex: 1, answeredAt: NOW } : a,
+    const answers = form(
+      (row.answers as { items: { position: number }[] }).items.map((a) =>
+        a.position === 3 ? { ...a, selectedIndex: 1, answeredAt: NOW } : a,
+      ),
     );
     const result = { ...local.result, answered: 2, unanswered: local.result.unanswered - 1 };
     p.server.tables.attempts.set(id, { ...row, answers, result, revision: 4 });
@@ -425,6 +435,23 @@ describe('D61: when the server ignores a revision', () => {
     const opened = p.data.sessions.openSimulation(id);
     expect(opened.ok && opened.session.answers[2]).toMatchObject({ selectedIndex: 1 });
     expect(p.raw.exec('SELECT revision FROM attempts')[0]!.values).toEqual([[4]]);
+  });
+
+  it('attempt: answers of a newer app version are left alone, and nothing looks broken', async () => {
+    const p = await phone();
+    const id = submitted(p);
+    await p.start();
+    const before = p.raw.exec('SELECT * FROM attempts')[0]!.values;
+    p.server.tables.attempts.set(id, {
+      ...only(p, 'attempts'),
+      answers: { schemaVersion: 3, items: [{ something: 'else' }] },
+      revision: 4,
+    });
+    p.raw.run(`UPDATE outbox SET status = 'pending', sent_at = NULL`);
+    await p.setActive(true);
+    expect(p.raw.exec('SELECT * FROM attempts')[0]!.values).toEqual(before);
+    expect(p.sync.getStatus()).toEqual({ kind: 'backed_up', at: p.clock() });
+    expect(only(p, 'attempts')).toMatchObject({ revision: 4, answers: { schemaVersion: 3 } });
   });
 
   it('attempt: the same revision is marked as sent and changes nothing', async () => {
