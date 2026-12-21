@@ -126,6 +126,8 @@ export const attempts = sqliteTable(
      * attempts, and for attempts submitted before migration 0003 until their first read.
      */
     resultJson: text('result_json'),
+    /** D61, migration 0006: the revision sent with a finished attempt, or taken from the server's. */
+    revision: integer('revision').notNull().default(1),
   },
   (t) => [
     index('attempts_exam_status_idx').on(t.examId, t.status),
@@ -155,7 +157,7 @@ export const userExams = sqliteTable(
 
 export const OUTBOX_STATUSES = ['pending', 'sent', 'failed'] as const;
 
-/** Changes waiting to be sent to the server. Table only; sync comes later (D4). */
+/** Changes waiting to be sent to the server (D4), sent by src/data/sync (PROMPT 021). */
 export const outbox = sqliteTable(
   'outbox',
   {
@@ -174,6 +176,11 @@ export const outbox = sqliteTable(
     nextAttemptAt: integer('next_attempt_at'),
     /** When the row was marked sent (epoch ms), used by purgeSent. */
     sentAt: integer('sent_at'),
+    /**
+     * Migration 0006 (PROMPT 021): goes up by one whenever a waiting event gets a new payload, so an
+     * event that changed while it was being sent is not marked as sent.
+     */
+    revision: integer('revision').notNull().default(1),
   },
   (t) => [
     index('outbox_status_created_idx').on(t.status, t.createdAt),
@@ -181,6 +188,22 @@ export const outbox = sqliteTable(
       .on(t.dedupeKey)
       .where(sql`${t.status} = 'pending'`),
     check('outbox_status_check', sql`${t.status} IN ('pending', 'sent', 'failed')`),
+  ],
+);
+
+/**
+ * The revision of the last change to the exam choice or date (D61, migration 0006). One row at most;
+ * none until the first change is queued for the server.
+ */
+export const syncProfile = sqliteTable(
+  'sync_profile',
+  {
+    id: integer('id').primaryKey(),
+    revision: integer('revision').notNull(),
+  },
+  (t) => [
+    check('sync_profile_one_row_check', sql`${t.id} = 1`),
+    check('sync_profile_revision_check', sql`${t.revision} >= 1`),
   ],
 );
 

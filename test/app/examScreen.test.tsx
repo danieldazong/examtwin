@@ -258,7 +258,7 @@ describe('timer on the screen (2g, 3)', () => {
     expect(screen.getByTestId('results-title').props.children).toBe(appStrings.results.title(1));
     expect(stored(app, id).status).toBe('expired_submitted');
     expect(stored(app, id).session.answers[0]!.selectedIndex).toBe(1);
-    const queued = rows(app.raw, 'SELECT payload_json FROM outbox').map(
+    const queued = rows(app.raw, "SELECT payload_json FROM outbox WHERE entity <> 'profile'").map(
       (row) => (JSON.parse(String(row.payload_json)) as { status: string }).status,
     );
     expect(queued).toEqual(['expired_submitted']);

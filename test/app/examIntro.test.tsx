@@ -84,7 +84,9 @@ describe('Exam Intro (S4)', () => {
     await fireEvent.press(start);
     await waitFor(() => expect(app.getPathname()).toMatch(UUID));
     expect(attemptCount(app)).toBe(1);
-    expect(rows(app.raw, 'SELECT count(*) AS n FROM outbox')[0]!.n).toBe(1);
+    expect(rows(app.raw, "SELECT count(*) AS n FROM outbox WHERE entity <> 'profile'")[0]!.n).toBe(
+      1,
+    );
 
     expect(await screen.findByTestId('exam-question')).toBeTruthy();
     const id = app.getPathname().slice('/exam/'.length);

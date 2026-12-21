@@ -16,6 +16,7 @@ const TABLES = [
   'personal_cards',
   'practice_answers',
   'questions',
+  'sync_profile',
   'user_exams',
 ];
 

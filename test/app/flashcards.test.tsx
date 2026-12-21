@@ -275,9 +275,9 @@ describe('study session (4b to 4e)', () => {
 
     await fireEvent.press(screen.getByTestId('flashcards-rate-good'));
     expect(count(app, 'flashcard_reviews')).toBe(1);
-    expect(rows(app.raw, 'SELECT entity, operation FROM outbox')).toEqual([
-      { entity: 'flashcard_review', operation: 'insert' },
-    ]);
+    expect(rows(app.raw, "SELECT entity, operation FROM outbox WHERE entity <> 'profile'")).toEqual(
+      [{ entity: 'flashcard_review', operation: 'insert' }],
+    );
     expect(screen.getByText('2 of 20')).toBeTruthy();
     expect(text('flashcards-front')).toBe(MEDS[1]!.front);
     expect(text('flashcards-tally')).toBe('Again: 0 · Good: 1 · Easy: 0');
@@ -291,7 +291,7 @@ describe('study session (4b to 4e)', () => {
     expect(text('flashcards-summary-good')).toBe('Good: 18');
     expect(text('flashcards-summary-easy')).toBe('Easy: 1');
     expect(count(app, 'flashcard_reviews')).toBe(20);
-    expect(count(app, 'outbox')).toBe(20);
+    expect(rows(app.raw, "SELECT id FROM outbox WHERE entity <> 'profile'")).toHaveLength(20);
 
     await fireEvent.press(screen.getByTestId('flashcards-done'));
     await waitFor(() => expect(app.getPathname()).toBe('/flashcards'));

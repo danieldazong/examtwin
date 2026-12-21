@@ -13,7 +13,7 @@ describe('createAppData', () => {
     const { db } = await createTestDatabase();
     const data = createAppData(db, {
       clock: () => now,
-      newId: () => 'id-1',
+      newId: () => '00000000-0000-4000-8000-000000000001',
       getExamConfig: (examId) => (examId === 'fake' ? fakeExamConfig : undefined),
       accessPolicy: freeFormsOnlyPolicy,
     });
@@ -21,6 +21,11 @@ describe('createAppData', () => {
     expect(data.userExams.setCurrentExam('fake', now)).toEqual({ ok: true });
     expect(data.userExams.getCurrentExam()).toMatchObject({ ok: true, exam: { examId: 'fake' } });
     expect(data.sessions.resumeActive('fake')).toEqual({ ok: true, resumed: null });
-    expect(data.outbox.listDue(now, 10)).toMatchObject({ ok: true, events: [] });
+    // The chosen exam is queued for the server (PROMPT 021); nothing else is.
+    expect(data.outbox.listDue(now, 10)).toMatchObject({
+      ok: true,
+      events: [{ event: { eventType: 'profile.update', currentExamId: 'fake', revision: 2 } }],
+      invalid: [],
+    });
   });
 });

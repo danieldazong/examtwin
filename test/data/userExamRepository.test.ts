@@ -2,7 +2,7 @@ import { describe, expect, it } from '@jest/globals';
 
 import { createUserExamRepository } from '@/data/repositories/userExamRepository';
 
-import { NOW } from './fixtures';
+import { NOW, sequentialUuids } from './fixtures';
 import { createTestDatabase, rows } from './testDb';
 
 async function setup() {
@@ -207,5 +207,85 @@ describe('saveExamSelection (one transaction, PROMPT 011)', () => {
     const result = repo.saveExamSelection(examId, date, now);
     expect(result.ok ? 'ok' : result.error.code).toBe('invalid_input');
     expect(rows(raw, 'SELECT COUNT(*) AS n FROM user_exams')).toEqual([{ n: 0 }]);
+  });
+});
+
+describe('changes queued for the server (PROMPT 021)', () => {
+  async function queueing() {
+    const test = await createTestDatabase();
+    const repo = createUserExamRepository({ db: test.db, newId: sequentialUuids() });
+    const queued = () =>
+      rows(test.raw, 'SELECT * FROM outbox ORDER BY rowid').map((row) => ({
+        key: row.dedupe_key,
+        status: row.status,
+        ...(JSON.parse(String(row.payload_json)) as Record<string, unknown>),
+      }));
+    const revision = () => rows(test.raw, 'SELECT revision FROM sync_profile');
+    return { ...test, repo, queued, revision };
+  }
+
+  it('queues the exam and its date, one revision higher on every change, as one event', async () => {
+    const { repo, queued, revision } = await queueing();
+    repo.setCurrentExam('ptce', NOW);
+    expect(queued()).toEqual([
+      {
+        key: 'profile:current',
+        status: 'pending',
+        eventType: 'profile.update',
+        eventVersion: 1,
+        currentExamId: 'ptce',
+        examDate: null,
+        revision: 2,
+        changedAt: NOW,
+      },
+    ]);
+    repo.setExamDate('ptce', '2027-03-15', NOW + 1);
+    repo.saveExamSelection('fake', '2027-05-05', NOW + 2);
+    expect(queued()).toEqual([
+      expect.objectContaining({
+        currentExamId: 'fake',
+        examDate: '2027-05-05',
+        revision: 4,
+        changedAt: NOW + 2,
+      }),
+    ]);
+    expect(revision()).toEqual([{ revision: 4 }]);
+  });
+
+  it('queues nothing when the current exam and its date stay the same', async () => {
+    const { repo, queued, revision } = await queueing();
+    repo.saveExamSelection('ptce', '2027-03-15', NOW);
+    repo.saveExamSelection('ptce', '2027-03-15', NOW + 1);
+    repo.setCurrentExam('ptce', NOW + 2);
+    repo.setExamDate('ptce', '2027-03-15', NOW + 3);
+    // The date of an exam that is not the current one is not part of the profile.
+    repo.setExamDate('fake', '2027-06-06', NOW + 4);
+    expect(queued()).toHaveLength(1);
+    expect(revision()).toEqual([{ revision: 2 }]);
+  });
+
+  it('sends the date the chosen exam already had', async () => {
+    const { repo, queued } = await queueing();
+    repo.setExamDate('fake', '2027-06-06', NOW);
+    repo.setCurrentExam('fake', NOW + 1);
+    expect(queued()).toEqual([expect.objectContaining({ examDate: '2027-06-06' })]);
+  });
+
+  it('saves nothing at all when the change cannot be queued (D23)', async () => {
+    const { repo, raw, revision } = await queueing();
+    repo.setCurrentExam('ptce', NOW);
+    raw.run(`CREATE TRIGGER refuse_outbox BEFORE UPDATE ON outbox
+             BEGIN SELECT RAISE(ABORT, 'refused by test'); END;`);
+    const result = repo.setExamDate('ptce', '2027-03-15', NOW + 1);
+    expect(result.ok ? 'ok' : result.error.code).toBe('database_error');
+    const current = repo.getCurrentExam();
+    expect(current.ok && current.exam?.examDate).toBeNull();
+    expect(revision()).toEqual([{ revision: 2 }]);
+  });
+
+  it('queues nothing without an id generator (Diagnostics, and the sync itself)', async () => {
+    const { repo, raw } = await setup();
+    repo.saveExamSelection('ptce', '2027-03-15', NOW);
+    expect(rows(raw, 'SELECT COUNT(*) AS n FROM outbox')).toEqual([{ n: 0 }]);
   });
 });

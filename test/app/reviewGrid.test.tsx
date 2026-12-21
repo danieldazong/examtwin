@@ -180,7 +180,7 @@ describe('submitting (6)', () => {
     const attempts = rows(app.raw, 'SELECT id, status, submitted_at FROM attempts');
     expect(attempts).toHaveLength(1);
     expect(attempts[0]).toMatchObject({ id, status: 'submitted' });
-    const queued = rows(app.raw, 'SELECT payload_json FROM outbox').map(
+    const queued = rows(app.raw, "SELECT payload_json FROM outbox WHERE entity <> 'profile'").map(
       (row) => (JSON.parse(String(row.payload_json)) as { status: string }).status,
     );
     expect(queued).toEqual(['submitted']);

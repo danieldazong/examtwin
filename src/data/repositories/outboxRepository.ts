@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, lte, or, sql, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { contentIdSchema, formatZodIssues, slugSchema } from '@/config/schemas/common';
@@ -16,12 +16,13 @@ import {
   DATABASE_ERROR_MESSAGE,
   failure,
   isEpochMs,
+  isoDateSchema,
   parseJson,
   type Failure,
 } from './shared';
 
 /*
- * The outbox holds changes waiting to be sent to the server (sending arrives in M6). Every event
+ * The outbox holds changes waiting to be sent to the server (src/data/sync sends them). Every event
  * is validated before it is written and again when it is read. Events carry ids, positions,
  * indexes and times only: never question text and never personal data.
  */
@@ -116,12 +117,26 @@ export const personalCardRemoveEventSchema = z.strictObject({
   removedAt: epochMs,
 });
 
+/**
+ * Version 1 of "profile.update" (PROMPT 021): the exam choice and its date after a change. Its
+ * revision is one higher than the change before it (D61).
+ */
+export const profileUpdateEventSchema = z.strictObject({
+  eventType: z.literal('profile.update'),
+  eventVersion: z.literal(OUTBOX_EVENT_VERSION),
+  currentExamId: slugSchema,
+  examDate: isoDateSchema.nullable(),
+  revision: z.number().int().min(1),
+  changedAt: epochMs,
+});
+
 export const outboxEventSchema = z.discriminatedUnion('eventType', [
   attemptSnapshotEventSchema,
   practiceAnswerEventSchema,
   flashcardReviewEventSchema,
   personalCardAddEventSchema,
   personalCardRemoveEventSchema,
+  profileUpdateEventSchema,
 ]);
 
 export type OutboxEvent = z.infer<typeof outboxEventSchema>;
@@ -136,6 +151,7 @@ const EVENT_TARGETS: Record<OutboxEvent['eventType'], { entity: string; operatio
   'flashcard.review': { entity: 'flashcard_review', operation: 'insert' },
   'personal_card.add': { entity: 'personal_card', operation: 'insert' },
   'personal_card.remove': { entity: 'personal_card', operation: 'delete' },
+  'profile.update': { entity: 'profile', operation: 'update' },
 };
 
 /** Builds the snapshot event for a session. Copies ids, positions, indexes and times only. */
@@ -202,6 +218,38 @@ export interface DueEvent {
   readonly attemptCount: number;
 }
 
+/** An event as it was when it was read: the outbox row and the revision of its payload. */
+export interface SentRef {
+  readonly id: string;
+  readonly revision: number;
+}
+
+export interface SendableEvent extends DueEvent, SentRef {}
+
+/** How the outbox stands. A simulation in progress is not counted: it is never sent (D62). */
+export interface OutboxCounts {
+  readonly pending: number;
+  readonly sent: number;
+  readonly failed: number;
+  readonly lastSentAt: number | null;
+  /** The earliest time a refused, still waiting event may be tried again, or null. */
+  readonly nextAttemptAt: number | null;
+}
+
+/** Failed events of one type with one error code. Never a payload. */
+export interface OutboxFailureGroup {
+  readonly eventType: string;
+  readonly code: string;
+  readonly count: number;
+}
+
+export interface MarkFailedOptions {
+  /** Failures before the row is given up on. Default: OUTBOX_MAX_ATTEMPTS. */
+  readonly maxAttempts?: number;
+  /** Only when the payload is still the one that was sent; 'not_found' otherwise. */
+  readonly revision?: number;
+}
+
 export interface MarkFailedResult {
   readonly ok: true;
   readonly status: 'pending' | 'failed';
@@ -227,10 +275,38 @@ export interface OutboxRepository {
         readonly invalid: readonly { readonly id: string; readonly problems: readonly string[] }[];
       }
     | OutboxFailure;
-  /** Marks pending rows as sent. Rows that are not pending are left alone. */
-  markSent(ids: readonly string[], now: number): { readonly ok: true } | OutboxFailure;
+  /**
+   * What the sender may send now: listDue without the simulations in progress (D62), and with each
+   * event's revision.
+   */
+  listSendable(
+    now: number,
+    limit: number,
+  ):
+    | {
+        readonly ok: true;
+        readonly events: readonly SendableEvent[];
+        readonly invalid: readonly SentRef[];
+      }
+    | OutboxFailure;
+  /**
+   * Marks pending rows as sent, each only if its revision is still the one that was sent: an event
+   * that changed meanwhile stays pending and is sent again. Rows that are not pending are left alone.
+   */
+  markSent(sent: readonly SentRef[], now: number): { readonly ok: true } | OutboxFailure;
+  /** True while the row is pending with this revision. */
+  isUnchanged(ref: SentRef): boolean;
   /** Records a failed send: counts it, schedules the retry, and gives up after 10 attempts. */
-  markFailed(id: string, safeErrorCode: string, now: number): MarkFailedResult | OutboxFailure;
+  markFailed(
+    id: string,
+    safeErrorCode: string,
+    now: number,
+    options?: MarkFailedOptions,
+  ): MarkFailedResult | OutboxFailure;
+  counts(): OutboxCounts;
+  failures(): readonly OutboxFailureGroup[];
+  /** When this personal card was removed on the phone, or null: a removal always wins. */
+  cardRemovedAt(cardId: string): number | null;
   /** Deletes sent rows sent before `olderThan`. Returns how many were deleted. */
   purgeSent(olderThan: number): { readonly ok: true; readonly deleted: number } | OutboxFailure;
   /**
@@ -263,6 +339,13 @@ function checkNow(now: number): OutboxFailure | null {
     : failure('invalid_input', 'now must be a whole number of milliseconds since the epoch');
 }
 
+/** A field of the stored payload, or null when the payload is not JSON. */
+const payloadField = (path: string): SQL =>
+  sql`CASE WHEN json_valid(${outbox.payloadJson}) THEN json_extract(${outbox.payloadJson}, ${path}) END`;
+
+/** Not a simulation in progress. */
+const sendable = sql`NOT (${outbox.entity} = 'attempt' AND coalesce(${payloadField('$.status')}, '') = 'in_progress')`;
+
 function parseStoredEvent(
   payloadJson: string,
 ): { ok: true; event: OutboxEvent } | { ok: false; problems: string[] } {
@@ -276,6 +359,41 @@ function parseStoredEvent(
 
 export function createOutboxRepository(deps: { readonly db: AppDatabase }): OutboxRepository {
   const { db } = deps;
+
+  /** Pending rows that are due and match, oldest first, split into valid events and invalid rows. */
+  function readDue(now: number, limit: number, only?: SQL) {
+    const rows = db
+      .select()
+      .from(outbox)
+      .where(
+        and(
+          eq(outbox.status, 'pending'),
+          or(isNull(outbox.nextAttemptAt), lte(outbox.nextAttemptAt, now)),
+          only,
+        ),
+      )
+      .orderBy(asc(outbox.createdAt), asc(outbox.id))
+      .limit(limit)
+      .all();
+    const events: SendableEvent[] = [];
+    const invalid: { id: string; revision: number; problems: string[] }[] = [];
+    for (const { id, revision, payloadJson, dedupeKey, createdAt, attemptCount } of rows) {
+      const stored = parseStoredEvent(payloadJson);
+      if (stored.ok) {
+        events.push({ id, revision, event: stored.event, dedupeKey, createdAt, attemptCount });
+      } else invalid.push({ id, revision, problems: stored.problems });
+    }
+    return { events, invalid };
+  }
+
+  /** Bad input for a list, or null. */
+  function checkList(now: number, limit: number): OutboxFailure | null {
+    const badNow = checkNow(now);
+    if (badNow !== null) return badNow;
+    return !Number.isInteger(limit) || limit < 1 || limit > MAX_DUE_LIMIT
+      ? failure('invalid_input', `limit must be a whole number from 1 to ${MAX_DUE_LIMIT}`)
+      : null;
+  }
 
   return {
     enqueue(event, options) {
@@ -306,7 +424,15 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
                   .get();
           if (existing !== undefined) {
             tx.update(outbox)
-              .set({ ...target, payloadJson })
+              // A new payload is a new event to the sender: earlier failures were not about it.
+              .set({
+                ...target,
+                payloadJson,
+                revision: sql`${outbox.revision} + 1`,
+                attemptCount: 0,
+                nextAttemptAt: null,
+                lastError: null,
+              })
               .where(eq(outbox.id, existing.id))
               .run();
             return { ok: true, id: existing.id, coalesced: true } as const;
@@ -322,54 +448,46 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
     },
 
     listDue(now, limit) {
-      const badNow = checkNow(now);
-      if (badNow !== null) return badNow;
-      if (!Number.isInteger(limit) || limit < 1 || limit > MAX_DUE_LIMIT) {
-        return failure('invalid_input', `limit must be a whole number from 1 to ${MAX_DUE_LIMIT}`);
-      }
-      const rows = db
-        .select()
-        .from(outbox)
-        .where(
-          and(
-            eq(outbox.status, 'pending'),
-            or(isNull(outbox.nextAttemptAt), lte(outbox.nextAttemptAt, now)),
-          ),
-        )
-        .orderBy(asc(outbox.createdAt), asc(outbox.id))
-        .limit(limit)
-        .all();
-      const events: DueEvent[] = [];
-      const invalid: { id: string; problems: string[] }[] = [];
-      for (const row of rows) {
-        const stored = parseStoredEvent(row.payloadJson);
-        if (!stored.ok) {
-          invalid.push({ id: row.id, problems: stored.problems });
-          continue;
-        }
-        events.push({
-          id: row.id,
-          event: stored.event,
-          dedupeKey: row.dedupeKey,
-          createdAt: row.createdAt,
-          attemptCount: row.attemptCount,
-        });
-      }
-      return { ok: true, events, invalid };
+      const problem = checkList(now, limit);
+      if (problem !== null) return problem;
+      const { events, invalid } = readDue(now, limit);
+      return {
+        ok: true,
+        events: events.map(({ revision: _revision, ...event }) => event),
+        invalid: invalid.map(({ id, problems }) => ({ id, problems })),
+      };
     },
 
-    markSent(ids, now) {
+    listSendable(now, limit) {
+      const problem = checkList(now, limit);
+      if (problem !== null) return problem;
+      const { events, invalid } = readDue(now, limit, sendable);
+      return { ok: true, events, invalid: invalid.map(({ id, revision }) => ({ id, revision })) };
+    },
+
+    isUnchanged({ id, revision }) {
+      const row = db
+        .select({ revision: outbox.revision })
+        .from(outbox)
+        .where(and(eq(outbox.id, id), eq(outbox.status, 'pending')))
+        .get();
+      return row?.revision === revision;
+    },
+
+    markSent(sent, now) {
       const badNow = checkNow(now);
       if (badNow !== null) return badNow;
-      if (!ids.every((id) => uuidSchema.safeParse(id).success)) {
+      if (!sent.every(({ id }) => uuidSchema.safeParse(id).success)) {
         return failure('invalid_input', 'every outbox id must be a UUID');
       }
       try {
         db.transaction((tx) => {
-          for (const part of chunk(ids)) {
+          for (const { id, revision } of sent) {
             tx.update(outbox)
               .set({ status: 'sent', sentAt: now, nextAttemptAt: null })
-              .where(and(inArray(outbox.id, part), eq(outbox.status, 'pending')))
+              .where(
+                and(eq(outbox.id, id), eq(outbox.revision, revision), eq(outbox.status, 'pending')),
+              )
               .run();
           }
         });
@@ -379,7 +497,8 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
       }
     },
 
-    markFailed(id, safeErrorCode, now) {
+    markFailed(id, safeErrorCode, now, options = {}) {
+      const { maxAttempts = OUTBOX_MAX_ATTEMPTS, revision } = options;
       const badNow = checkNow(now);
       if (badNow !== null) return badNow;
       if (!uuidSchema.safeParse(id).success) {
@@ -393,11 +512,17 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
           const row = tx
             .select({ attemptCount: outbox.attemptCount })
             .from(outbox)
-            .where(and(eq(outbox.id, id), eq(outbox.status, 'pending')))
+            .where(
+              and(
+                eq(outbox.id, id),
+                eq(outbox.status, 'pending'),
+                revision === undefined ? undefined : eq(outbox.revision, revision),
+              ),
+            )
             .get();
           if (row === undefined) return failure('not_found', 'no pending outbox row has this id');
           const attemptCount = row.attemptCount + 1;
-          const gaveUp = attemptCount >= OUTBOX_MAX_ATTEMPTS;
+          const gaveUp = attemptCount >= maxAttempts;
           const status = gaveUp ? 'failed' : 'pending';
           const nextAttemptAt = gaveUp ? null : now + backoffMs(attemptCount);
           tx.update(outbox)
@@ -409,6 +534,68 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
       } catch {
         return failure('database_error', DATABASE_ERROR_MESSAGE);
       }
+    },
+
+    counts() {
+      const [row] = db
+        .select({
+          pending: sql<number>`coalesce(sum(${outbox.status} = 'pending' AND ${sendable}), 0)`,
+          sent: sql<number>`coalesce(sum(${outbox.status} = 'sent'), 0)`,
+          failed: sql<number>`coalesce(sum(${outbox.status} = 'failed'), 0)`,
+          lastSentAt: sql<number | null>`max(${outbox.sentAt})`,
+          nextAttemptAt: sql<
+            number | null
+          >`min(CASE WHEN ${outbox.status} = 'pending' AND ${sendable} THEN ${outbox.nextAttemptAt} END)`,
+        })
+        .from(outbox)
+        .all();
+      return {
+        pending: Number(row?.pending ?? 0),
+        sent: Number(row?.sent ?? 0),
+        failed: Number(row?.failed ?? 0),
+        lastSentAt: row?.lastSentAt ?? null,
+        nextAttemptAt: row?.nextAttemptAt ?? null,
+      };
+    },
+
+    failures() {
+      return db
+        .select({
+          entity: outbox.entity,
+          operation: outbox.operation,
+          code: outbox.lastError,
+          count: sql<number>`count(*)`,
+        })
+        .from(outbox)
+        .where(eq(outbox.status, 'failed'))
+        .groupBy(outbox.entity, outbox.operation, outbox.lastError)
+        .orderBy(asc(outbox.entity), asc(outbox.operation), asc(outbox.lastError))
+        .all()
+        .map(({ entity, operation, code, count }) => {
+          const known = Object.entries(EVENT_TARGETS).find(
+            ([, target]) => target.entity === entity && target.operation === operation,
+          );
+          return {
+            eventType: known?.[0] ?? `${entity}.${operation}`,
+            code: code ?? 'unknown',
+            count: Number(count),
+          };
+        });
+    },
+
+    cardRemovedAt(cardId) {
+      const [row] = db
+        .select({ at: sql<number | null>`min(${payloadField('$.removedAt')})` })
+        .from(outbox)
+        .where(
+          and(
+            eq(outbox.entity, 'personal_card'),
+            eq(outbox.operation, 'delete'),
+            eq(payloadField('$.cardId'), cardId),
+          ),
+        )
+        .all();
+      return row?.at ?? null;
     },
 
     deleteForAttempts(attemptIds) {

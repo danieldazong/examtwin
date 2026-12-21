@@ -82,6 +82,7 @@ describe('outbox repository', () => {
           dedupe_key: `attempt:${ATTEMPT}`,
           next_attempt_at: null,
           sent_at: null,
+          revision: 1,
         },
       ]);
     });
@@ -141,7 +142,9 @@ describe('outbox repository', () => {
     it('never coalesces into a sent row', async () => {
       const { repo, enqueue, stored } = await setup();
       const first = enqueue(snapshot(ATTEMPT, null));
-      expect(first.ok && repo.markSent([first.id], NOW + SECOND).ok).toBe(true);
+      expect(first.ok && repo.markSent([{ id: first.id, revision: 1 }], NOW + SECOND).ok).toBe(
+        true,
+      );
       const second = enqueue(snapshot(ATTEMPT, NOW + 2 * SECOND), NOW + 2 * SECOND);
       expect(second.ok && second.coalesced).toBe(false);
       const all = stored();
@@ -221,7 +224,7 @@ describe('outbox repository', () => {
       const sent = enqueue(snapshot(), NOW, null);
       const failed = enqueue(snapshot(), NOW, null);
       if (!sent.ok || !failed.ok) throw new Error('enqueue failed');
-      repo.markSent([sent.id], NOW);
+      repo.markSent([{ id: sent.id, revision: 1 }], NOW);
       for (let i = 0; i < OUTBOX_MAX_ATTEMPTS; i += 1)
         repo.markFailed(failed.id, 'network_error', NOW);
       const due = repo.listDue(NOW + 24 * 60 * MINUTE, 10);
@@ -255,7 +258,15 @@ describe('outbox repository', () => {
       const { repo, enqueue, stored } = await setup();
       const a = enqueue(snapshot(), NOW, null);
       if (!a.ok) throw new Error('enqueue failed');
-      expect(repo.markSent([a.id, OTHER_ATTEMPT], NOW + SECOND)).toEqual({ ok: true });
+      expect(
+        repo.markSent(
+          [
+            { id: a.id, revision: 1 },
+            { id: OTHER_ATTEMPT, revision: 1 },
+          ],
+          NOW + SECOND,
+        ),
+      ).toEqual({ ok: true });
       expect(stored()[0]).toMatchObject({ status: 'sent', sent_at: NOW + SECOND });
     });
 
@@ -264,13 +275,13 @@ describe('outbox repository', () => {
       const a = enqueue(snapshot(), NOW, null);
       if (!a.ok) throw new Error('enqueue failed');
       for (let i = 0; i < OUTBOX_MAX_ATTEMPTS; i += 1) repo.markFailed(a.id, 'network_error', NOW);
-      repo.markSent([a.id], NOW);
+      repo.markSent([{ id: a.id, revision: 1 }], NOW);
       expect(stored()[0]).toMatchObject({ status: 'failed', sent_at: null });
     });
 
     it('rejects ids that are not UUIDs', async () => {
       const { repo } = await setup();
-      const result = repo.markSent(['nope'], NOW);
+      const result = repo.markSent([{ id: 'nope', revision: 1 }], NOW);
       expect(result.ok ? 'ok' : result.error.code).toBe('invalid_input');
     });
   });
@@ -336,6 +347,169 @@ describe('outbox repository', () => {
     });
   });
 
+  describe('the revision guard (PROMPT 021)', () => {
+    it('goes up with every coalesced payload, and earlier failures are forgotten', async () => {
+      const { repo, enqueue, stored } = await setup();
+      const first = enqueue(snapshot());
+      if (!first.ok) throw new Error('enqueue failed');
+      repo.markFailed(first.id, 'network_error', NOW);
+      enqueue(snapshot(ATTEMPT, NOW + SECOND), NOW + SECOND);
+      expect(stored()).toHaveLength(1);
+      expect(stored()[0]).toMatchObject({
+        revision: 2,
+        attempt_count: 0,
+        next_attempt_at: null,
+        last_error: null,
+      });
+      enqueue(snapshot(ATTEMPT, NOW + 2 * SECOND), NOW + 2 * SECOND);
+      expect(stored()[0]!.revision).toBe(3);
+    });
+
+    it('markSent leaves an event that changed after it was read, and marks the others', async () => {
+      const { repo, enqueue, stored } = await setup();
+      const changed = enqueue(snapshot());
+      const other = enqueue(snapshot(OTHER_ATTEMPT), NOW + 1, attemptDedupeKey(OTHER_ATTEMPT));
+      if (!changed.ok || !other.ok) throw new Error('enqueue failed');
+      const read = [
+        { id: changed.id, revision: 1 },
+        { id: other.id, revision: 1 },
+      ];
+      enqueue(snapshot(ATTEMPT, NOW + SECOND), NOW + SECOND);
+      expect(read.map(repo.isUnchanged)).toEqual([false, true]);
+      expect(repo.markSent(read, NOW + 2 * SECOND)).toEqual({ ok: true });
+      expect(stored().map((r) => r.status)).toEqual(['pending', 'sent']);
+      expect(repo.markSent([{ id: changed.id, revision: 2 }], NOW + 3 * SECOND).ok).toBe(true);
+      expect(stored().map((r) => r.status)).toEqual(['sent', 'sent']);
+      // A sent row is not "unchanged and waiting" any more.
+      expect(repo.isUnchanged({ id: changed.id, revision: 2 })).toBe(false);
+    });
+
+    it('markFailed with a revision does not count a refusal of an older payload', async () => {
+      const { repo, enqueue, stored } = await setup();
+      const event = enqueue(snapshot());
+      if (!event.ok) throw new Error('enqueue failed');
+      enqueue(snapshot(ATTEMPT, NOW + SECOND));
+      const old = repo.markFailed(event.id, 'code_23514', NOW, { revision: 1 });
+      expect(old.ok ? 'ok' : old.error.code).toBe('not_found');
+      expect(stored()[0]!.attempt_count).toBe(0);
+    });
+
+    it('markFailed gives up after the given number of tries', async () => {
+      const { repo, enqueue } = await setup();
+      const event = enqueue(snapshot());
+      if (!event.ok) throw new Error('enqueue failed');
+      const results = [1, 2, 3].map((n) =>
+        repo.markFailed(event.id, 'code_23514', NOW + n, { maxAttempts: 3, revision: 1 }),
+      );
+      expect(results.map((r) => (r.ok ? [r.status, r.nextAttemptAt] : null))).toEqual([
+        ['pending', NOW + 1 + 30 * SECOND],
+        ['pending', NOW + 2 + MINUTE],
+        ['failed', null],
+      ]);
+    });
+  });
+
+  describe('listSendable and counts (PROMPT 021)', () => {
+    const finished = (attemptId: string, status: 'submitted' | 'abandoned') => ({
+      ...snapshot(attemptId),
+      status,
+      submittedAt: status === 'submitted' ? NOW : null,
+      abandonedAt: status === 'abandoned' ? NOW : null,
+    });
+
+    it('leaves out simulations in progress, also when they fill the first batch', async () => {
+      const { repo, enqueue } = await setup();
+      for (let i = 0; i < 3; i += 1) enqueue(snapshot(), NOW + i, null);
+      const done = enqueue(finished(OTHER_ATTEMPT, 'submitted'), NOW + 10, null);
+      const left = enqueue(finished(ATTEMPT, 'abandoned'), NOW + 11, null);
+      if (!done.ok || !left.ok) throw new Error('enqueue failed');
+      const sendable = repo.listSendable(NOW + 20, 2);
+      expect(sendable.ok && sendable.events.map((e) => [e.id, e.revision])).toEqual([
+        [done.id, 1],
+        [left.id, 1],
+      ]);
+      expect(repo.counts()).toEqual({
+        pending: 2,
+        sent: 0,
+        failed: 0,
+        lastSentAt: null,
+        nextAttemptAt: null,
+      });
+    });
+
+    it('returns a payload that is not JSON as invalid, never as an event', async () => {
+      const { repo, enqueue, raw } = await setup();
+      const broken = enqueue(snapshot(), NOW, null);
+      if (!broken.ok) throw new Error('enqueue failed');
+      raw.run(`UPDATE outbox SET payload_json = '{not json'`);
+      expect(repo.listSendable(NOW, 50)).toEqual({
+        ok: true,
+        events: [],
+        invalid: [{ id: broken.id, revision: 1 }],
+      });
+      expect(repo.counts().pending).toBe(1);
+    });
+
+    it.each([0, 101])('rejects a limit of %s', async (limit) => {
+      const { repo } = await setup();
+      const result = repo.listSendable(NOW, limit);
+      expect(result.ok ? 'ok' : result.error.code).toBe('invalid_input');
+    });
+
+    it('counts, the last send, the next retry, and the failures by type and code', async () => {
+      const { repo, enqueue } = await setup();
+      const add = (answerId: string) =>
+        enqueue(
+          {
+            eventType: 'practice.answer',
+            eventVersion: 1,
+            answerId,
+            examId: 'fake',
+            questionId: 'FAKE-SYN-0001',
+            selectedIndex: 0,
+            isCorrect: true,
+            answeredAt: NOW,
+            source: 'practice',
+          },
+          NOW,
+          null,
+        );
+      const made = [add(ATTEMPT), add(ATTEMPT), add(ATTEMPT), add(ATTEMPT), add(ATTEMPT)];
+      const [a, b, c, d] = made.map((r) => (r.ok ? r.id : ''));
+      repo.markSent([{ id: a!, revision: 1 }], NOW + SECOND);
+      repo.markSent([{ id: b!, revision: 1 }], NOW + 2 * SECOND);
+      repo.markFailed(c!, 'code_23514', NOW, { maxAttempts: 1 });
+      repo.markFailed(d!, 'code_42501', NOW);
+      expect(repo.counts()).toEqual({
+        pending: 2,
+        sent: 2,
+        failed: 1,
+        lastSentAt: NOW + 2 * SECOND,
+        nextAttemptAt: NOW + 30 * SECOND,
+      });
+      expect(repo.failures()).toEqual([
+        { eventType: 'practice.answer', code: 'code_23514', count: 1 },
+      ]);
+    });
+
+    it('knows when a personal card was removed', async () => {
+      const { repo, enqueue } = await setup();
+      enqueue(
+        {
+          eventType: 'personal_card.remove',
+          eventVersion: 1,
+          cardId: ATTEMPT,
+          examId: 'fake',
+          removedAt: NOW + 5,
+        },
+        NOW,
+        null,
+      );
+      expect(repo.cardRemovedAt(ATTEMPT)).toBe(NOW + 5);
+      expect(repo.cardRemovedAt(OTHER_ATTEMPT)).toBeNull();
+    });
+  });
+
   describe('purgeSent', () => {
     it('deletes only sent rows sent before the cut-off', async () => {
       const { repo, enqueue, stored, raw } = await setup();
@@ -344,8 +518,8 @@ describe('outbox repository', () => {
       const pending = enqueue(snapshot(), NOW, null);
       const legacy = enqueue(snapshot(), NOW - MINUTE, null);
       if (!old.ok || !recent.ok || !pending.ok || !legacy.ok) throw new Error('enqueue failed');
-      repo.markSent([old.id], NOW + SECOND);
-      repo.markSent([recent.id], NOW + 10 * SECOND);
+      repo.markSent([{ id: old.id, revision: 1 }], NOW + SECOND);
+      repo.markSent([{ id: recent.id, revision: 1 }], NOW + 10 * SECOND);
       // A row sent before migration 0001 has no sent_at; its creation time is used.
       raw.run(`UPDATE outbox SET status = 'sent', sent_at = NULL WHERE id = ?`, [legacy.id]);
       expect(repo.purgeSent(NOW + 5 * SECOND)).toEqual({ ok: true, deleted: 2 });

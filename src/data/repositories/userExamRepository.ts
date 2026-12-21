@@ -5,6 +5,8 @@ import { formatZodIssues, slugSchema } from '@/config/schemas/common';
 
 import type { AppDatabase } from '../db/database';
 import { userExams } from '../db/schema';
+import type { IdGenerator } from '../ids';
+import { currentProfile, queueProfile } from './profileQueue';
 import { DATABASE_ERROR_MESSAGE, failure, isEpochMs, isoDateSchema, type Failure } from './shared';
 
 export type UserExamErrorCode = 'invalid_input' | 'database_error' | 'invalid_stored_data';
@@ -61,8 +63,38 @@ const setDateSchema = z.object({
   now: epochMs,
 });
 
-export function createUserExamRepository(deps: { readonly db: AppDatabase }): UserExamRepository {
-  const { db } = deps;
+export interface UserExamRepositoryDeps {
+  readonly db: AppDatabase;
+  /**
+   * With it, a change of the current exam or its date is also queued for the server, in the same
+   * transaction (D23, PROMPT 021). Without it nothing is queued: Diagnostics tries out a save that
+   * must not reach the server, and the sync itself saves the server's copy.
+   */
+  readonly newId?: IdGenerator;
+}
+
+export function createUserExamRepository(deps: UserExamRepositoryDeps): UserExamRepository {
+  const { db, newId } = deps;
+
+  /** Runs one save in a transaction and queues the profile if the save changed it. */
+  function save(
+    now: number,
+    write: (tx: AppDatabase) => void,
+  ): { readonly ok: true } | UserExamFailure {
+    try {
+      db.transaction((tx) => {
+        const before = newId === undefined ? null : currentProfile(tx);
+        write(tx);
+        if (newId === undefined) return;
+        const after = currentProfile(tx);
+        const same = after?.examId === before?.examId && after?.examDate === before?.examDate;
+        if (after !== null && !same) queueProfile(tx, after, now, newId());
+      });
+    } catch {
+      return failure('database_error', DATABASE_ERROR_MESSAGE);
+    }
+    return { ok: true };
+  }
 
   return {
     setCurrentExam(examId, now) {
@@ -74,24 +106,19 @@ export function createUserExamRepository(deps: { readonly db: AppDatabase }): Us
           formatZodIssues(parsed.error),
         );
       }
-      try {
-        db.transaction((tx) => {
-          tx.update(userExams)
-            .set({ isCurrent: false, updatedAt: now })
-            .where(and(eq(userExams.isCurrent, true), ne(userExams.examId, examId)))
-            .run();
-          tx.insert(userExams)
-            .values({ examId, isCurrent: true, examDate: null, createdAt: now, updatedAt: now })
-            .onConflictDoUpdate({
-              target: userExams.examId,
-              set: { isCurrent: true, updatedAt: now },
-            })
-            .run();
-        });
-      } catch {
-        return failure('database_error', DATABASE_ERROR_MESSAGE);
-      }
-      return { ok: true };
+      return save(now, (tx) => {
+        tx.update(userExams)
+          .set({ isCurrent: false, updatedAt: now })
+          .where(and(eq(userExams.isCurrent, true), ne(userExams.examId, examId)))
+          .run();
+        tx.insert(userExams)
+          .values({ examId, isCurrent: true, examDate: null, createdAt: now, updatedAt: now })
+          .onConflictDoUpdate({
+            target: userExams.examId,
+            set: { isCurrent: true, updatedAt: now },
+          })
+          .run();
+      });
     },
 
     getCurrentExam() {
@@ -122,24 +149,19 @@ export function createUserExamRepository(deps: { readonly db: AppDatabase }): Us
           formatZodIssues(parsed.error),
         );
       }
-      try {
-        db.transaction((tx) => {
-          tx.update(userExams)
-            .set({ isCurrent: false, updatedAt: now })
-            .where(and(eq(userExams.isCurrent, true), ne(userExams.examId, examId)))
-            .run();
-          tx.insert(userExams)
-            .values({ examId, isCurrent: true, examDate: isoDate, createdAt: now, updatedAt: now })
-            .onConflictDoUpdate({
-              target: userExams.examId,
-              set: { isCurrent: true, examDate: isoDate, updatedAt: now },
-            })
-            .run();
-        });
-      } catch {
-        return failure('database_error', DATABASE_ERROR_MESSAGE);
-      }
-      return { ok: true };
+      return save(now, (tx) => {
+        tx.update(userExams)
+          .set({ isCurrent: false, updatedAt: now })
+          .where(and(eq(userExams.isCurrent, true), ne(userExams.examId, examId)))
+          .run();
+        tx.insert(userExams)
+          .values({ examId, isCurrent: true, examDate: isoDate, createdAt: now, updatedAt: now })
+          .onConflictDoUpdate({
+            target: userExams.examId,
+            set: { isCurrent: true, examDate: isoDate, updatedAt: now },
+          })
+          .run();
+      });
     },
 
     setExamDate(examId, isoDate, now) {
@@ -151,18 +173,15 @@ export function createUserExamRepository(deps: { readonly db: AppDatabase }): Us
           formatZodIssues(parsed.error),
         );
       }
-      try {
-        db.insert(userExams)
+      return save(now, (tx) => {
+        tx.insert(userExams)
           .values({ examId, isCurrent: false, examDate: isoDate, createdAt: now, updatedAt: now })
           .onConflictDoUpdate({
             target: userExams.examId,
             set: { examDate: isoDate, updatedAt: now },
           })
           .run();
-      } catch {
-        return failure('database_error', DATABASE_ERROR_MESSAGE);
-      }
-      return { ok: true };
+      });
     },
   };
 }

@@ -25,6 +25,8 @@ import { applyMigrations, createTestDatabase, createTestDatabaseAt, rows } from 
  * PROMPT 015 adds migration 0004 (a new table, practice_answers) and the same checks from 0003.
  * PROMPT 016 adds migration 0005 (new tables flashcards, flashcard_reviews and personal_cards) and
  * the same checks from 0004.
+ * PROMPT 021 adds migration 0006 (attempts.revision, outbox.revision and the new table sync_profile)
+ * and the same checks from 0005.
  */
 
 type Raw = Parameters<typeof rows>[0];
@@ -33,8 +35,15 @@ const VERSION_0001 = 2; // migrations 0000 and 0001
 const VERSION_0002 = 3; // migrations 0000 to 0002
 const VERSION_0003 = 4; // migrations 0000 to 0003
 const VERSION_0004 = 5; // migrations 0000 to 0004
+const VERSION_0005 = 6; // migrations 0000 to 0005
 /** Tables added by migrations after 0003. Every other table must be exactly as it was. */
-const ADDED_TABLES = ['flashcard_reviews', 'flashcards', 'personal_cards', 'practice_answers'];
+const ADDED_TABLES = [
+  'flashcard_reviews',
+  'flashcards',
+  'personal_cards',
+  'practice_answers',
+  'sync_profile',
+];
 /** Tables and indexes added by migration 0005 (PROMPT 016). */
 const FLASHCARD_OBJECTS = [
   'flashcard_reviews',
@@ -91,6 +100,20 @@ const ADDED_ATTEMPT_COLUMNS = [
   /, [`"]?result_json[`"]? text(?=,)/,
 ];
 
+/** The column migration 0006 adds to attempts and outbox (PROMPT 021), as SQLite writes it. */
+const ADDED_REVISION = /, [`"]?revision[`"]? integer DEFAULT 1 NOT NULL(?=,)/g;
+
+/** A table's or index's schema text without that column. It must be there once, and nowhere else. */
+function withoutRevision(name: string, sql: unknown): string {
+  const text = String(sql);
+  const found = text.match(ADDED_REVISION)?.length ?? 0;
+  expect({ name, revisionColumns: found }).toEqual({
+    name,
+    revisionColumns: name === 'attempts' || name === 'outbox' ? 1 : 0,
+  });
+  return text.replace(ADDED_REVISION, '');
+}
+
 /** The attempts schema text without the columns added after 0001. */
 function withoutAddedColumns(sql: string): string {
   return ADDED_ATTEMPT_COLUMNS.reduce((text, pattern) => text.replace(pattern, ''), sql);
@@ -106,7 +129,7 @@ async function phoneOnVersion(version: number) {
   const old = await createTestDatabaseAt(version);
   if (version < VERSION_0003) expect(columnsOf(old.raw, 'attempts')).not.toContain('result_json');
   if (version < VERSION_0004) expect(tables(old.raw)).not.toContain('practice_answers');
-  expect(tables(old.raw)).not.toContain('flashcards');
+  if (version < VERSION_0005) expect(tables(old.raw)).not.toContain('flashcards');
   if (version === VERSION_0001) {
     expect(columnsOf(old.raw, 'attempts')).not.toContain('current_position');
   }
@@ -201,7 +224,7 @@ describe('migration data safety: 0001 to latest with real data (PROMPT 012.2)', 
     const after = structure(raw);
     for (const [name, was] of Object.entries(beforeStructure)) {
       expect({ name, rootpage: after[name]?.rootpage }).toEqual({ name, rootpage: was.rootpage });
-      const sql = String(after[name]?.sql);
+      const sql = withoutRevision(name, after[name]?.sql);
       const old = String(was.sql);
       if (name === 'attempts') {
         // SQLite writes ", `current_position` integer" (0002) and ", `result_json` text" (0003)
@@ -305,7 +328,7 @@ describe('migration data safety: 0002 to latest with real data (PROMPT 013)', ()
     const after = structure(raw);
     for (const [name, was] of Object.entries(beforeStructure)) {
       expect({ name, rootpage: after[name]?.rootpage }).toEqual({ name, rootpage: was.rootpage });
-      const sql = String(after[name]?.sql);
+      const sql = withoutRevision(name, after[name]?.sql);
       if (name === 'attempts') {
         expect(sql).not.toBe(String(was.sql));
         expect(sql.replace(ADDED_ATTEMPT_COLUMNS[1]!, '')).toBe(String(was.sql));
@@ -371,9 +394,10 @@ describe('migration data safety: 0003 to latest with real data (PROMPT 015)', ()
     expect(tables(raw)).toEqual([...Object.keys(oldColumns), ...ADDED_TABLES].sort());
     expect(contents(raw, oldColumns)).toEqual(before);
     const after = structure(raw);
-    // Additive only: no old table or index changed in any way.
+    // Additive only: no old table or index changed, but for the revision column of 0006.
     for (const [name, was] of Object.entries(beforeStructure)) {
-      expect({ name, ...after[name] }).toEqual({ name, ...was });
+      const sql = withoutRevision(name, after[name]?.sql);
+      expect({ name, ...after[name], sql }).toEqual({ name, ...was });
     }
     expect(
       Object.keys(after)
@@ -385,6 +409,7 @@ describe('migration data safety: 0003 to latest with real data (PROMPT 015)', ()
         'practice_answers_exam_answered_idx',
         'practice_answers_question_idx',
         ...FLASHCARD_OBJECTS,
+        'sync_profile',
       ].sort(),
     );
     expect(columnsOf(raw, 'practice_answers')).toEqual([
@@ -458,18 +483,25 @@ describe('migration data safety: 0004 to latest with real data (PROMPT 016)', ()
     await applyMigrations(db, bundledMigrations);
 
     expect(tables(raw)).toEqual(
-      [...Object.keys(oldColumns), 'flashcard_reviews', 'flashcards', 'personal_cards'].sort(),
+      [
+        ...Object.keys(oldColumns),
+        'flashcard_reviews',
+        'flashcards',
+        'personal_cards',
+        'sync_profile',
+      ].sort(),
     );
     expect(contents(raw, oldColumns)).toEqual(before);
     const after = structure(raw);
     for (const [name, was] of Object.entries(beforeStructure)) {
-      expect({ name, ...after[name] }).toEqual({ name, ...was });
+      const sql = withoutRevision(name, after[name]?.sql);
+      expect({ name, ...after[name], sql }).toEqual({ name, ...was });
     }
     expect(
       Object.keys(after)
         .filter((name) => !(name in beforeStructure))
         .sort(),
-    ).toEqual(FLASHCARD_OBJECTS);
+    ).toEqual([...FLASHCARD_OBJECTS, 'sync_profile']);
     expect(columnsOf(raw, 'flashcards')).toEqual([
       'id',
       'exam_id',
@@ -556,5 +588,68 @@ describe('migration data safety: 0004 to latest with real data (PROMPT 016)', ()
       ok: false,
       error: { code: 'not_eligible' },
     });
+  });
+});
+
+describe('migration data safety: 0005 to latest with real data (PROMPT 021)', () => {
+  /** A phone as PROMPT 020.1 left it: exam and date chosen, one event sent, one still waiting. */
+  async function phoneOn0005() {
+    const old = await phoneOnVersion(VERSION_0005);
+    old.raw.run('DELETE FROM user_exams');
+    old.raw.run(`INSERT INTO user_exams VALUES ('ptce', 1, '2027-03-15', ${NOW}, ${NOW})`);
+    old.raw.run(`UPDATE outbox SET status = 'sent', sent_at = ${NOW} WHERE rowid = 1`);
+    return old;
+  }
+
+  it('adds only the two revision columns and sync_profile, and keeps every row and value', async () => {
+    const { db, raw } = await phoneOn0005();
+    const oldColumns = Object.fromEntries(tables(raw).map((t) => [t, columnsOf(raw, t)]));
+    expect(oldColumns.attempts).not.toContain('revision');
+    expect(oldColumns.outbox).not.toContain('revision');
+    const before = contents(raw, oldColumns);
+    const beforeStructure = structure(raw);
+    expect(before.outbox!.length).toBeGreaterThanOrEqual(2);
+
+    await applyMigrations(db, bundledMigrations);
+
+    expect(tables(raw)).toEqual([...Object.keys(oldColumns), 'sync_profile'].sort());
+    expect(contents(raw, oldColumns)).toEqual(before);
+    const after = structure(raw);
+    for (const [name, was] of Object.entries(beforeStructure)) {
+      const sql = withoutRevision(name, after[name]?.sql);
+      expect({ name, ...after[name], sql }).toEqual({ name, ...was });
+    }
+    expect(Object.keys(after).filter((name) => !(name in beforeStructure))).toEqual([
+      'sync_profile',
+    ]);
+    for (const table of ['attempts', 'outbox']) {
+      expect(columnsOf(raw, table)).toEqual([...oldColumns[table]!, 'revision']);
+      expect(rows(raw, `SELECT DISTINCT revision FROM ${table}`)).toEqual([{ revision: 1 }]);
+    }
+    expect(rows(raw, 'SELECT COUNT(*) AS n FROM sync_profile')).toEqual([{ n: 0 }]);
+    expect(rows(raw, 'PRAGMA foreign_key_check')).toEqual([]);
+    expect(rows(raw, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+  });
+
+  it('after the upgrade, the waiting event can still change and be marked as sent', async () => {
+    const { db, raw, inProgressId } = await phoneOn0005();
+    await applyMigrations(db, bundledMigrations);
+    const sessions = createExamSessionService({
+      db,
+      clock: () => NOW + 4 * MINUTE,
+      newId: sequentialUuids(),
+      getExamConfig,
+      accessPolicy: allowAll,
+    });
+    expect(sessions.answer(inProgressId, 2, 1).ok).toBe(true);
+    const waiting = `SELECT revision FROM outbox WHERE dedupe_key = 'attempt:${inProgressId}' AND status = 'pending'`;
+    expect(rows(raw, waiting)).toEqual([{ revision: 2 }]);
+    // The first change of the exam choice after the upgrade is revision 2 (D61).
+    const userExams = createUserExamRepository({
+      db,
+      newId: () => '00000000-0000-4000-8000-0000000000ff',
+    });
+    expect(userExams.setExamDate('ptce', '2027-04-01', NOW)).toEqual({ ok: true });
+    expect(rows(raw, 'SELECT * FROM sync_profile')).toEqual([{ id: 1, revision: 2 }]);
   });
 });

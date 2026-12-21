@@ -296,7 +296,10 @@ describe.each([
     it('starts a new pending snapshot once the earlier one was sent', async () => {
       const { db, service, raw, start } = await setup(examId, makeBank);
       const { attemptId } = start();
-      createOutboxRepository({ db }).markSent([String(outboxRows(raw)[0]!.id)], NOW);
+      createOutboxRepository({ db }).markSent(
+        [{ id: String(outboxRows(raw)[0]!.id), revision: 1 }],
+        NOW,
+      );
       expect(service.answer(attemptId, 1, 0).ok).toBe(true);
       expect(outboxRows(raw).map((r) => r.status)).toEqual(['sent', 'pending']);
     });

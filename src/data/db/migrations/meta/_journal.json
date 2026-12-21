@@ -43,6 +43,13 @@
       "when": 1797568102770,
       "tag": "0005_flashcards",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1797852976678,
+      "tag": "0006_sync_revisions",
+      "breakpoints": true
     }
   ]
 }

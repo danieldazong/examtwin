@@ -84,6 +84,9 @@ export interface TestDepsOptions {
   readonly database?: TestDatabase;
 }
 
+/** How many times a test opened the app again on an existing database. */
+let reopened = 0;
+
 /** Start-up dependencies over a fresh in-memory database. deleteData empties it again. */
 export async function createTestBootstrapDeps(options: TestDepsOptions = {}) {
   const { db, raw } = options.database ?? (await createTestDatabase());
@@ -91,7 +94,7 @@ export async function createTestBootstrapDeps(options: TestDepsOptions = {}) {
   if (options.seed !== undefined) {
     const seeded = createAppData(db, {
       clock,
-      newId: () => 'seed-id',
+      newId: () => 'eeeeeeee-0000-4000-8000-000000000001',
       getExamConfig: () => undefined,
       accessPolicy: freeFormsOnlyPolicy,
     });
@@ -133,7 +136,8 @@ export async function createTestBootstrapDeps(options: TestDepsOptions = {}) {
     deleteData,
     runDiagnostics: async () => [],
     clock,
-    newId: sequentialUuids(),
+    // Real ids are random; an app opened again must not repeat the first run's ids either.
+    newId: sequentialUuids(options.database === undefined ? 0 : (reopened += 1)),
     accessPolicy: options.accessPolicy ?? freeFormsOnlyPolicy,
     account: options.account ?? fakeAccount().account,
     appInfo: { name: 'Test App', version: '9.8.7' },

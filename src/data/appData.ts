@@ -89,7 +89,7 @@ export function createAppData(db: AppDatabase, deps: AppDataDeps): AppData {
     calendar: deps.calendar,
   });
   return {
-    userExams: createUserExamRepository({ db }),
+    userExams: createUserExamRepository({ db, newId: deps.newId }),
     attempts: createAttemptRepository({ db }),
     content: createContentRepository({
       db,

@@ -50,11 +50,14 @@ export function contentRepo(db: AppDatabase, now = NOW): ContentRepository {
   return createContentRepository({ db, clock: () => now, getExamConfig });
 }
 
-/** Deterministic UUIDs: 00000000-0000-4000-8000-000000000001, ...0002, ... */
-export function sequentialUuids(): () => string {
+/**
+ * Deterministic UUIDs: 00000000-0000-4000-8000-000000000001, ...0002, ... Another `run` never
+ * repeats them (0000000R-...), for an app opened again on the same database.
+ */
+export function sequentialUuids(run = 0): () => string {
   let next = 0;
   return () => {
     next += 1;
-    return `00000000-0000-4000-8000-${String(next).padStart(12, '0')}`;
+    return `${String(run).padStart(8, '0')}-0000-4000-8000-${String(next).padStart(12, '0')}`;
   };
 }

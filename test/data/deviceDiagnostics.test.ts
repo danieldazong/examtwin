@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, jest } from '@je
 import { sql } from 'drizzle-orm';
 
 import type { createPhoneSqlite } from '../helpers/phoneSqlite';
+import { sequentialUuids } from './fixtures';
 
 /*
  * PROMPT 020.1: Diagnostics on the app's real database file, with the app's connection open, as on
@@ -47,6 +48,9 @@ let app: OpenedAppData;
 let warnings: string[];
 const extra: (() => Promise<void>)[] = [];
 
+/** Real UUIDs: choosing an exam also queues it for the server (PROMPT 021). */
+const newId = sequentialUuids();
+
 beforeEach(async () => {
   warnings = [];
   jest.spyOn(console, 'warn').mockImplementation((message: unknown) => {
@@ -54,7 +58,7 @@ beforeEach(async () => {
   });
   app = await openAppData({
     clock,
-    newId: () => 'unused',
+    newId,
     getExamConfig: () => undefined,
     accessPolicy: freeFormsOnlyPolicy,
   });
@@ -98,7 +102,7 @@ describe("Diagnostics on the app's open database", () => {
     await app.close();
     app = await openAppData({
       clock,
-      newId: () => 'unused',
+      newId,
       getExamConfig: () => undefined,
       accessPolicy: freeFormsOnlyPolicy,
     });
@@ -128,7 +132,7 @@ describe("Diagnostics on the app's open database", () => {
     await app.close();
     app = await openAppData({
       clock,
-      newId: () => 'unused',
+      newId,
       getExamConfig: () => undefined,
       accessPolicy: freeFormsOnlyPolicy,
     });
