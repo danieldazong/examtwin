@@ -92,7 +92,10 @@ export type RestoreResult =
 export interface SyncServiceDeps {
   readonly store: SyncStore;
   readonly downloads: DownloadStore;
-  readonly account: Pick<AccountService, 'getState' | 'serverPort' | 'profileSaveFailed'>;
+  readonly account: Pick<
+    AccountService,
+    'getState' | 'serverPort' | 'profileSaveFailed' | 'project'
+  >;
   readonly appState: AppStateSource;
   readonly clock: Clock;
   readonly fieldId: string;
@@ -351,6 +354,8 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     if (port === null) return account.profileSaveFailed() ? 'server' : 'connection';
     const claimed = downloads.claim(port.userId, account.getState().kind === 'guest', clock());
     if (claimed) metProfileOf = null;
+    // The configured project has just answered as this user (D78).
+    downloads.confirmProject(port.userId, account.project());
     if (metProfileOf === port.userId || downloads.wasDownloaded())
       return { port, changed: claimed };
     const answer = await port.read('profiles', PROFILE_COLUMNS, [port.userId]);

@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
-import { fakeAccount } from '../helpers/account';
+import { FAKE_PROJECT, fakeAccount } from '../helpers/account';
 import { localTime, testClock } from '../helpers/appServices';
 import { renderApp } from './renderApp';
 
@@ -22,8 +22,11 @@ const ENDED_TEXT = 'You were signed out. Sign in to keep backing up your progres
 const START_FRESH_TEXT = "This removes this phone's progress. Anything not backed up will be lost.";
 const DELETED_TEXT = 'This account was deleted. Your progress has been removed from this phone.';
 
-/** A phone whose email account's session ended, with one practice answer, in Settings. */
-async function openEnded() {
+/**
+ * A phone whose email account's session ended, with one practice answer, in Settings. Its data came from
+ * `project`, as the sync noted it (D78); null: from before migration 0011.
+ */
+async function openEnded(project: string | null = FAKE_PROJECT) {
   const fake = fakeAccount({ kind: 'email', userId: ACCOUNT, maskedEmail: 'd***@gmail.com' });
   fake.endSession(ACCOUNT, EMAIL);
   fake.signOut.mockImplementation(async () => {
@@ -47,6 +50,9 @@ async function openEnded() {
   app.raw.run(
     `INSERT INTO practice_answers (id, exam_id, question_id, selected_index, is_correct, answered_at, source)
      VALUES ('eeeeeeee-0000-4000-8000-000000000001', 'fake', 'Q-9', 1, 0, ${NOW}, 'practice')`,
+  );
+  app.raw.run(
+    `INSERT INTO sync_account (id, user_id, owner_is_guest, project) VALUES (1, '${ACCOUNT}', 0, ${project === null ? 'NULL' : `'${project}'`})`,
   );
   const answers = () =>
     Number(app.raw.exec('SELECT COUNT(*) FROM practice_answers')[0]!.values[0]![0]);
@@ -152,5 +158,38 @@ describe('a deletion the server confirmed (D77)', () => {
     await fireEvent.press(screen.getByTestId('account-notice-dismiss'));
     expect(screen.queryByTestId('account-notice')).toBeNull();
     expect(fake.account.notice()).toBeNull();
+  });
+});
+
+describe("a deletion that may not come from this phone's project (D78)", () => {
+  it.each([
+    ['is not known (data from before migration 0011)', null],
+    ['is another one', 'other-project.supabase.co'],
+  ])(
+    'when the project of the data %s, it keeps everything and shows the account as signed out',
+    async (_, project) => {
+      const { app, fake, answers } = await openEnded(project);
+      await act(async () => fake.setState({ kind: 'account_deleted', userId: ACCOUNT }));
+      await waitFor(() => expect(fake.keepEndedAccount).toHaveBeenCalledTimes(1));
+      expect(await screen.findByTestId('settings-account-state')).toHaveTextContent(ENDED_TEXT);
+      expect(app.getPathname()).toBe('/settings');
+      expect(answers()).toBe(1);
+      expect(fake.forgetDeletedAccount).not.toHaveBeenCalled();
+      expect(fake.signOut).not.toHaveBeenCalled();
+      expect(fake.account.getState()).toMatchObject({ kind: 'session_ended', userId: ACCOUNT });
+      expect(screen.queryByTestId('account-notice')).toBeNull();
+    },
+  );
+
+  it('signing in again then warns first, because it may be another account', async () => {
+    const { fake, answers } = await openEnded(null);
+    fake.verifySignInCode.mockImplementation(async () => {
+      fake.setState({ kind: 'email', userId: ACCOUNT, maskedEmail: 'd***@gmail.com' });
+      return { ok: true };
+    });
+    await signInWith(EMAIL);
+    expect(await screen.findByTestId('sign-in-replace-text')).toBeTruthy();
+    expect(fake.verifySignInCode).not.toHaveBeenCalled();
+    expect(answers()).toBe(1);
   });
 });

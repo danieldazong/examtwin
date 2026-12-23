@@ -11,6 +11,9 @@ import type {
 } from '@/data/backend/accountService';
 import type { ServerPort } from '@/data/backend/serverPort';
 
+/** D78: the project the fake account names; the same host as FAKE_URL. */
+export const FAKE_PROJECT = 'backend.test';
+
 export const OFF_DIAGNOSTICS: BackendDiagnostics = {
   offReason: 'not_configured',
   keySafe: null,
@@ -55,6 +58,12 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     }
     return ok;
   });
+  /** D78: the fake keeps the account as signed out, as the real service does. */
+  const keepEndedAccount = jest.fn<() => Promise<void>>(async () => {
+    if (state.kind !== 'account_deleted') return;
+    state = { kind: 'session_ended', userId: state.userId, maskedEmail: 'a***@example.com' };
+    for (const listener of [...listeners]) listener();
+  });
   const start = jest.fn<(readProfile: () => ProfileSeed) => () => void>(() => stop);
   const diagnostics = jest.fn<() => Promise<BackendDiagnostics>>(async () => OFF_DIAGNOSTICS);
   /** No server unless a test gives one: the sync then finds no connection. */
@@ -79,6 +88,7 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     isEndedAccount: (email) =>
       state.kind === 'session_ended' && email.trim().toLowerCase() === endedEmail,
     forgetDeletedAccount,
+    keepEndedAccount,
     notice: () => notice,
     dismissNotice() {
       notice = null;
@@ -87,6 +97,7 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     resendAllowedAt: () => resendAt,
     diagnostics,
     serverPort,
+    project: () => FAKE_PROJECT,
   };
   return {
     account,
@@ -101,6 +112,7 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     requestDeletion,
     deleteAccount,
     forgetDeletedAccount,
+    keepEndedAccount,
     diagnostics,
     /** The account whose session ended, with its full address, as the real service keeps it (D77). */
     endSession(userId: string, email: string) {

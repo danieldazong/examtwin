@@ -139,6 +139,75 @@ describe('the server confirms that the email account was deleted', () => {
   });
 });
 
+describe('a confirmed deletion clears only data of the configured project (D78)', () => {
+  const project = (p: SyncPhone) => readRows(p.raw, 'SELECT user_id, project FROM sync_account');
+
+  it('the sync notes the configured project once that project has answered as this user', async () => {
+    const p = await emailPhoneWithWaitingChange(false);
+    expect(project(p)).toEqual([{ user_id: USER, project: 'backend.test' }]);
+  });
+
+  it.each([
+    ['whose project is not known (from before migration 0011)', null],
+    ['of another project', 'other-project.supabase.co'],
+  ])('data %s: every row stays, nothing is sent, no guest is made, signed out', async (_, from) => {
+    const before = await emailPhoneWithWaitingChange(false);
+    before.raw.run(`UPDATE sync_account SET project = ${from === null ? 'NULL' : `'${from}'`}`);
+    const kept = study(before);
+    const outbox = before.outbox();
+    before.server.deleteUser(USER);
+    const heard = before.server.requests.length;
+    const p = await reopen(before, kind('session_ended'));
+    expect(p.account.getState()).toEqual({
+      kind: 'session_ended',
+      userId: USER,
+      maskedEmail: 'd***@example.com',
+    });
+    expect(study(p)).toEqual(kept);
+    expect(p.outbox()).toEqual(outbox);
+    expect(project(p)).toEqual([{ user_id: USER, project: from }]);
+    expect(p.restarts()).toBe(0);
+    expect(p.account.notice()).toBeNull();
+    await p.setActive(false);
+    p.setNow(p.clock() + 2 * MINUTE);
+    await p.setActive(true);
+    await p.advance(60 * MINUTE);
+    const asked = p.server.requests.slice(heard).map((r) => `${r.method} ${r.path}`);
+    expect(asked.filter((r) => r.includes('/rest/v1/') || r.includes('/functions/'))).toEqual([]);
+    expect(p.server.count(SIGN_UP)).toBe(1);
+    // Signing in again may give another user of the configured project: the user is warned first.
+    expect(p.accountSwitch.isOwnAccount(EMAIL)).toBe(false);
+
+    // Still so after the app is opened again.
+    p.stop();
+    const again = await reopen(p, kind('session_ended'));
+    expect(again.account.getState().kind).toBe('session_ended');
+    expect(study(again)).toEqual(kept);
+    expect(again.server.count(SIGN_UP)).toBe(1);
+    expect(again.restarts()).toBe(0);
+  });
+
+  it('an old row gets its project only after the configured project answered as the same user', async () => {
+    const before = await emailPhoneWithWaitingChange(false);
+    before.raw.run('UPDATE sync_account SET project = NULL');
+    before.server.setOffline(true);
+    const p = await reopen(before, kind('email'));
+    await p.advance(10 * MINUTE);
+    expect(project(p)).toEqual([{ user_id: USER, project: null }]);
+    // Another user is not this data's owner, whatever the server said about them.
+    p.data.downloadStore.confirmProject('99999999-9999-4999-8999-999999999999', 'backend.test');
+    expect(project(p)).toEqual([{ user_id: USER, project: null }]);
+
+    p.server.setOffline(false);
+    // The user asks for a download: the configured project answers as this user.
+    expect(await p.sync.restore(() => undefined)).toMatchObject({ ok: true });
+    expect(project(p)).toEqual([{ user_id: USER, project: 'backend.test' }]);
+    // A project that is known is never changed.
+    p.data.downloadStore.confirmProject(USER, 'other-project.supabase.co');
+    expect(project(p)).toEqual([{ user_id: USER, project: 'backend.test' }]);
+  });
+});
+
 describe('the server refuses the session, and deletion cannot be confirmed', () => {
   // supabase-js warns about a refused refresh token when it meets one while starting up, depending on
   // timing. Here that refusal is the point of the test.

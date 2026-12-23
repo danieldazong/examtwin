@@ -74,6 +74,8 @@ export interface AccountSwitchDeps {
     | 'deleteAccount'
     | 'isEndedAccount'
     | 'forgetDeletedAccount'
+    | 'keepEndedAccount'
+    | 'project'
   >;
   readonly sync: SyncService;
   readonly downloads: DownloadStore;
@@ -95,12 +97,32 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
   }
 
   let forgetting = false;
-  /** D77: an account the server says is deleted. Nothing of it may be sent again, to anyone. */
+  /** D78: true only when this phone's data surely came from this user of the configured project. */
+  function fromThisProject(user: string | null): boolean {
+    try {
+      return user !== null && downloads.isFromProject(user, account.project());
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * D77: an account the server says is deleted. Nothing of it may be sent again, to anyone. Its data is
+   * cleared only when it came from the project that says so (D78); otherwise it stays, signed out.
+   */
   async function forget(onCleared: () => void): Promise<void> {
     if (forgetting) return;
     forgetting = true;
     try {
       sync.stop();
+      const state = account.getState();
+      const user = state.kind === 'account_deleted' ? state.userId : null;
+      if (!fromThisProject(user)) {
+        await account.keepEndedAccount();
+        // Signed out, so it sends nothing; it starts again as after any refused session.
+        sync.start();
+        return;
+      }
       try {
         downloads.clear();
       } catch {
@@ -199,7 +221,8 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
       return 'deleted';
     },
 
-    isOwnAccount: (email) => account.isEndedAccount(email),
+    // Not for data of an unknown project (D78): signing in there may give another user, so warn first.
+    isOwnAccount: (email) => account.isEndedAccount(email) && fromThisProject(holder()),
 
     async startFresh() {
       sync.stop();

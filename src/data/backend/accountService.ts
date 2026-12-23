@@ -6,7 +6,7 @@ import { maskEmail } from '@/lib/maskEmail';
 
 import { codeRequestError, emailErrorCode, type EmailErrorCode } from './authErrors';
 import { createBackendClient, SESSION_STORAGE_KEY } from './client';
-import type { BackendConfig, BackendOffReason } from './config';
+import { projectOf, type BackendConfig, type BackendOffReason } from './config';
 import { answered, createServerPort, type ServerPort } from './serverPort';
 import type { EncryptedStorage } from './sessionStorage';
 
@@ -120,8 +120,16 @@ export interface AccountService {
    * the next start. The caller has cleared the phone's data first.
    */
   forgetDeletedAccount(): Promise<boolean>;
+  /**
+   * D78: the server said that this account no longer exists, but this phone cannot tell that the data
+   * came from the configured project. Nothing is cleared: the session leaves the phone and the account
+   * shows as signed out (D77), until the user signs in again or starts fresh.
+   */
+  keepEndedAccount(): Promise<void>;
   notice(): AccountNotice | null;
   dismissNotice(): void;
+  /** D78: the configured Supabase project, from its URL (no key). Null without a backend. */
+  project(): string | null;
   /** When another code may be asked for (epoch ms), or null when it may be now. */
   resendAllowedAt(): number | null;
   diagnostics(): Promise<BackendDiagnostics>;
@@ -637,7 +645,27 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       return true;
     },
 
+    async keepEndedAccount() {
+      const was = ended;
+      if (was === null || !was.deleted || config.kind === 'off') return;
+      endingOnPurpose = true;
+      try {
+        await storage.prepare();
+        await getClient(config).auth.signOut({ scope: 'local' });
+      } catch {
+        // The session stays. The next start asks the server again and ends here again.
+      } finally {
+        endingOnPurpose = false;
+      }
+      const kept: Ended = { ...was, deleted: false };
+      profileReady = false;
+      setEnded(kept);
+      await storage.setItem(ENDED_STORAGE_KEY, JSON.stringify(kept)).catch(ignore);
+    },
+
     notice: () => notice,
+
+    project: () => projectOf(config),
 
     dismissNotice() {
       if (notice === null) return;

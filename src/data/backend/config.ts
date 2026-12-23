@@ -59,6 +59,15 @@ export function readBackendConfig(env: {
   return { kind: 'on', url, publishableKey };
 }
 
+/**
+ * D78: which Supabase project the settings name: the host of the URL, in lower case (for a hosted project,
+ * "<project ref>.supabase.co"). It holds no key. Null when the backend is off.
+ */
+export function projectOf(config: BackendConfig): string | null {
+  if (config.kind === 'off') return null;
+  return /^https:\/\/([^/?#]+)/i.exec(config.url)?.[1]?.toLowerCase() ?? null;
+}
+
 /** The settings of this build. Expo replaces these names at bundle time, so they are written out. */
 export function bundledBackendConfig(): BackendConfig {
   return readBackendConfig({

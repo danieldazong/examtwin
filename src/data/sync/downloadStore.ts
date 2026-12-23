@@ -87,6 +87,16 @@ export interface DownloadStore {
    * gone at a later start, claim then clears its data instead of sending it again as a new guest's.
    */
   markDeletionRequested(now: number): void;
+  /**
+   * D78: notes which Supabase project this data belongs to. Called only after that project answered as
+   * this user. It fills in a project that is not known yet and never changes one that is.
+   */
+  confirmProject(userId: string, project: string | null): void;
+  /**
+   * D78: true only when this phone's data belongs to this user of this project, as far as the phone
+   * knows. Unknown counts as false.
+   */
+  isFromProject(userId: string, project: string | null): boolean;
   deletionRequested(): boolean;
   /** Clears the user's data for this account, whatever is there. */
   startOver(userId: string): void;
@@ -294,6 +304,17 @@ export function createDownloadStore(deps: DownloadStoreDeps): DownloadStore {
     },
 
     deletionRequested: () => (account()?.deletionRequestedAt ?? null) !== null,
+
+    confirmProject(userId, project) {
+      const row = account();
+      if (project === null || row?.userId !== userId || row.project !== null) return;
+      write((tx) => tx.update(syncAccount).set({ project }).run());
+    },
+
+    isFromProject(userId, project) {
+      const row = account();
+      return project !== null && row?.userId === userId && row.project === project;
+    },
 
     startOver(userId) {
       write((tx) => {

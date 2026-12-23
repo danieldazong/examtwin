@@ -238,6 +238,12 @@ export const syncAccount = sqliteTable(
      * again when its account is lost (D73). Null until the sync has seen the account: then it is not.
      */
     ownerIsGuest: integer('owner_is_guest', { mode: 'boolean' }),
+    /**
+     * Migration 0011 (PROMPT 023.2, D78): the Supabase project that confirmed this account, from the configured
+     * URL (no key). A deletion clears this data only when the project that says so is this one. Null until
+     * the configured project has answered for this user.
+     */
+    project: text('project'),
   },
   (t) => [check('sync_account_one_row_check', sql`${t.id} = 1`)],
 );
