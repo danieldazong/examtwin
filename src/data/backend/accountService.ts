@@ -136,7 +136,8 @@ export interface AccountService {
   /**
    * What the sync may ask the server as the signed-in user (PROMPT 021), once there is a session and a
    * profile row; tries to get them first. Null without a backend, or when that did not work yet.
-   * `hurry`: the user is waiting, so it does not wait for the next automatic try.
+   * `hurry`: the caller decides when to try (the user is waiting, or the sync's own waiting time, D68), so
+   * it does not wait for the account's next automatic try.
    */
   serverPort(hurry?: boolean): Promise<ServerPort | null>;
 }
@@ -380,7 +381,14 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
   /** Adds the user's profile row if the server has none. Never changes an existing one. */
   async function ensureProfile(db: SupabaseClient, userId: string): Promise<void> {
     if (profileReady || readProfile === null) return;
-    const found = await db.from('profiles').select('id').eq('id', userId).maybeSingle();
+    // retry(false): one try is one request. The library would otherwise wait up to 7 s of real time
+    // offline, and the callers have their own waiting times (PROMPT 023.3).
+    const found = await db
+      .from('profiles')
+      .select('id')
+      .eq('id', userId)
+      .maybeSingle()
+      .retry(false);
     if (found.error !== null) throw new Error('profile read failed');
     if (found.data === null) {
       const seed = readProfile();

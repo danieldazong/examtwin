@@ -175,8 +175,6 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
   let again = false;
   /** Something may have changed on the server, so the next run downloads. */
   let downloadDue = false;
-  /** The user is waiting for this run. */
-  let hurry = false;
   let onRows: (rows: number) => void = () => undefined;
   /** Called when no run is going on any more. */
   let waiters: (() => void)[] = [];
@@ -349,7 +347,9 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
    * a reset counts as the newer one.
    */
   async function connect(own: { readonly stopped: boolean }): Promise<Link | Outcome> {
-    const port = await account.serverPort(hurry);
+    // The sync runs only when its own waiting time allows (D68, D69) or the app came back to the
+    // foreground, so the account's separate wait is not added on top (PROMPT 023.3).
+    const port = await account.serverPort(true);
     if (own.stopped) return 'stopped';
     if (port === null) return account.profileSaveFailed() ? 'server' : 'connection';
     const claimed = downloads.claim(port.userId, account.getState().kind === 'guest', clock());
@@ -458,7 +458,6 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       .catch((): Outcome => 'storage')
       .then((outcome) => {
         running = false;
-        hurry = false;
         const rerun = again;
         again = false;
         if (own.stopped) {
@@ -574,7 +573,6 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       try {
         // Waits out a run of before, whose answers are not used any more.
         if (running) await new Promise<void>((done) => waiters.push(done));
-        hurry = true;
         retryAt = 0;
         problem = null;
         if (session === null) start();
