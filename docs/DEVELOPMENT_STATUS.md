@@ -20,8 +20,8 @@
     making it later, not sooner. Not checked on a phone.
   - In the tests, closing and opening the app again online recovered: the waiting change was sent at once, with no
     second guest (on 9dac247 and d4a0e0e).
-  - **Its merge waits for:** the review, the restore test, the three PROMPT 023.1 phone steps, and green CI
-    on its final head.
+  - **Its merge waits for:** the review, the three PROMPT 023.1 phone steps, and green CI on its final head.
+    The restore test named in PROMPT 023.3 is the PROMPT 022 one, and it has passed (owner, 2026-12-23).
 - PROMPT 023, 023.1 and 023.2: merged at 9dac247 before reviewer approval. Review verdict at the time:
   APPROVED WITH CONDITIONS, do not merge. Open at merge: the offline-start fix and the three PROMPT 023.1
   phone steps.
