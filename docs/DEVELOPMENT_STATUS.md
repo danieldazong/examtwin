@@ -5,6 +5,14 @@
   - Review (2026-12-21): changes required. PROMPT 023.1 on the same branch: D77 (a deleted or refused email
     account), the progress performance guard at 3,000 ms, and the review's decisions (DECISIONS.md). It waits
     for the next review, and the merge also for the owner's PROMPT 022 restore test.
+  - Review of PROMPT 023.1 (2026-12-23): conditions, done in PROMPT 023.2 on the same branch: D78 (a deletion
+    clears only data of the configured project, app migration 0011), the live check script, the supabase-js
+    console allowances narrowed, and the owner's decisions A to C (DECISIONS.md). Not merged.
+  - **Waiting for the owner (PROMPT 023.2):** run `node scripts/live-deletion-check.cjs` against
+    examtwin-dev and send the output (TESTING.md). Until then the live answers are not verified.
+  - Found, not fixed (outside PROMPT 023.2): a phone opened while offline does not try the sync again on its
+    own once the connection is back, for at least an hour of test time, even after coming back to the
+    foreground. It happens on 663534d too. Asking for a download (Restore) does start it. Not looked into further.
   - What it does: Save your progress never says whether an email has an account (D75); sent outbox events go
     after 30 days (D76); Edge Functions with Deno tests in CI (A19); Delete account (D74).
   - **Waiting for the owner:** deploy `delete-account` (DEPLOYMENT.md). No db push in this prompt.

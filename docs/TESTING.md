@@ -1034,10 +1034,44 @@ which tests it would run.
   take sessions back (until the user signs in with a code again).
 - The library starts up with real timers and reads the real clock to decide that a token has expired. So
   the tests that need an expired session wait until the server has heard nothing for 1.1 s, and a reopened
-  phone is given up to 5 s to settle. Its refresh warnings are allowed, by exact text, in those tests only.
+  phone is given up to 5 s to settle.
+- Console allowances for supabase-js, by exact text, all in `test/data/accountEnded.test.ts` (PROMPT 023.2):
+  - the two "refuses the session" tests: warn `/^AuthApiError: server text for refresh_token_not_found$/`;
+  - the three "D77 c" tests (no connection, 503, 500): warn `/^AuthRetryableFetchError: /` and error
+    `/^AuthApiError: server text for unexpected_failure$/`.
+  - No other test allows a supabase-js message. Signing in again, signing in to another account and Start
+    fresh begin from the state a refusal leaves (no stored session, the ended mark), so nothing is refused
+    in them. Five runs at once: all passed.
 - Two full runs failed before that (`.logs/check-0231-3-FAILED.log`, `.logs/check-0231-4-FAILED.log`): first
   a library warning under load, then a stopped phone that refreshed its session late, so the reopened phone
   found a valid one. Both were the tests' timing, not the app. Each fix was run five times at once, twice.
+
+### Data of another project (PROMPT 023.2, D78)
+
+| File                                     | Covers                                                                                                                                                                                             |
+| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/data/accountEnded.test.ts`         | The sync notes the project; a deletion with an unknown or another project keeps every row, sends nothing, makes no guest; an old row is filled in only after the project answered as the same user |
+| `test/app/accountEnded.test.tsx`         | The same in the app: signed out, nothing removed, no notice; signing in again shows the replace warning                                                                                            |
+| `test/data/migrationDataSafety.test.ts`  | Migration 0011 from 0010 with real data: one empty column, nothing else changed                                                                                                                    |
+| `test/scripts/liveDeletionCheck.test.ts` | The live check: refuses before sending anything, prints status and code only, never a token or a key                                                                                               |
+
+- A match still clears: the D77 tests of a confirmed deletion run with the project the sync noted.
+- Mutation check (2026-12-23): with the project comparison removed from `DownloadStore.isFromProject`, 5
+  tests failed (the two D78 data tests, the two D78 app tests and the replace warning). Log:
+  `.logs/mutation-0232-project.log`.
+
+### Live check of a deleted user (PROMPT 023.2, the owner runs it)
+
+What the real sign-in server says about a deleted user. Only against examtwin-dev. From the ExamTwin folder:
+
+```
+node scripts/live-deletion-check.cjs
+```
+
+Type the examtwin-dev project ref when asked. The script makes one anonymous user and prints its ID. In
+Supabase > Authentication > Users, delete that user within the hour, then press Enter. Expected, from the auth
+server's source: (a) `GET /auth/v1/user` HTTP 403 `user_not_found`, (b) refresh HTTP 400
+`refresh_token_not_found`. Not verified until the owner sends the output.
 
 - **The function tests run only in CI** (job **Edge Functions**), because Deno is not installed on the PC.
   They need no secret and no network permission: the sign-in server is a fake.
@@ -1107,6 +1141,7 @@ One check closes M6. Each prompt of the milestone adds its steps here.
      Authentication > Users too.
 
 - [ ] PROMPT 023.1 (D77): an account deleted somewhere else. One phone is enough: the dashboard deletes it.
+      Steps 1 and 2 need an email account: a guest is never marked deleted (a lost guest gets a new guest, D73).
   1. Save your progress with email (or sign in), answer a question, and wait for "Backed up just now".
   2. Supabase > Authentication > Users: delete that user. Within the next hour, leave the app for a minute and
      return to it. The exam picker opens with "This account was deleted. Your progress has been removed from

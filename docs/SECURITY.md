@@ -134,6 +134,11 @@ open nothing else.
 - A deletion counts only when the server says `user_not_found`, asked with the session's own token.
 - The signed-out mark holds the account's id and email, encrypted like the session, and goes when the user
   signs in or starts fresh. No token is kept in it.
+- A deletion clears the phone only for data of the configured project (D78). The project is the host of the
+  configured URL; no key is stored with it.
+- `scripts/live-deletion-check.cjs` (development only, the owner runs it) reads only the URL and the
+  publishable key from `.env`, refuses any other key and any project but the one typed in, and never prints
+  or saves a token or a key.
 
 ## Input and webhooks
 

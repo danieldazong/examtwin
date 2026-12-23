@@ -8,6 +8,14 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Changed (PROMPT 023.2)
+
+- A deleted account's progress is removed from the phone only if it came from the project the app is set
+  up for. Otherwise the phone keeps it and shows the account as signed out.
+- App database migration 0011: one column in `sync_account`. Nothing existing is changed.
+- The Start fresh failure says "Couldn't start fresh. Nothing on this phone was changed. Please try again."
+- A development script for the owner checks what the sign-in server says about a deleted user.
+
 ### Changed (PROMPT 023.1)
 
 - An email account deleted elsewhere is removed from the phone, with a notice, and never sent again.

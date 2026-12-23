@@ -821,6 +821,9 @@ session's own token at start-up and on each return to the foreground. `user_not_
 `account_deleted`; `accountSwitch.watch` (started in `AppBootstrap`) then clears the data, ends the session and
 starts the app again, with a notice (`AccountNotice`). A refusal that cannot be confirmed makes the state
 `session_ended`, stored under `examtwin.account-ended`: no guest, no sync, until Sign in or Start fresh.
+Before clearing, `accountSwitch` checks `DownloadStore.isFromProject`: the data must belong to the deleted
+user of the configured project (`sync_account.project`, filled in by the sync once that project has answered,
+D78). Otherwise `accountService.keepEndedAccount` makes the state `session_ended` and nothing is cleared.
 `DownloadStore.claim` sends data again for a new account only when guest follows guest (`owner_is_guest`). Old sent outbox events are deleted once a day at start-up (D76).
 
 ## Data flows

@@ -1310,8 +1310,8 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## D72. How the phone downloads and restores
 
-- Date: 2026-12-21. Status: Approved (reviewer, PROMPT 022). Points marked "(detail)" were chosen while
-  building and are approved with the rest.
+- Date: 2026-12-21. Status: Approved (owner, 2026-12-23, PROMPT 023.2 decision B; reviewer, PROMPT 022).
+  Points marked "(detail)" were chosen while building and are approved with the rest.
 - One sync run sends what is waiting and then downloads. It downloads when the app comes to the
   foreground, after a send, and until the first full download has worked.
 - Full: every row of the user, finished simulations only, 500 per page, ordered by `changed_at` and id.
@@ -1333,7 +1333,8 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## D73. Whose data the phone holds: signing in and out
 
-- Date: 2026-12-21. Status: Approved (reviewer, PROMPT 022, with D70), "(detail)" points included.
+- Date: 2026-12-21. Status: Approved (owner, 2026-12-23, PROMPT 023.2 decision B; reviewer, PROMPT 022, with
+  D70), "(detail)" points included.
 - The phone stores the user id its data belongs to. Nothing is sent or saved for another account.
 - Signing in with a right code clears the user's data, keeps content and app settings, and downloads the
   account's. Signing out clears the same data, ends the session on this phone and starts a new guest.
@@ -1393,10 +1394,13 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   a guest. The phone stores whether its data's owner is a guest (`sync_account.owner_is_guest`, app
   migration 0010). An unknown owner (data from before 0010, until the next sync fills it in) never counts as
   a guest.
+- Accepted (owner decision C, 2026-12-23): a guest's progress from before migration 0010 is not sent again if
+  that guest's session is lost before the sync has run once on the new version. The new guest starts without
+  it, as after an email account.
 - **Confirmed deletion:** the server says that the email account's user no longer exists (`user_not_found`).
   The phone clears its user data (content and app settings stay), starts a new guest and shows once: "This
   account was deleted. Your progress has been removed from this phone." Nothing of the old account is sent
-  anywhere.
+  anywhere. Since D78 (PROMPT 023.2), only when the data came from the configured project.
 - **Refused session, deletion not confirmed** (`refresh_token_not_found` or similar once the access token
   has expired): nothing is cleared and no guest is made. The phone is "signed out": the app works with all
   its data, nothing is sent or downloaded, and changes wait in the outbox. Settings > Account says "You were
@@ -1409,6 +1413,8 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - Why the split: Supabase answers a refresh for a deleted user with `refresh_token_not_found`, the same as
   for a session that ended for another reason (checked in the auth server's source, 2026-12-21). Only while
   the access token is still valid can the server say `user_not_found`.
+- So a deletion can be confirmed only while the access token is valid (up to an hour after its last
+  refresh). A phone opened later shows "signed out" instead, with nothing cleared and nothing lost.
 - (detail) When it is asked: at start-up for a stored email session, and each time the app comes to the
   foreground, at most once a minute (`GET /auth/v1/user` with the session's own token). supabase-js
   2.120.1 keeps a session whose refresh failed until the access token really expires, so this is when the
@@ -1416,14 +1422,37 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - (detail) The signed-out state is stored on the phone (encrypted, with the account's email, so that the same
   account can be recognised), so a restart makes no guest. It goes when the user signs in or starts fresh.
 - (detail) A server error (HTTP 500) on refresh makes supabase-js drop the session once the token has
-  expired. The phone is then "signed out" too: nothing is cleared or sent. A 502, 503 or 504 and no
+  expired. The phone then shows "signed out" too, although the account may be fine: nothing is cleared,
+  sent or lost, and signing in again with the same email goes on where it was. A 502, 503 or 504 and no
   connection keep the session.
 - (detail) Start fresh ends the session first and then clears. If ending it fails, nothing has changed and
-  it says "That did not work. Please try again." If clearing fails afterwards, the new guest's first sync
+  it says "Couldn't start fresh. Nothing on this phone was changed. Please try again." (owner decision A,
+  PROMPT 023.2) If clearing fails afterwards, the new guest's first sync
   clears the data, because it belongs to an email account.
 - (detail) The title of the Start fresh confirmation ("Start fresh as a guest?"), its buttons ("Start
   fresh", "Cancel") and the notice's "OK" were chosen while building. The notice shows on the exam picker,
   where the app opens after the clearing, and on Home until it is dismissed. No design exists for these.
+  Approved by the owner, with the notice's places (decision A, 2026-12-23).
+
+## D78. A deletion clears only data of the configured project
+
+- Date: 2026-12-23. Status: Approved (reviewer, PROMPT 023.1 review, built in PROMPT 023.2). Points marked
+  "(detail)" were chosen while building.
+- The phone stores which Supabase project its data belongs to, with the sync account
+  (`sync_account.project`, app migration 0011). It is the host of the configured URL, for a hosted project
+  "<project ref>.supabase.co". No key is stored or compared.
+- It is written only after the configured project has answered as that user: when the sync has a working
+  connection for the user (a profile request with the user's own session succeeded), for guests and email
+  accounts. A stored project is never changed. Rows from before 0011 stay unknown until then.
+- A confirmed deletion (`user_not_found`, D77) clears the phone only when the stored project is the
+  configured one and the data's owner is the deleted user.
+- A different or unknown project: nothing is cleared, no guest is made, nothing is sent, and the account is
+  "signed out" (D77), until the user signs in again or starts fresh.
+- (detail) Then the session leaves the phone, so the next start shows "signed out" again without asking the
+  server. The progress stays.
+- (detail) Signing in again then shows the replace warning of D70, even for the same email: in another
+  project the same email can be another user, whose sign-in would replace this phone's data.
+- The D73 rule for a lost guest is unchanged: a guest is never "deleted", so this rule never applies to it.
 
 ## PROMPT 023 review decisions (reviewer, 2026-12-21)
 
@@ -1437,6 +1466,15 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - D72 and D73: their "(detail)" points are approved. D73's lost-guest point is narrowed by D77.
 - The progressService performance guard is raised from 1,000 to 3,000 ms (TESTING.md).
 
+## PROMPT 023.2 owner decisions (2026-12-23)
+
+- A: the wording and places chosen in PROMPT 023.1 are approved: "Start fresh as a guest?", "Start fresh",
+  "Cancel", the notice's "OK", and the notice on the exam picker and Home. The Start fresh failure says
+  "Couldn't start fresh. Nothing on this phone was changed. Please try again."
+- B: the owner approved D72, D73 and D76 personally.
+- C: a guest's progress from before migration 0010 is not sent again if that guest's session is lost
+  (D77). Accepted.
+
 ## D75. "Save your progress with email" says the same for every address
 
 - Date: 2026-12-21. Status: Approved (owner decision A, PROMPT 023).
@@ -1448,8 +1486,8 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## D76. Sent outbox events are deleted after 30 days
 
-- Date: 2026-12-21. Status: Approved (owner, PROMPT 022 review). Its "(detail)" points: approved (reviewer,
-  PROMPT 023 review).
+- Date: 2026-12-21. Status: Approved (owner, PROMPT 022 review, and with its "(detail)" points on 2026-12-23,
+  PROMPT 023.2 decision B). The reviewer approved the "(detail)" points too (PROMPT 023 review).
 - At start-up, at most once a day, the phone deletes outbox events that were sent more than 30 days ago.
   Waiting and failed events are never deleted, and no study data is touched.
 - (detail) The newest sent event is kept, whatever its age, so that "Backed up" still has a time.
