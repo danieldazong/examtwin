@@ -701,6 +701,101 @@ describe('signing in to an existing account (PROMPT 022)', () => {
   });
 });
 
+describe('checking a sign-in code before it counts (D79)', () => {
+  const EMAIL = 'dana@example.com';
+  /** Everything this phone has stored, as it is stored. */
+  const stored = (phone: ReturnType<typeof memoryPhone>) => [
+    new Map(phone.secure.values),
+    new Map(phone.plain.values),
+  ];
+
+  it('saves nothing on the phone, and the sync cannot use it, until it is adopted', async () => {
+    const { account, server, phone, open } = setUp();
+    const theirs = server.addAccount(EMAIL);
+    await started(account);
+    const guest = account.getState();
+    expect(guest.kind).toBe('guest');
+    expect(await account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    const before = stored(phone);
+    const heard = server.requests.length;
+
+    expect(await account.checkSignInCode(EMAIL, ' 123456 ')).toEqual({ ok: true, userId: theirs });
+    expect(server.last(VERIFY)?.body).toMatchObject({
+      email: EMAIL,
+      token: '123456',
+      type: 'email',
+    });
+    expect(stored(phone)).toEqual(before);
+    expect(account.getState()).toEqual(guest);
+    expect((await account.serverPort())?.userId).toBe(guest.kind === 'guest' ? guest.userId : '');
+    await settle();
+    const asTheirs = server.requests
+      .slice(heard)
+      .filter((r) => server.userOf(r.headers.get('authorization')) === theirs);
+    expect(asTheirs).toEqual([]);
+
+    expect(await account.adoptSignIn()).toEqual({ ok: true });
+    expect(account.getState()).toEqual({
+      kind: 'email',
+      userId: theirs,
+      maskedEmail: 'd***@example.com',
+    });
+    expect(stored(phone)).not.toEqual(before);
+    expect((await account.serverPort())?.userId).toBe(theirs);
+    // Once adopted, nothing is held any more.
+    expect(await account.adoptSignIn()).toEqual({ ok: false, code: 'unknown' });
+
+    // The adopted session is the phone's: it is there after the app is opened again.
+    const again = open();
+    await started(again);
+    expect(again.getState()).toMatchObject({ kind: 'email', userId: theirs });
+  });
+
+  it('dropping it ends only that session: this phone keeps its own', async () => {
+    const { account, server, phone } = setUp();
+    const theirs = server.addAccount(EMAIL);
+    await started(account);
+    const guest = account.getState();
+    expect(await account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    const before = stored(phone);
+    expect(await account.checkSignInCode(EMAIL, '123456')).toEqual({ ok: true, userId: theirs });
+    await account.dropSignIn();
+    await settle();
+    const logout = server.last(LOGOUT);
+    expect(logout?.path).toContain('scope=local');
+    expect(server.userOf(logout?.headers.get('authorization') ?? null)).toBe(theirs);
+    expect(account.getState()).toEqual(guest);
+    expect(stored(phone)).toEqual(before);
+    expect(await account.adoptSignIn()).toEqual({ ok: false, code: 'unknown' });
+    expect((await account.serverPort())?.userId).toBe(guest.kind === 'guest' ? guest.userId : '');
+  });
+
+  it('a wrong or refused code holds nothing; adopting without a connection changes nothing', async () => {
+    const { account, server, phone } = setUp();
+    const theirs = server.addAccount(EMAIL);
+    await started(account);
+    const guest = account.getState();
+    expect(await account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    expect(await account.checkSignInCode(EMAIL, '000000')).toEqual({
+      ok: false,
+      code: 'wrong_code',
+    });
+    expect(await account.checkSignInCode(EMAIL, 'abc')).toEqual({ ok: false, code: 'wrong_code' });
+    expect(await account.adoptSignIn()).toEqual({ ok: false, code: 'unknown' });
+
+    const before = stored(phone);
+    expect(await account.checkSignInCode(EMAIL, '123456')).toEqual({ ok: true, userId: theirs });
+    server.setOffline(true);
+    expect(await account.adoptSignIn()).toEqual({ ok: false, code: 'offline' });
+    expect(account.getState()).toEqual(guest);
+    expect(stored(phone)).toEqual(before);
+    // Still held: it can be adopted once there is a connection.
+    server.setOffline(false);
+    expect(await account.adoptSignIn()).toEqual({ ok: true });
+    expect(account.getState()).toMatchObject({ kind: 'email', userId: theirs });
+  });
+});
+
 describe('signing out (PROMPT 022)', () => {
   const signedIn = async (setup: ReturnType<typeof setUp>) => {
     setup.server.addAccount('dana@example.com');
@@ -756,7 +851,11 @@ describe('deleting the account (PROMPT 023)', () => {
     const request = server.last(DELETE_ACCOUNT);
     expect(request?.body).toBeNull();
     expect(request?.path).toBe('/functions/v1/delete-account');
-    expect(request?.headers.get('authorization')).toMatch(/^Bearer eyJaccess/);
+    // The signed-in user's own access token, not the key.
+    const state = account.getState();
+    expect(server.userOf(request?.headers.get('authorization') ?? null)).toBe(
+      state.kind === 'guest' ? state.userId : 'not signed in',
+    );
     expect(request?.headers.get('apikey')).toBe(FAKE_KEY);
     // Now the account is gone, and a second request says so.
     expect(await account.requestDeletion()).toBe('gone');

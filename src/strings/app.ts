@@ -737,6 +737,10 @@ export const appStrings = {
         replaceMessage: (p: ProgressCounts) =>
           `Signing in will replace this phone's guest progress (${progressText(p)}) with your account's progress.`,
         replaceConfirm: 'Sign in and replace',
+        /** D79: the code belongs to another user than this phone's progress (owner approved). */
+        differentTitle: 'This is a different account',
+        differentMessage:
+          "This email now belongs to a different ExamTwin account. If you continue, the progress on this phone will be removed and replaced with that account's progress.",
         restoringTitle: 'Restoring your progress',
         restoring: (rows: number) =>
           rows === 0

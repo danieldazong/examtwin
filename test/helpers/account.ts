@@ -4,6 +4,7 @@ import type {
   AccountService,
   AccountState,
   BackendDiagnostics,
+  CheckedSignIn,
   DeletionRequest,
   EmailStepResult,
   AccountNotice,
@@ -45,6 +46,43 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
   const verifySignInCode = jest.fn<(email: string, code: string) => Promise<EmailStepResult>>(
     async () => ({ ok: true }),
   );
+  /**
+   * D79: while a sign-in code is checked, a state the test's verifySignInCode sets is held back here: it is
+   * the user the code belongs to, and becomes the state only when the sign-in is adopted.
+   */
+  let holding = false;
+  let checked: AccountState | null = null;
+  const checkSignInCode = jest.fn<(email: string, code: string) => Promise<CheckedSignIn>>(
+    async (email, code) => {
+      holding = true;
+      checked = null;
+      let result: EmailStepResult;
+      try {
+        result = await verifySignInCode(email, code);
+      } finally {
+        holding = false;
+      }
+      if (!result.ok) {
+        checked = null;
+        return result;
+      }
+      const next = checked ?? state;
+      if (next.kind !== 'guest' && next.kind !== 'email') return { ok: false, code: 'unknown' };
+      checked = next;
+      return { ok: true, userId: next.userId };
+    },
+  );
+  const adoptSignIn = jest.fn<() => Promise<EmailStepResult>>(async () => {
+    if (checked === null) return { ok: false, code: 'unknown' };
+    state = checked;
+    checked = null;
+    endedEmail = null;
+    for (const listener of [...listeners]) listener();
+    return { ok: true };
+  });
+  const dropSignIn = jest.fn<() => Promise<void>>(async () => {
+    checked = null;
+  });
   const signOut = jest.fn<() => Promise<boolean>>(async () => true);
   const requestDeletion = jest.fn<() => Promise<DeletionRequest>>(async () => 'stored');
   const deleteAccount = jest.fn<() => Promise<boolean>>(async () => true);
@@ -84,6 +122,9 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     verifyEmailCode,
     sendSignInCode,
     verifySignInCode,
+    checkSignInCode,
+    adoptSignIn,
+    dropSignIn,
     signOut,
     requestDeletion,
     deleteAccount,
@@ -110,6 +151,9 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     verifyEmailCode,
     sendSignInCode,
     verifySignInCode,
+    checkSignInCode,
+    adoptSignIn,
+    dropSignIn,
     signOut,
     requestDeletion,
     deleteAccount,
@@ -127,6 +171,10 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
       for (const listener of [...listeners]) listener();
     },
     setState(next: AccountState) {
+      if (holding) {
+        checked = next;
+        return;
+      }
       state = next;
       for (const listener of [...listeners]) listener();
     },

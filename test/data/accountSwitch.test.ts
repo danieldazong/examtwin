@@ -124,7 +124,8 @@ describe('signing in to an existing account', () => {
     });
 
     expect(await b.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
-    expect(await b.accountSwitch.signIn(EMAIL, CODE)).toEqual({ ok: true });
+    // The user agreed to the replace warning (D70) that Settings shows for this phone’s progress.
+    expect(await b.accountSwitch.signIn(EMAIL, CODE, true)).toEqual({ ok: true });
     // Cleared already, and content is as it was.
     expect(b.accountSwitch.progress()).toEqual({
       simulations: 0,
@@ -168,6 +169,55 @@ describe('signing in to an existing account', () => {
     });
     await settle();
     expect(b.outbox().map((row) => row.status)).toEqual(['sent']);
+  });
+
+  it('D79: a guest with progress who did not agree: nothing cleared or sent; Cancel and the sync goes on', async () => {
+    const a = await accountWithProgress();
+    const b = await phone({ server: a.server, device: 1 });
+    b.server.setOffline(true);
+    await b.start();
+    answerQuestion(b, 5);
+    b.server.setOffline(false);
+    // sync_account names the owner of this phone's data: the sign-in may note the guest there.
+    const all = USER_DATA_TABLES.map(getTableName).filter((name) => name !== 'sync_account');
+    const owner = () => readRows(b.raw, 'SELECT user_id FROM sync_account');
+    const kept = contents(b, all);
+    expect(await b.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    const guest = b.account.getState();
+    expect(guest).toMatchObject({ kind: 'guest' });
+    expect(await b.accountSwitch.signIn(EMAIL, CODE)).toEqual({
+      ok: false,
+      code: 'different_account',
+    });
+    expect(contents(b, all)).toEqual(kept);
+    expect(owner()).toEqual([{ user_id: 'userId' in guest ? guest.userId : 'none' }]);
+    expect(b.account.getState()).toEqual(guest);
+    // While the user decides, nothing is sent: not as the guest, not as the account.
+    const heard = b.server.requests.length;
+    await b.advance(10 * MINUTE);
+    expect(b.server.requests.slice(heard).filter((r) => r.path.startsWith('/rest/v1/'))).toEqual(
+      [],
+    );
+    expect(contents(b, all)).toEqual(kept);
+
+    await b.accountSwitch.cancelReplace();
+    expect(b.account.getState()).toEqual(guest);
+    await b.advance(SAVE_DEBOUNCE_MS);
+    await b.advance(MINUTE);
+    expect(b.outbox().map((row) => row.status)).toEqual(['sent']);
+    expect(ownRows(a.server, 'flashcard_reviews', USER)).toHaveLength(2);
+    expect(
+      [...a.server.tables.practice_answers.values()].filter((row) => row.user_id === USER),
+    ).toHaveLength(1);
+  });
+
+  it('D79: without progress on the phone there is nothing to lose, so no warning', async () => {
+    const a = await accountWithProgress();
+    const b = await phone({ server: a.server, device: 1 });
+    await b.start();
+    expect(await b.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    expect(await b.accountSwitch.signIn(EMAIL, CODE)).toEqual({ ok: true });
+    expect(b.account.getState()).toMatchObject({ kind: 'email', userId: USER });
   });
 
   it('a restore that fails says why, can be repeated, and also goes on by itself', async () => {
@@ -214,7 +264,8 @@ describe('signing in to an existing account', () => {
       const clearing = jest.spyOn(b.data.downloadStore, 'startOver').mockImplementation(() => {
         throw new Error('closed');
       });
-      expect(await b.accountSwitch.signIn(EMAIL, CODE)).toEqual({ ok: true });
+      // The user agreed to the replace warning (D70) that Settings shows for this phone’s progress.
+      expect(await b.accountSwitch.signIn(EMAIL, CODE, true)).toEqual({ ok: true });
       expect(clearing).toHaveBeenCalled();
       clearing.mockRestore();
       expect(count(b, 'practice_answers')).toBe(1);
@@ -274,7 +325,8 @@ describe('signing out', () => {
 
     // And signing in again brings everything back.
     expect(await p.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
-    expect(await p.accountSwitch.signIn(EMAIL, CODE)).toEqual({ ok: true });
+    // The user agreed to the replace warning (D70) that Settings shows for this phone’s progress.
+    expect(await p.accountSwitch.signIn(EMAIL, CODE, true)).toEqual({ ok: true });
     expect(await p.accountSwitch.restore(nothing)).toEqual({
       ok: true,
       progress: { simulations: 1, answers: 1, reviews: 2, cards: 1 },

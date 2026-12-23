@@ -1,6 +1,8 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 
+import { appStrings } from '@/strings';
+
 import { FAKE_PROJECT, fakeAccount } from '../helpers/account';
 import { localTime, testClock } from '../helpers/appServices';
 import { renderApp } from './renderApp';
@@ -212,5 +214,82 @@ describe('an ordinary refusal of data from before migration 0011 (PROMPT 023.3)'
     expect(screen.queryByTestId('sign-in-replace')).toBeNull();
     expect(fake.verifySignInCode).toHaveBeenCalledTimes(1);
     expect(answers()).toBe(1);
+  });
+});
+
+describe('the same email now belongs to another user ID (D79)', () => {
+  const DIFFERENT_TITLE = 'This is a different account';
+  const DIFFERENT_TEXT =
+    "This email now belongs to a different ExamTwin account. If you continue, the progress on this phone will be removed and replaced with that account's progress.";
+
+  /** The ended account's own email; the code the server accepts is another user's. */
+  async function openWithDifferentId() {
+    const opened = await openEnded(null);
+    opened.fake.verifySignInCode.mockImplementation(async () => {
+      opened.fake.setState({ kind: 'email', userId: OTHER, maskedEmail: 'd***@gmail.com' });
+      return { ok: true };
+    });
+    await signInWith(EMAIL);
+    expect(await screen.findByTestId('sign-in-different')).toBeTruthy();
+    return opened;
+  }
+
+  it('warns after the code was checked, before anything changed, with the approved words', async () => {
+    const { fake, answers } = await openWithDifferentId();
+    expect(screen.getByText(DIFFERENT_TITLE)).toBeTruthy();
+    expect(screen.getByTestId('sign-in-different-text')).toHaveTextContent(DIFFERENT_TEXT);
+    expect(screen.getByRole('button', { name: 'Sign in and replace' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    // The D70 warning was not shown: the email is this phone's own.
+    expect(screen.queryByTestId('sign-in-replace')).toBeNull();
+    expect(fake.verifySignInCode).toHaveBeenCalledTimes(1);
+    expect(fake.adoptSignIn).not.toHaveBeenCalled();
+    expect(answers()).toBe(1);
+    expect(fake.account.getState()).toMatchObject({ kind: 'session_ended', userId: ACCOUNT });
+  });
+
+  it('Cancel keeps everything and only ends the new session', async () => {
+    const { fake, answers } = await openWithDifferentId();
+    await fireEvent.press(screen.getByTestId('sign-in-different-cancel'));
+    expect(await screen.findByTestId('settings-account-state')).toHaveTextContent(ENDED_TEXT);
+    expect(fake.dropSignIn).toHaveBeenCalled();
+    expect(fake.adoptSignIn).not.toHaveBeenCalled();
+    expect(answers()).toBe(1);
+    expect(fake.account.getState()).toMatchObject({ kind: 'session_ended', userId: ACCOUNT });
+  });
+
+  it('"Sign in and replace" replaces this phone’s progress without a second code', async () => {
+    const { fake, answers } = await openWithDifferentId();
+    await fireEvent.press(screen.getByTestId('sign-in-different-confirm'));
+    expect(await signedIn()).toBeTruthy();
+    expect(fake.verifySignInCode).toHaveBeenCalledTimes(1);
+    expect(fake.adoptSignIn).toHaveBeenCalledTimes(1);
+    expect(answers()).toBe(0);
+    expect(fake.account.getState()).toMatchObject({ kind: 'email', userId: OTHER });
+  });
+
+  it('when that fails it says why, keeps the warning and the progress, and can be tried again', async () => {
+    const { fake, answers } = await openWithDifferentId();
+    fake.adoptSignIn.mockResolvedValueOnce({ ok: false, code: 'offline' });
+    await fireEvent.press(screen.getByTestId('sign-in-different-confirm'));
+    expect(await screen.findByTestId('sign-in-different-error')).toHaveTextContent(
+      appStrings.settings.account.errors.offline,
+    );
+    expect(screen.getByTestId('sign-in-different')).toBeTruthy();
+    expect(answers()).toBe(1);
+    expect(fake.account.getState()).toMatchObject({ kind: 'session_ended', userId: ACCOUNT });
+    await fireEvent.press(screen.getByTestId('sign-in-different-confirm'));
+    expect(await signedIn()).toBeTruthy();
+    expect(fake.verifySignInCode).toHaveBeenCalledTimes(1);
+    expect(answers()).toBe(0);
+  });
+
+  it('the screen going away while the warning is open is a no: everything stays', async () => {
+    const { app, fake, answers } = await openWithDifferentId();
+    await act(async () => app.unmount());
+    await waitFor(() => expect(fake.dropSignIn).toHaveBeenCalled());
+    expect(fake.adoptSignIn).not.toHaveBeenCalled();
+    expect(answers()).toBe(1);
+    expect(fake.account.getState()).toMatchObject({ kind: 'session_ended', userId: ACCOUNT });
   });
 });

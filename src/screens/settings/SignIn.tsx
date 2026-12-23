@@ -23,6 +23,8 @@ type Step =
   | { readonly kind: 'code' }
   /** This phone has guest progress: the user agrees before the code is checked (3c). */
   | { readonly kind: 'replace'; readonly progress: Progress }
+  /** D79: the code is right but belongs to another user than this phone's progress. Nothing changed yet. */
+  | { readonly kind: 'different' }
   | { readonly kind: 'restoring'; readonly rows: number }
   | { readonly kind: 'restore_failed'; readonly problem: Problem }
   | { readonly kind: 'restored'; readonly progress: Progress };
@@ -63,12 +65,15 @@ export function SignIn({
   const agreed = useRef(false);
   const cooldown = useCooldown(account, clock);
   const open = useRef(true);
+  /** D79: a checked code of another user waits for an answer; leaving the screen says no. */
+  const deciding = useRef(false);
   useEffect(() => {
     open.current = true;
     return () => {
       open.current = false;
+      if (deciding.current) void accountSwitch.cancelReplace();
     };
-  }, []);
+  }, [accountSwitch]);
 
   const run = async (kind: 'send' | 'verify', request: () => Promise<EmailStepResult>) => {
     setBusy(kind);
@@ -103,15 +108,8 @@ export function SignIn({
     );
   };
 
-  const signIn = async () => {
-    setStep({ kind: 'code' });
-    let signedIn = false;
-    await run('verify', async () => {
-      const result = await accountSwitch.signIn(email, code);
-      signedIn = result.ok;
-      return result;
-    });
-    if (!signedIn) return;
+  /** After the code was accepted and this phone's data is the account's: the download follows. */
+  const signedIn = async () => {
     if (!open.current) {
       // The user left the screen meanwhile. The old progress is gone, so the app starts again.
       onDone();
@@ -119,6 +117,51 @@ export function SignIn({
     }
     onSignedIn();
     await restore();
+  };
+
+  const signIn = async () => {
+    setStep({ kind: 'code' });
+    // Set inside the request below, so it is typed wide on purpose.
+    let outcome = 'no' as 'signed_in' | 'different' | 'no';
+    await run('verify', async () => {
+      const result = await accountSwitch.signIn(email, code, agreed.current);
+      if (!result.ok && result.code === 'different_account') {
+        outcome = 'different';
+        return { ok: true };
+      }
+      if (result.ok) outcome = 'signed_in';
+      return result;
+    });
+    if (outcome === 'different' && open.current) {
+      deciding.current = true;
+      setStep({ kind: 'different' });
+    }
+    if (outcome === 'signed_in') await signedIn();
+  };
+
+  /** D79: the user agreed to replace this phone's progress with the other account's. */
+  const replaceDifferent = async () => {
+    if (busy !== null) return;
+    // Until it worked, the question is still open: leaving the screen still says no.
+    let ok = false;
+    await run('verify', async () => {
+      const result = await accountSwitch.confirmReplace();
+      ok = result.ok;
+      return result;
+    });
+    if (ok) {
+      deciding.current = false;
+      // Also when the user left meanwhile: then the app starts again.
+      await signedIn();
+    }
+  };
+
+  /** D79: the user said no: only the new session ends and this phone stays as it was. */
+  const keepThisPhone = async () => {
+    if (busy !== null) return;
+    deciding.current = false;
+    await accountSwitch.cancelReplace();
+    onClose();
   };
 
   const confirm = () => {
@@ -270,6 +313,45 @@ export function SignIn({
               onPress={onClose}
               fullWidth
               testID="sign-in-replace-cancel"
+            />
+          </View>
+        </Card>
+      );
+    case 'different':
+      return (
+        <Card testID="sign-in-different">
+          <Text variant="titleLg" color="error" accessibilityRole="header">
+            {s.differentTitle}
+          </Text>
+          <Text variant="bodyMd" testID="sign-in-different-text">
+            {s.differentMessage}
+          </Text>
+          {error === null ? null : (
+            <Text
+              variant="bodySm"
+              color="error"
+              accessibilityRole="alert"
+              testID="sign-in-different-error"
+            >
+              {error}
+            </Text>
+          )}
+          <View style={{ gap: theme.spacing.sm }}>
+            <Button
+              label={s.replaceConfirm}
+              variant="secondary"
+              icon="delete"
+              onPress={() => void replaceDifferent()}
+              loading={busy === 'verify'}
+              fullWidth
+              testID="sign-in-different-confirm"
+            />
+            <Button
+              label={st.cancel}
+              variant="outline"
+              onPress={() => void keepThisPhone()}
+              fullWidth
+              testID="sign-in-different-cancel"
             />
           </View>
         </Card>

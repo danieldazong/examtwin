@@ -331,7 +331,8 @@ describe('the server refuses the session, and deletion cannot be confirmed', () 
     const p = await endedPhone();
     const other = p.server.addAccount('other@example.com');
     expect(await p.account.sendSignInCode('other@example.com')).toEqual({ ok: true });
-    expect(await p.accountSwitch.signIn('other@example.com', CODE)).toEqual({ ok: true });
+    // The user agreed to the replace warning (D70) that Settings shows for this phone’s progress.
+    expect(await p.accountSwitch.signIn('other@example.com', CODE, true)).toEqual({ ok: true });
     expect(p.account.getState()).toMatchObject({ kind: 'email', userId: other });
     expect(count(p, 'practice_answers')).toBe(0);
     await p.advance(10 * MINUTE);
@@ -436,5 +437,226 @@ describe('an email account is never sent again as a new guest’s (D77 a)', () =
     expect(
       [...p.server.tables.practice_answers.values()].filter((row) => row.user_id === guest),
     ).toEqual([]);
+  });
+});
+
+/*
+ * PROMPT 023.4 (D79): the same email can belong to another user ID, for example after the account was
+ * deleted and made again, or on another project. Signing in never clears or replaces this phone's
+ * progress for a different user ID unless the user agreed to the warning during that sign-in.
+ */
+
+/**
+ * A refused email phone (D77) whose email now belongs to another user ID on the configured server:
+ * (a) same project, account deleted and made again; (b) the stored project differs; (c) not known.
+ */
+async function emailNowElsewhere(project: string | null, deletedFirst: boolean) {
+  allowConsole('warn', /^AuthApiError: server text for refresh_token_not_found$/);
+  const before = await emailPhoneWithWaitingChange(true);
+  before.raw.run(`UPDATE sync_account SET project = ${project === null ? 'NULL' : `'${project}'`}`);
+  if (deletedFirst) before.server.deleteUser(USER);
+  else before.server.revokeSessions(USER);
+  before.server.expireAccessTokens();
+  const p = await reopen(before, kind('session_ended'));
+  expect(p.account.getState()).toMatchObject({ kind: 'session_ended', userId: USER });
+  if (!deletedFirst) p.server.deleteUser(USER);
+  // New sessions last as long as real ones again.
+  p.server.setSessionLifetime(3600);
+  const newId = p.server.addAccount(EMAIL);
+  expect(newId).not.toBe(USER);
+  // Settings shows no replace warning: the email is this phone's own (D77).
+  expect(p.accountSwitch.isOwnAccount(EMAIL)).toBe(true);
+  return { p, newId };
+}
+
+/** Everything a phone holds that the sign-in may not touch before the user agrees. */
+const held = async (p: SyncPhone) => ({
+  study: study(p),
+  outbox: readRows(p.raw, 'SELECT * FROM outbox ORDER BY rowid'),
+  sync: Object.fromEntries(
+    USER_DATA_TABLES.map(getTableName)
+      .filter((name) => name.startsWith('sync_'))
+      .map((name) => [name, readRows(p.raw, `SELECT * FROM ${name} ORDER BY rowid`)]),
+  ),
+  session: await (async () => {
+    const stored = p.storage.open();
+    await stored.prepare();
+    return [await stored.getItem(SESSION_STORAGE_KEY), await stored.getItem(ENDED_STORAGE_KEY)];
+  })(),
+});
+
+/** Database requests made with a session of this user. */
+const sentAs = (p: SyncPhone, userId: string, from = 0) =>
+  p.server.requests
+    .slice(from)
+    .filter(
+      (r) =>
+        r.path.startsWith('/rest/v1/') &&
+        p.server.userOf(r.headers.get('authorization')) === userId,
+    );
+
+describe.each([
+  ['(a) same project, the account deleted and made again', 'backend.test', true],
+  ['(b) the stored project differs from the configured one', 'other-project.supabase.co', false],
+  ['(c) the project is not known', null, false],
+] as const)('D79 %s: the same email, another user ID', (_name, project, deletedFirst) => {
+  it('warns before anything is cleared or sent; Cancel keeps every row and waiting change', async () => {
+    const { p, newId } = await emailNowElsewhere(project, deletedFirst);
+    const kept = await held(p);
+    const heard = p.server.requests.length;
+    expect(await p.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    expect(await p.accountSwitch.signIn(EMAIL, CODE)).toEqual({
+      ok: false,
+      code: 'different_account',
+    });
+    expect(await held(p)).toEqual(kept);
+    expect(p.account.getState()).toMatchObject({ kind: 'session_ended', userId: USER });
+    await p.advance(10 * MINUTE);
+    expect(sentAs(p, newId, heard)).toEqual([]);
+    expect(await held(p)).toEqual(kept);
+
+    await p.accountSwitch.cancelReplace();
+    await p.advance(10 * MINUTE);
+    expect(await held(p)).toEqual(kept);
+    expect(p.account.getState()).toMatchObject({ kind: 'session_ended', userId: USER });
+    expect(p.outbox().filter((row) => row.status === 'pending')).toHaveLength(1);
+    expect(sentAs(p, newId, heard)).toEqual([]);
+    expect(othersRows(p, USER)).toEqual([]);
+    // Nothing waits any more: confirming now does nothing.
+    expect(await p.accountSwitch.confirmReplace()).toEqual({ ok: false, code: 'unknown' });
+    expect(await held(p)).toEqual(kept);
+  });
+
+  it('Confirm replaces this phone’s progress with the other account’s, without a second code', async () => {
+    const { p, newId } = await emailNowElsewhere(project, deletedFirst);
+    expect(await p.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    expect(await p.accountSwitch.signIn(EMAIL, CODE)).toMatchObject({ code: 'different_account' });
+    const codes = p.server.count('POST /auth/v1/verify');
+    expect(codes).toBeGreaterThan(0);
+    expect(await p.accountSwitch.confirmReplace()).toEqual({ ok: true });
+    expect(p.server.count('POST /auth/v1/verify')).toBe(codes);
+    expect(p.account.getState()).toMatchObject({ kind: 'email', userId: newId });
+    expect(p.accountSwitch.progress()).toEqual({
+      simulations: 0,
+      answers: 0,
+      reviews: 0,
+      cards: 0,
+    });
+    expect(p.outbox()).toEqual([]);
+    expect(await p.accountSwitch.restore(() => undefined)).toMatchObject({ ok: true });
+    await p.advance(10 * MINUTE);
+    // None of the old user's progress went to the new user ID.
+    for (const table of ['practice_answers', 'attempts', 'flashcard_reviews'] as const) {
+      expect([...p.server.tables[table].values()].filter((row) => row.user_id === newId)).toEqual(
+        [],
+      );
+    }
+  });
+
+  it('the app closed while the warning was open: every row kept, nothing sent, still signed out', async () => {
+    const { p, newId } = await emailNowElsewhere(project, deletedFirst);
+    const kept = await held(p);
+    const heard = p.server.requests.length;
+    expect(await p.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    expect(await p.accountSwitch.signIn(EMAIL, CODE)).toMatchObject({ code: 'different_account' });
+    p.stop();
+    const again = await reopen(p, kind('session_ended'));
+    expect(again.account.getState()).toMatchObject({ kind: 'session_ended', userId: USER });
+    await again.advance(10 * MINUTE);
+    expect(await held(again)).toEqual(kept);
+    expect(again.outbox().filter((row) => row.status === 'pending')).toHaveLength(1);
+    expect(sentAs(again, newId, heard)).toEqual([]);
+    expect(again.restarts()).toBe(0);
+    // The session was never kept: nothing is waiting to be confirmed.
+    expect(await again.accountSwitch.confirmReplace()).toEqual({ ok: false, code: 'unknown' });
+    expect(await held(again)).toEqual(kept);
+  });
+});
+
+describe('D79: adopting the checked session fails', () => {
+  const failures = [
+    ['the phone goes offline', (p: SyncPhone) => p.server.setOffline(true)],
+    [
+      'the server refuses the session',
+      (p: SyncPhone) =>
+        p.server.override('GET /auth/v1/user', { status: 500, body: { message: 'down' } }),
+    ],
+  ] as const;
+  const heal = (p: SyncPhone) => {
+    p.server.setOffline(false);
+    p.server.override('GET /auth/v1/user', null);
+  };
+
+  it.each(failures)(
+    '%s: nothing cleared or sent; the warning stays, and Confirm works once it can',
+    async (_name, fail) => {
+      const { p, newId } = await emailNowElsewhere('backend.test', true);
+      const kept = await held(p);
+      expect(await p.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+      expect(await p.accountSwitch.signIn(EMAIL, CODE)).toMatchObject({
+        code: 'different_account',
+      });
+      fail(p);
+      expect(await p.accountSwitch.confirmReplace()).toEqual({ ok: false, code: 'offline' });
+      expect(await held(p)).toEqual(kept);
+      expect(p.account.getState()).toMatchObject({ kind: 'session_ended', userId: USER });
+      heal(p);
+      await p.advance(10 * MINUTE);
+      expect(await held(p)).toEqual(kept);
+      expect(sentAs(p, newId)).toEqual([]);
+      // The code is used up, so the question stays open with the session in memory.
+      const codes = p.server.count('POST /auth/v1/verify');
+      expect(codes).toBeGreaterThan(0);
+      expect(await p.accountSwitch.confirmReplace()).toEqual({ ok: true });
+      expect(p.server.count('POST /auth/v1/verify')).toBe(codes);
+      expect(p.account.getState()).toMatchObject({ kind: 'email', userId: newId });
+      expect(count(p, 'practice_answers')).toBe(0);
+    },
+  );
+
+  it.each(failures)('%s, then Cancel: every row and waiting change kept', async (_name, fail) => {
+    const { p, newId } = await emailNowElsewhere('backend.test', true);
+    const kept = await held(p);
+    expect(await p.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    expect(await p.accountSwitch.signIn(EMAIL, CODE)).toMatchObject({
+      code: 'different_account',
+    });
+    fail(p);
+    expect(await p.accountSwitch.confirmReplace()).toEqual({ ok: false, code: 'offline' });
+    heal(p);
+    await p.accountSwitch.cancelReplace();
+    await p.advance(10 * MINUTE);
+    expect(await held(p)).toEqual(kept);
+    expect(p.account.getState()).toMatchObject({ kind: 'session_ended', userId: USER });
+    expect(sentAs(p, newId)).toEqual([]);
+    expect(await p.accountSwitch.confirmReplace()).toEqual({ ok: false, code: 'unknown' });
+  });
+
+  it('the user leaves while Confirm is under way and it fails: that is a no, and nothing is held', async () => {
+    const { p, newId } = await emailNowElsewhere('backend.test', true);
+    const kept = await held(p);
+    expect(await p.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    expect(await p.accountSwitch.signIn(EMAIL, CODE)).toMatchObject({
+      code: 'different_account',
+    });
+    p.server.setOffline(true);
+    const confirming = p.accountSwitch.confirmReplace();
+    await p.accountSwitch.cancelReplace();
+    expect(await confirming).toEqual({ ok: false, code: 'offline' });
+    p.server.setOffline(false);
+    expect(await p.accountSwitch.confirmReplace()).toEqual({ ok: false, code: 'unknown' });
+    await p.advance(10 * MINUTE);
+    expect(await held(p)).toEqual(kept);
+    expect(sentAs(p, newId)).toEqual([]);
+  });
+
+  it('the phone is offline when the code is checked: no warning, nothing cleared', async () => {
+    const { p } = await emailNowElsewhere('backend.test', true);
+    const kept = await held(p);
+    expect(await p.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    p.server.setOffline(true);
+    expect(await p.accountSwitch.signIn(EMAIL, CODE)).toEqual({ ok: false, code: 'offline' });
+    expect(await held(p)).toEqual(kept);
+    expect(p.account.getState()).toMatchObject({ kind: 'session_ended', userId: USER });
   });
 });

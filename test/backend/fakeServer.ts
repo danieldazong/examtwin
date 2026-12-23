@@ -123,15 +123,22 @@ export function createFakeServer() {
 
   function session(user: FakeUser | null) {
     tokens += 1;
+    const expiresAt = Math.floor(Date.now() / 1000) + lifetime;
+    // Shaped like the real server's: supabase-js reads the expiry from it (setSession, D79).
+    const access = [
+      base64url({ alg: 'HS256', typ: 'JWT' }),
+      base64url({ sub: user?.id ?? '', exp: expiresAt, role: 'authenticated', n: tokens }),
+      base64url({ fake: 'signature' }),
+    ].join('.');
     if (user !== null) {
-      byToken.set(`eyJaccess.secret.${tokens}`, user);
+      byToken.set(access, user);
       byToken.set(`refresh-secret-${tokens}`, user);
     }
     return {
-      access_token: `eyJaccess.secret.${tokens}`,
+      access_token: access,
       token_type: 'bearer',
       expires_in: lifetime,
-      expires_at: Math.floor(Date.now() / 1000) + lifetime,
+      expires_at: expiresAt,
       refresh_token: `refresh-secret-${tokens}`,
       user: { ...user, aud: 'authenticated', app_metadata: {}, user_metadata: {} },
     };
@@ -390,6 +397,9 @@ export function createFakeServer() {
       return user.id;
     },
     /** Requests by "METHOD /path", without the query. */
+    /** The user a request's "Authorization: Bearer" token belongs to, or null. */
+    userOf: (authorization: string | null) =>
+      byToken.get((authorization ?? '').replace('Bearer ', ''))?.id ?? null,
     count: (key: string) =>
       requests.filter((r) => `${r.method} ${r.path.split('?')[0]}` === key).length,
     last: (key: string) =>
@@ -402,4 +412,9 @@ export function createFakeServer() {
       else overrides.set(key, value);
     },
   };
+}
+
+/** base64url of a JSON value, as in a JSON Web Token. */
+function base64url(value: object): string {
+  return btoa(JSON.stringify(value)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }

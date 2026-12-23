@@ -1,11 +1,11 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { z } from 'zod';
 
 import type { Clock } from '@/lib/clock';
 import { maskEmail } from '@/lib/maskEmail';
 
 import { codeRequestError, emailErrorCode, type EmailErrorCode } from './authErrors';
-import { createBackendClient, SESSION_STORAGE_KEY } from './client';
+import { createBackendClient, createCheckingClient, SESSION_STORAGE_KEY } from './client';
 import { projectOf, type BackendConfig, type BackendOffReason } from './config';
 import { answered, createServerPort, type ServerPort } from './serverPort';
 import type { EncryptedStorage } from './sessionStorage';
@@ -39,6 +39,11 @@ export interface ProfileSeed {
 
 export type EmailStepResult =
   { readonly ok: true } | { readonly ok: false; readonly code: EmailErrorCode };
+
+/** D79: a sign-in code that the server accepted, with the user it belongs to. Nothing has changed yet. */
+export type CheckedSignIn =
+  | { readonly ok: true; readonly userId: string }
+  | { readonly ok: false; readonly code: EmailErrorCode };
 
 /**
  * stored: the server has the request to delete this account. not_stored: it has not, so nothing will be
@@ -101,6 +106,15 @@ export interface AccountService {
    * stopped the sync first. A refused code changes nothing.
    */
   verifySignInCode(email: string, code: string): Promise<EmailStepResult>;
+  /**
+   * D79: checks a sign-in code without changing anything on this phone. The new session is kept in
+   * memory only, where the sync cannot use it, until adoptSignIn or dropSignIn. Says whose it is.
+   */
+  checkSignInCode(email: string, code: string): Promise<CheckedSignIn>;
+  /** D79: the checked session becomes this phone's. Needs a connection; if it fails, nothing changed. */
+  adoptSignIn(): Promise<EmailStepResult>;
+  /** D79: ends only the checked session. This phone stays as it was. */
+  dropSignIn(): Promise<void>;
   /**
    * Ends the session on this phone, also without a connection. A new guest account follows when the
    * service is started again. False when the phone could not remove the session.
@@ -226,6 +240,8 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
   /** D77: the ended account, in memory and in storage; null when there is none. */
   let ended: Ended | null = null;
   let notice: AccountNotice | null = null;
+  /** D79: the session of a checked sign-in code, in memory only. Never logged. */
+  let checked: { readonly client: SupabaseClient; readonly session: Session } | null = null;
   let noticeRead = false;
   /** True while this app ends the session itself, so that it is not taken for a refusal. */
   let endingOnPurpose = false;
@@ -500,17 +516,16 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     }
   }
 
-  /** One try of a code. The email it was sent to is only used for this request. */
-  async function checkCode(
-    rawEmail: string,
-    rawCode: string,
-    type: 'email_change' | 'email',
-  ): Promise<EmailStepResult> {
+  /**
+   * One try of a code that adds an email to this account. The email it was sent to is only used for this
+   * request. Signing in to another account goes through checkSignIn instead (D79).
+   */
+  async function checkCode(rawEmail: string, rawCode: string): Promise<EmailStepResult> {
+    const type = 'email_change';
     if (config.kind === 'off') return { ok: false, code: 'off' };
     const token = rawCode.trim();
     if (!codeSchema.safeParse(token).success) return { ok: false, code: 'wrong_code' };
-    const afterEnd = type === 'email' && state.kind === 'session_ended';
-    if (signedIn() === null && !afterEnd) return { ok: false, code: 'unknown' };
+    if (signedIn() === null) return { ok: false, code: 'unknown' };
     // An attempt still running could otherwise put the old account back.
     if (connecting !== null) await connecting;
     try {
@@ -526,16 +541,83 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         return { ok: false, code: reason === 'wrong_code' && old ? 'expired_code' : reason };
       }
       if (data.user === null) return { ok: false, code: 'unknown' };
+      setState(stateOf(data.user));
+      resendAt = null;
+      codeSentAt = null;
+      // Gets a token that no longer says "anonymous". If it fails, the next refresh does it.
+      await auth.refreshSession().catch(ignore);
+      return { ok: true };
+    } catch {
+      return { ok: false, code: 'unknown' };
+    }
+  }
+
+  /** D79: ends the checked session on the server, if it can, and forgets it. */
+  async function dropChecked(): Promise<void> {
+    const was = checked;
+    checked = null;
+    if (was === null) return;
+    // Only this session: the checking client holds no other. Without a connection it simply expires.
+    await was.client.auth.signOut({ scope: 'local' }).catch(ignore);
+  }
+
+  async function checkSignIn(rawEmail: string, rawCode: string): Promise<CheckedSignIn> {
+    if (config.kind === 'off') return { ok: false, code: 'off' };
+    const token = rawCode.trim();
+    if (!codeSchema.safeParse(token).success) return { ok: false, code: 'wrong_code' };
+    const afterEnd = state.kind === 'session_ended';
+    if (signedIn() === null && !afterEnd) return { ok: false, code: 'unknown' };
+    // An attempt still running could otherwise put the old account back.
+    if (connecting !== null) await connecting;
+    await dropChecked();
+    try {
+      const client = createCheckingClient({
+        url: config.url,
+        publishableKey: config.publishableKey,
+        fetch: deps.fetch,
+        clock,
+        onContact: (time) => {
+          lastContactAt = time;
+        },
+      });
+      const { data, error } = await client.auth.verifyOtp({
+        email: normaliseEmail(rawEmail),
+        token,
+        type: 'email',
+      });
+      if (error !== null) {
+        const reason = emailErrorCode(error);
+        const old = codeSentAt !== null && clock() - codeSentAt >= CODE_LIFETIME_MS;
+        return { ok: false, code: reason === 'wrong_code' && old ? 'expired_code' : reason };
+      }
+      if (data.session === null || data.user === null) return { ok: false, code: 'unknown' };
+      checked = { client, session: data.session };
+      resendAt = null;
+      codeSentAt = null;
+      return { ok: true, userId: data.user.id };
+    } catch {
+      return { ok: false, code: 'unknown' };
+    }
+  }
+
+  async function adoptChecked(): Promise<EmailStepResult> {
+    const was = checked;
+    if (was === null || config.kind === 'off') return { ok: false, code: 'unknown' };
+    try {
+      await storage.prepare();
+      const { access_token, refresh_token } = was.session;
+      const { data, error } = await getClient(config).auth.setSession({
+        access_token,
+        refresh_token,
+      });
+      if (error !== null || data.user === null) return { ok: false, code: 'offline' };
+      checked = null;
       if (ended !== null) {
         ended = null;
         // If this fails, the next start sees the new session and removes it then.
         await storage.removeItem(ENDED_STORAGE_KEY).catch(ignore);
       }
       setState(stateOf(data.user));
-      resendAt = null;
-      codeSentAt = null;
-      // Gets a token that no longer says "anonymous". If it fails, the next refresh does it.
-      if (type === 'email_change') await auth.refreshSession().catch(ignore);
       return { ok: true };
     } catch {
       return { ok: false, code: 'unknown' };
@@ -579,7 +661,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         return null;
       }),
 
-    verifyEmailCode: (email, code) => checkCode(email, code, 'email_change'),
+    verifyEmailCode: (email, code) => checkCode(email, code),
 
     sendSignInCode: (rawEmail) =>
       requestCode(
@@ -594,7 +676,17 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
         true,
       ),
 
-    verifySignInCode: (email, code) => checkCode(email, code, 'email'),
+    async verifySignInCode(email, code) {
+      const result = await checkSignIn(email, code);
+      if (!result.ok) return result;
+      const adopted = await adoptChecked();
+      if (!adopted.ok) await dropChecked();
+      return adopted;
+    },
+
+    checkSignInCode: (email, code) => checkSignIn(email, code),
+    adoptSignIn: () => adoptChecked(),
+    dropSignIn: () => dropChecked(),
 
     async signOut() {
       if (config.kind === 'off') return false;

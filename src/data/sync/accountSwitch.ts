@@ -25,15 +25,32 @@ export interface WhatIsAtStake {
  */
 export type DeletionOutcome = 'deleted' | 'requested' | 'not_requested';
 
+/**
+ * D79: different_account: the code is right, but it belongs to another user than the one this phone's
+ * progress belongs to. Nothing has changed: the caller asks the user, then calls confirmReplace or
+ * cancelReplace.
+ */
+export type SignInResult =
+  EmailStepResult | { readonly ok: false; readonly code: 'different_account' };
+
 export interface AccountSwitch {
   /** The progress on this phone, for the warning before it is replaced. */
   progress(): LocalProgress;
   atStake(): WhatIsAtStake;
   /**
-   * Checks the code and signs in. When it is right, this phone's old data is cleared; content and app
-   * settings stay. A wrong code changes nothing. Then call restore.
+   * Checks the code and signs in. When it is right and belongs to the user this phone's progress belongs
+   * to, everything stays. Another user's code replaces this phone's data only when `agreed` (the user
+   * agreed to a replace warning in this sign-in) or when there is nothing to lose; otherwise it changes
+   * nothing and says different_account (D79). Content and app settings always stay. Then call restore.
    */
-  signIn(email: string, code: string): Promise<EmailStepResult>;
+  signIn(email: string, code: string, agreed?: boolean): Promise<SignInResult>;
+  /**
+   * D79: after different_account, the user agreed: signs in and replaces this phone's data. When this
+   * fails nothing has changed and the question is still open: it may be called again, or cancelReplace.
+   */
+  confirmReplace(): Promise<EmailStepResult>;
+  /** D79: after different_account, the user said no: only the new session ends. */
+  cancelReplace(): Promise<void>;
   /** Downloads the account's progress. It may be called again after a failure. */
   restore(onRows: (rows: number) => void): Promise<RestoreResult>;
   /**
@@ -68,7 +85,9 @@ export interface AccountSwitchDeps {
     AccountService,
     | 'getState'
     | 'subscribe'
-    | 'verifySignInCode'
+    | 'checkSignInCode'
+    | 'adoptSignIn'
+    | 'dropSignIn'
     | 'signOut'
     | 'requestDeletion'
     | 'deleteAccount'
@@ -94,6 +113,63 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
   function holder(): string | null {
     const state = account.getState();
     return state.kind === 'session_ended' ? state.userId : userId();
+  }
+
+  /** D79: a checked code of another user, waiting for the user's answer. The sync is stopped meanwhile. */
+  let waiting = false;
+  /** D79: the user agreed and the session is being adopted. `saidNo`: the user left meanwhile. */
+  let adopting = false;
+  let saidNo = false;
+
+  /** True when this phone holds something a replacement would remove. Unknown counts as true. */
+  function holdsProgress(): boolean {
+    try {
+      const { simulations, answers, reviews, cards } = downloads.progress();
+      const { pending, failed } = sync.diagnostics();
+      return simulations + answers + reviews + cards + pending + failed > 0;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * Makes the checked session the phone's, and clears this phone's data when it is another user's.
+   * `answered`: the user agreed to the D79 warning. If this fails, the warning stays open with the
+   * session still only in memory, so the user can try again without a new code (the code is used up).
+   */
+  async function adopt(replaces: boolean, answered = false): Promise<EmailStepResult> {
+    waiting = false;
+    adopting = answered;
+    saidNo = false;
+    const adopted = await account.adoptSignIn().finally(() => {
+      adopting = false;
+    });
+    const after = userId();
+    if (!adopted.ok || after === null) {
+      // Nothing was cleared: the phone stays as it was, its session (or none) included.
+      if (answered && !saidNo) waiting = true;
+      else {
+        await account.dropSignIn();
+        sync.start();
+      }
+      return adopted.ok ? { ok: false, code: 'unknown' } : adopted;
+    }
+    try {
+      if (replaces) downloads.startOver(after);
+    } catch {
+      // The database refused. The sync clears the old data before it does anything else.
+    }
+    return { ok: true };
+  }
+
+  /** D79: the user said no to another user's code. Only its session ends; the sync goes on. */
+  async function cancel(): Promise<void> {
+    // Too late to say no while the session is being adopted: if that fails, it counts as no.
+    if (adopting) saidNo = true;
+    if (!waiting) return;
+    waiting = false;
+    await account.dropSignIn();
+    sync.start();
   }
 
   let forgetting = false;
@@ -146,7 +222,8 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
       };
     },
 
-    async signIn(email, code) {
+    async signIn(email, code, agreed = false) {
+      if (waiting) await cancel();
       const before = holder();
       sync.stop();
       try {
@@ -156,19 +233,26 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
         sync.start();
         return { ok: false, code: 'unknown' };
       }
-      const result = await account.verifySignInCode(email, code);
-      const after = userId();
-      if (!result.ok || after === null) {
+      const checked = await account.checkSignInCode(email, code);
+      if (!checked.ok) {
         sync.start();
-        return result.ok ? { ok: false, code: 'unknown' } : result;
+        return checked;
       }
-      try {
-        if (after !== before) downloads.startOver(after);
-      } catch {
-        // The database refused. The sync clears the old data before it does anything else.
+      // D79: the user id decides, never the email. Another user's code replaces nothing unasked.
+      const replaces = checked.userId !== before;
+      if (replaces && !agreed && holdsProgress()) {
+        waiting = true;
+        return { ok: false, code: 'different_account' };
       }
-      return { ok: true };
+      return adopt(replaces);
     },
+
+    async confirmReplace() {
+      if (!waiting) return { ok: false, code: 'unknown' };
+      return adopt(true, true);
+    },
+
+    cancelReplace: () => cancel(),
 
     restore: (onRows) => sync.restore(onRows),
 

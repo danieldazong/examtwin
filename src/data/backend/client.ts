@@ -21,7 +21,9 @@ export interface BackendClientDeps {
   readonly onContact: (time: number) => void;
 }
 
-function watchedFetch(deps: BackendClientDeps): typeof fetch {
+function watchedFetch(
+  deps: Pick<BackendClientDeps, 'fetch' | 'clock' | 'onContact'>,
+): typeof fetch {
   return async (input, init) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -46,6 +48,25 @@ export function createBackendClient(deps: BackendClientDeps): SupabaseClient {
       storageKey: SESSION_STORAGE_KEY,
       persistSession: true,
       autoRefreshToken: true,
+      detectSessionInUrl: false,
+    },
+    global: { fetch: watchedFetch(deps) },
+  });
+}
+
+/** The storage key of the checking client. Nothing is ever stored under it: it keeps its session in memory. */
+const CHECKING_STORAGE_KEY = 'examtwin.checked-sign-in';
+
+/**
+ * D79: a client that checks a sign-in code without touching this phone. It saves nothing, never refreshes
+ * and is not the app's client, so the sync cannot use its session. Only the account service makes one.
+ */
+export function createCheckingClient(deps: Omit<BackendClientDeps, 'storage'>): SupabaseClient {
+  return createClient(deps.url, deps.publishableKey, {
+    auth: {
+      storageKey: CHECKING_STORAGE_KEY,
+      persistSession: false,
+      autoRefreshToken: false,
       detectSessionInUrl: false,
     },
     global: { fetch: watchedFetch(deps) },
