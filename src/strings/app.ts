@@ -705,7 +705,7 @@ export const appStrings = {
         message: "This removes this phone's progress. Anything not backed up will be lost.",
         confirm: 'Start fresh',
         cancel: 'Cancel',
-        failed: 'That did not work. Please try again.',
+        failed: "Couldn't start fresh. Nothing on this phone was changed. Please try again.",
       },
       /** D77: shown once, after the server said that the account no longer exists. */
       deletedNotice: 'This account was deleted. Your progress has been removed from this phone.',

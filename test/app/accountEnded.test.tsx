@@ -141,7 +141,11 @@ describe('Settings > Account after the session ended (D77)', () => {
     fake.signOut.mockResolvedValueOnce(false);
     await fireEvent.press(screen.getByTestId('settings-start-fresh'));
     await fireEvent.press(screen.getByTestId('start-fresh-confirm'));
-    expect(await screen.findByText('That did not work. Please try again.')).toBeTruthy();
+    expect(
+      await screen.findByText(
+        "Couldn't start fresh. Nothing on this phone was changed. Please try again.",
+      ),
+    ).toBeTruthy();
     expect(answers()).toBe(1);
   });
 });
