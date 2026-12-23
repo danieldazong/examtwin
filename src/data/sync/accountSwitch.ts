@@ -221,8 +221,9 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
       return 'deleted';
     },
 
-    // Not for data of an unknown project (D78): signing in there may give another user, so warn first.
-    isOwnAccount: (email) => account.isEndedAccount(email) && fromThisProject(holder()),
+    // An ordinary refusal of the same account never warns, whatever the project. After a deletion that may
+    // come from another project (D78) the account service says no, so the replace warning shows.
+    isOwnAccount: (email) => account.isEndedAccount(email),
 
     async startFresh() {
       sync.stop();

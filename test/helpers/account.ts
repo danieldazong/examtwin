@@ -61,6 +61,8 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
   /** D78: the fake keeps the account as signed out, as the real service does. */
   const keepEndedAccount = jest.fn<() => Promise<void>>(async () => {
     if (state.kind !== 'account_deleted') return;
+    // As the real one: signing in again then warns first.
+    endedEmail = null;
     state = { kind: 'session_ended', userId: state.userId, maskedEmail: 'a***@example.com' };
     for (const listener of [...listeners]) listener();
   });

@@ -162,7 +162,16 @@ export const ENDED_STORAGE_KEY = 'examtwin.account-ended';
 export const NOTICE_STORAGE_KEY = 'examtwin.notice';
 /** The encrypted storage keeps JSON only. */
 const NOTICE_TEXT = JSON.stringify('account_deleted');
-const endedSchema = z.object({ userId: z.uuid(), email: z.string(), deleted: z.boolean() });
+/**
+ * `unsure` (D78): kept after a deletion that may not come from the configured project. Signing in again
+ * then warns first, because the same email may be another user there.
+ */
+const endedSchema = z.object({
+  userId: z.uuid(),
+  email: z.string(),
+  deleted: z.boolean(),
+  unsure: z.boolean().optional(),
+});
 type Ended = z.infer<typeof endedSchema>;
 
 /** The last session seen: what is needed to ask the server whether its user still exists. */
@@ -643,7 +652,10 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     },
 
     isEndedAccount: (email) =>
-      ended !== null && !ended.deleted && normaliseEmail(email) === normaliseEmail(ended.email),
+      ended !== null &&
+      !ended.deleted &&
+      ended.unsure !== true &&
+      normaliseEmail(email) === normaliseEmail(ended.email),
 
     async forgetDeletedAccount() {
       if (!(await service.signOut())) return false;
@@ -665,7 +677,7 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
       } finally {
         endingOnPurpose = false;
       }
-      const kept: Ended = { ...was, deleted: false };
+      const kept: Ended = { ...was, deleted: false, unsure: true };
       profileReady = false;
       setEnded(kept);
       await storage.setItem(ENDED_STORAGE_KEY, JSON.stringify(kept)).catch(ignore);

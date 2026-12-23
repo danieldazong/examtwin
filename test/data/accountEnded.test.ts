@@ -267,6 +267,41 @@ describe('the server refuses the session, and deletion cannot be confirmed', () 
     expect(again.server.count(SIGN_UP)).toBe(1);
   });
 
+  it.each([
+    ['its project stored', 'backend.test'],
+    ['its project not known (a row from before migration 0011)', null],
+  ])(
+    'the whole path, with %s: a real refusal, then signing in to the same account without a warning, keeps every row and sends what was waiting',
+    async (_, from) => {
+      // The refusal is part of this test: supabase-js may warn about it while starting up.
+      allowConsole('warn', /^AuthApiError: server text for refresh_token_not_found$/);
+      const before = await emailPhoneWithWaitingChange(true);
+      before.raw.run(`UPDATE sync_account SET project = ${from === null ? 'NULL' : `'${from}'`}`);
+      before.server.revokeSessions(USER);
+      before.server.expireAccessTokens();
+      const p = await reopen(before, kind('session_ended'));
+      expect(p.account.getState()).toMatchObject({ kind: 'session_ended', userId: USER });
+      expect(p.restarts()).toBe(0);
+      // Settings shows no replace warning for this address.
+      expect(p.accountSwitch.isOwnAccount(EMAIL)).toBe(true);
+      const kept = study(p);
+
+      expect(await p.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+      expect(await p.accountSwitch.signIn(EMAIL, CODE)).toEqual({ ok: true });
+      expect(p.account.getState()).toMatchObject({ kind: 'email', userId: USER });
+      expect(study(p)).toEqual(kept);
+      expect(await p.accountSwitch.restore(() => undefined)).toMatchObject({ ok: true });
+      await p.advance(SAVE_DEBOUNCE_MS);
+      expect(p.server.tables.practice_answers.size).toBe(2);
+      expect(p.sync.diagnostics()).toMatchObject({ pending: 0, failed: 0 });
+      expect(othersRows(p, USER)).toEqual([]);
+      // The configured project has now answered as this user (D78).
+      expect(readRows(p.raw, 'SELECT project FROM sync_account')).toEqual([
+        { project: 'backend.test' },
+      ]);
+    },
+  );
+
   it('signing in again to the same account keeps everything and sends what was waiting', async () => {
     const p = await endedPhone();
     expect(p.account.getState().kind).toBe('session_ended');

@@ -187,6 +187,8 @@ describe("a deletion that may not come from this phone's project (D78)", () => {
 
   it('signing in again then warns first, because it may be another account', async () => {
     const { fake, answers } = await openEnded(null);
+    await act(async () => fake.setState({ kind: 'account_deleted', userId: ACCOUNT }));
+    await waitFor(() => expect(fake.keepEndedAccount).toHaveBeenCalledTimes(1));
     fake.verifySignInCode.mockImplementation(async () => {
       fake.setState({ kind: 'email', userId: ACCOUNT, maskedEmail: 'd***@gmail.com' });
       return { ok: true };
@@ -194,6 +196,21 @@ describe("a deletion that may not come from this phone's project (D78)", () => {
     await signInWith(EMAIL);
     expect(await screen.findByTestId('sign-in-replace-text')).toBeTruthy();
     expect(fake.verifySignInCode).not.toHaveBeenCalled();
+    expect(answers()).toBe(1);
+  });
+});
+
+describe('an ordinary refusal of data from before migration 0011 (PROMPT 023.3)', () => {
+  it('signing in to the same account: no warning, and the progress stays', async () => {
+    const { fake, answers } = await openEnded(null);
+    fake.verifySignInCode.mockImplementation(async () => {
+      fake.setState({ kind: 'email', userId: ACCOUNT, maskedEmail: 'd***@gmail.com' });
+      return { ok: true };
+    });
+    await signInWith(EMAIL);
+    expect(await signedIn()).toBeTruthy();
+    expect(screen.queryByTestId('sign-in-replace')).toBeNull();
+    expect(fake.verifySignInCode).toHaveBeenCalledTimes(1);
     expect(answers()).toBe(1);
   });
 });
