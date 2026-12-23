@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import { USER_DATA_TABLES } from '@/data/repositories/userDataRepository';
+import { ENDED_STORAGE_KEY } from '@/data/backend/accountService';
+import { SESSION_STORAGE_KEY } from '@/data/backend/client';
 import { SAVE_DEBOUNCE_MS } from '@/data/sync/syncService';
 import { getTableName } from 'drizzle-orm';
 
@@ -208,15 +210,33 @@ describe('a confirmed deletion clears only data of the configured project (D78)'
   });
 });
 
-describe('the server refuses the session, and deletion cannot be confirmed', () => {
-  // supabase-js warns about a refused refresh token when it meets one while starting up, depending on
-  // timing. Here that refusal is the point of the test.
-  beforeEach(() => allowConsole('warn', /^AuthApiError: server text for refresh_token_not_found$/));
+/**
+ * An email account whose session the server refused, as the app leaves it once that has happened (shown
+ * by the first test below): the session is gone from the phone and the account is noted as ended. Opening
+ * it asks the server nothing, so supabase-js has no refusal to report: for the tests that use this, the
+ * refusal is not the point.
+ */
+async function endedPhone() {
+  const before = await emailPhoneWithWaitingChange(false);
+  before.server.revokeSessions(USER);
+  const stored = before.storage.open();
+  await stored.prepare();
+  await stored.removeItem(SESSION_STORAGE_KEY);
+  await stored.setItem(
+    ENDED_STORAGE_KEY,
+    JSON.stringify({ userId: USER, email: EMAIL, deleted: false }),
+  );
+  return reopen(before, kind('session_ended'));
+}
 
+describe('the server refuses the session, and deletion cannot be confirmed', () => {
   it.each([
     ['the account was deleted, but the access token is too old to ask', true],
     ['the account still exists', false],
   ])('%s: everything stays, nothing is sent, no guest is made', async (_name, deleted) => {
+    // supabase-js warns about a refused refresh token when it meets one while starting up, depending on
+    // timing. Here that refusal is the point of the test.
+    allowConsole('warn', /^AuthApiError: server text for refresh_token_not_found$/);
     const before = await emailPhoneWithWaitingChange(true);
     const kept = study(before);
     if (deleted) before.server.deleteUser(USER);
@@ -248,10 +268,7 @@ describe('the server refuses the session, and deletion cannot be confirmed', () 
   });
 
   it('signing in again to the same account keeps everything and sends what was waiting', async () => {
-    const before = await emailPhoneWithWaitingChange(true);
-    before.server.revokeSessions(USER);
-    before.server.expireAccessTokens();
-    const p = await reopen(before, kind('session_ended'));
+    const p = await endedPhone();
     expect(p.account.getState().kind).toBe('session_ended');
     expect(p.accountSwitch.isOwnAccount(' Dana@Example.com ')).toBe(true);
     expect(p.accountSwitch.isOwnAccount('other@example.com')).toBe(false);
@@ -276,11 +293,8 @@ describe('the server refuses the session, and deletion cannot be confirmed', () 
   });
 
   it('signing in to another account clears this phone, and sends none of it there', async () => {
-    const before = await emailPhoneWithWaitingChange(true);
-    const other = before.server.addAccount('other@example.com');
-    before.server.revokeSessions(USER);
-    before.server.expireAccessTokens();
-    const p = await reopen(before, kind('session_ended'));
+    const p = await endedPhone();
+    const other = p.server.addAccount('other@example.com');
     expect(await p.account.sendSignInCode('other@example.com')).toEqual({ ok: true });
     expect(await p.accountSwitch.signIn('other@example.com', CODE)).toEqual({ ok: true });
     expect(p.account.getState()).toMatchObject({ kind: 'email', userId: other });
@@ -293,10 +307,7 @@ describe('the server refuses the session, and deletion cannot be confirmed', () 
   });
 
   it('"Start fresh" clears this phone and the next start is a new guest with nothing of it', async () => {
-    const before = await emailPhoneWithWaitingChange(true);
-    before.server.revokeSessions(USER);
-    before.server.expireAccessTokens();
-    const p = await reopen(before, kind('session_ended'));
+    const p = await endedPhone();
     const onServer = [...p.server.tables.practice_answers.values()];
     expect(await p.accountSwitch.startFresh()).toBe(true);
     for (const table of USER_DATA_TABLES) expect(count(p, getTableName(table))).toBe(0);
