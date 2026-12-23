@@ -1071,7 +1071,11 @@ node scripts/live-deletion-check.cjs
 Type the examtwin-dev project ref when asked. The script makes one anonymous user and prints its ID. In
 Supabase > Authentication > Users, delete that user within the hour, then press Enter. Expected, from the auth
 server's source: (a) `GET /auth/v1/user` HTTP 403 `user_not_found`, (b) refresh HTTP 400
-`refresh_token_not_found`. Not verified until the owner sends the output.
+`refresh_token_not_found`.
+
+- **VERIFIED on examtwin-dev**, run by the owner on 2026-12-23 with the access token still valid: `GET /auth/v1/user`
+  returned 403 `user_not_found`; the token refresh returned 400 `refresh_token_not_found`. Both as expected.
+- The app's behaviour on a real phone is still NOT VERIFIED (the PROMPT 023.1 phone steps below).
 
 - **The function tests run only in CI** (job **Edge Functions**), because Deno is not installed on the PC.
   They need no secret and no network permission: the sign-in server is a fake.

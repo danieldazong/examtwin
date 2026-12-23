@@ -1411,7 +1411,7 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
     lost.", the data is cleared and a new guest starts.
 - No connection, or a sign-in server that is unavailable: nothing changes, as before.
 - Why the split: Supabase answers a refresh for a deleted user with `refresh_token_not_found`, the same as
-  for a session that ended for another reason (checked in the auth server's source, 2026-12-21). Only while
+  for a session that ended for another reason (checked in the auth server's source, 2026-12-21, and live on examtwin-dev by the owner, 2026-12-23). Only while
   the access token is still valid can the server say `user_not_found`.
 - So a deletion can be confirmed only while the access token is valid (up to an hour after its last
   refresh). A phone opened later shows "signed out" instead, with nothing cleared and nothing lost.

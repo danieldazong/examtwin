@@ -8,8 +8,9 @@
   - Review of PROMPT 023.1 (2026-12-23): conditions, done in PROMPT 023.2 on the same branch: D78 (a deletion
     clears only data of the configured project, app migration 0011), the live check script, the supabase-js
     console allowances narrowed, and the owner's decisions A to C (DECISIONS.md). Not merged.
-  - **Waiting for the owner (PROMPT 023.2):** run `node scripts/live-deletion-check.cjs` against
-    examtwin-dev and send the output (TESTING.md). Until then the live answers are not verified.
+  - Live check VERIFIED on examtwin-dev, run by the owner on 2026-12-23 with the access token still valid:
+    `GET /auth/v1/user` returned 403 `user_not_found`; the token refresh returned 400 `refresh_token_not_found`.
+    The app's behaviour on a real phone is still NOT VERIFIED (the PROMPT 023.1 phone steps, TESTING.md).
   - Found, not fixed (outside PROMPT 023.2): a phone opened while offline does not try the sync again on its
     own once the connection is back, for at least an hour of test time, even after coming back to the
     foreground. It happens on 663534d too. Asking for a download (Restore) does start it. Not looked into further.
