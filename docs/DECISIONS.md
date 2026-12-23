@@ -1409,7 +1409,9 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   its data, nothing is sent or downloaded, and changes wait in the outbox. Settings > Account says "You were
   signed out. Sign in to keep backing up your progress." with:
   - "Sign in": the existing sign-in. The same account (the same email) gets no replace warning: the waiting
-    changes are sent and the download goes on. Another account gets the warning of D70.
+    changes are sent and the download goes on. Another account gets the warning of D70. Since D79
+    (PROMPT 023.4) the same account means the same user ID: if the email now belongs to another user ID,
+    the warning of D79 comes after the code was checked, before anything changes.
   - "Start fresh as a guest": after "This removes this phone's progress. Anything not backed up will be
     lost.", the data is cleared and a new guest starts.
 - No connection, or a sign-in server that is unavailable: nothing changes, as before.
@@ -1460,8 +1462,54 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   project is stored or not known (a row from before 0011). Only a deletion kept by this rule warns
   (PROMPT 023.3).
 - M11 (reviewer, 2026-12-23): settle the production Supabase URL before launch, because this rule compares
-  its host. A changed URL makes every phone's project unknown until the sync has run once.
+  its host.
+  - Correction (PROMPT 023.4): a new production URL is a permanent mismatch for existing phones, not an
+    unknown project until the next sync. A stored project is never changed, so those phones keep the old
+    host. A confirmed deletion then never clears them: they show "signed out" instead. The earlier sentence
+    ("unknown until the sync has run once") was wrong. Settle the URL before launch.
 - The D73 rule for a lost guest is unchanged: a guest is never "deleted", so this rule never applies to it.
+
+## D79. Signing in never replaces progress without the user agreeing
+
+- Date: 2026-12-23. Status: the rule and the design: reviewer (PROMPT 023.3 review) and PROMPT 023.4. The
+  warning's words: approved by the owner (PROMPT 023.4). Points marked "(detail)" were chosen while building.
+- **The rule:** signing in never clears or replaces this phone's study rows or waiting changes for a
+  different user ID unless the user agreed to a replace warning during that sign-in. An email match alone
+  never counts as the same account.
+- **The bug it fixes:** after a refused session (D77), Sign in with the phone's own email showed no warning,
+  and the code was checked with the phone's own Supabase client, so the new session became the phone's at
+  once. If that email now belonged to another user ID, every study row and waiting change was cleared without
+  asking. Nothing was sent to the other user.
+  - How it was found: the reviewer asked about it in the PROMPT 023.3 review. A temporary test (not
+    committed; output in `.logs/question-0233-review.log`) showed it in all three cases: (a) the same project,
+    the account deleted and made again; (b) a stored project different from the configured one; (c) a project
+    not known. Each time: no warning, the rows and waiting changes cleared, nothing uploaded.
+  - It came with D77 (PROMPT 023.1). Not seen on a phone.
+- **How:** the code is checked with a temporary Supabase client. It saves nothing on the phone (its own
+  storage key, no saved session, no refresh), and the sync cannot use it. Its user ID is compared with the
+  owner of this phone's data (the signed-in user, or the user whose session ended).
+  - The same user ID: the session is adopted. No warning, rows kept, waiting changes sent (D77).
+  - A different user ID, the phone holds progress (study rows, or waiting or refused changes; unknown counts
+    as yes), and the user has not agreed to a replace warning in this sign-in: nothing is cleared, nothing is
+    sent, and the warning shows. Title "This is a different account". Text "This email now belongs to a
+    different ExamTwin account. If you continue, the progress on this phone will be removed and replaced with
+    that account's progress." Buttons as on the D70 warning: "Sign in and replace" and "Cancel".
+    - Sign in and replace: the session is adopted and the phone's data replaced, without a second code.
+    - Cancel: only the new session ends. The phone stays as it was, the D77 "signed out" state and the
+      waiting changes included.
+  - A different user ID and nothing to lose, or the user agreed to the D70 warning before the code: the
+    session is adopted and the data replaced, as before.
+- The session is kept only in memory while the warning is open, and never logged. Leaving the screen or
+  closing the app ends it: the phone stays as it was.
+- (detail) If adopting fails (no connection, or the server refuses), nothing changes and the warning stays,
+  with the reason under its text. The code is used up, so "Sign in and replace" can be tried again without
+  a new one. Leaving the screen while it runs, and it fails: that counts as Cancel.
+- (detail) The reason line on the warning has no design: it is the code step's error text, under the message.
+- (detail) While the warning is open the phone's sync is paused, a guest's too. It goes on after Cancel.
+- (detail) Adopting needs a connection: supabase-js asks the server for the user before it saves the session.
+  If the warning stays open longer than the access token lasts (an hour), it refreshes the token first, and
+  without a connection that refresh retries for up to about 30 s of real time before it fails. Seen in a
+  test with 1-second sessions; not checked on a phone.
 
 ## PROMPT 023 review decisions (reviewer, 2026-12-21)
 

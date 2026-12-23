@@ -1,7 +1,17 @@
 # Development status
 
-- Current milestone: M6 Backend and accounts (PROMPT 019 to 024). PROMPT 023.3 (sync after an offline start)
-  is built on `prompt-023-3-offline-sync`, from main at 9dac247. Not merged.
+- Current milestone: M6 Backend and accounts (PROMPT 019 to 024). PROMPT 023.4 (D79: never replace progress
+  without the user agreeing) is built on `prompt-023-3-offline-sync`, from 39eccfa. Not merged.
+  - What it does: a sign-in code is checked with a temporary Supabase client before it counts. The same user
+    ID signs in at once (D77). Another user ID, on a phone with progress, gets the warning "This is a different
+    account" first, with nothing cleared or sent until the user agrees. Cancel keeps everything.
+  - Why: the PROMPT 023.3 review's question. A temporary test showed that a same-email sign-in after a refused
+    session, with the email now another user ID's, cleared this phone without a warning (D79).
+  - Also: the M11 note under D78 corrected (a new production URL is a permanent mismatch for existing phones).
+  - **Its merge waits for:** the reviewer's "APPROVED TO MERGE" naming the commit, and green CI on it.
+- PROMPT 023.3 review (2026-12-23): APPROVED WITH CONDITIONS, do not merge. CI on 39eccfa, all four jobs: green
+  (owner). The condition was the reviewer's question, answered and fixed in PROMPT 023.4 on the same branch.
+- PROMPT 023.3 (sync after an offline start), on `prompt-023-3-offline-sync` from main at 9dac247.
   - What it does: after the app was opened offline, the sync goes on by itself once the connection is back,
     at once on return to the foreground and by its own retry (D68) while the app stays open. One full-path
     D77 test. The records below.
@@ -20,8 +30,8 @@
     making it later, not sooner. Not checked on a phone.
   - In the tests, closing and opening the app again online recovered: the waiting change was sent at once, with no
     second guest (on 9dac247 and d4a0e0e).
-  - **Its merge waits for:** the review, the three PROMPT 023.1 phone steps, and green CI on its final head.
-    The restore test named in PROMPT 023.3 is the PROMPT 022 one, and it has passed (owner, 2026-12-23).
+  - The three PROMPT 023.1 phone steps are for the M6 phone check. The restore test named in PROMPT 023.3 is
+    the PROMPT 022 one, and it has passed (owner, 2026-12-23).
 - PROMPT 023, 023.1 and 023.2: merged at 9dac247 before reviewer approval. Review verdict at the time:
   APPROVED WITH CONDITIONS, do not merge. Open at merge: the offline-start fix and the three PROMPT 023.1
   phone steps.
@@ -31,8 +41,8 @@
     four jobs seen green in the Actions tab.
   - Since then, merging needs the reviewer's line "APPROVED TO MERGE" with the commit (CLAUDE.md).
   - Review (2026-12-21): changes required. PROMPT 023.1 on the same branch: D77 (a deleted or refused email
-    account), the progress performance guard at 3,000 ms, and the review's decisions (DECISIONS.md). It waits
-    for the next review, and the merge also for the owner's PROMPT 022 restore test.
+    account), the progress performance guard at 3,000 ms, and the review's decisions (DECISIONS.md). It then
+    waited for the next review and the owner's PROMPT 022 restore test, which has since passed (PROMPT 023.3).
   - Review of PROMPT 023.1 (2026-12-23): conditions, done in PROMPT 023.2 on the same branch: D78 (a deletion
     clears only data of the configured project, app migration 0011), the live check script, the supabase-js
     console allowances narrowed, and the owner's decisions A to C (DECISIONS.md). Not merged.

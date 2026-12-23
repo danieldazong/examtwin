@@ -1076,6 +1076,31 @@ which tests it would run.
   `.logs/mutation-0233-b-hurry.log`. Five runs at once of both files: all passed.
 - A first launch is always a guest, so that case is tested for a guest only.
 
+### Another user ID behind the same email (PROMPT 023.4, D79)
+
+| File                                  | Covers                                                                                                                                                         |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/data/accountEnded.test.ts`      | Cases (a), (b), (c): the warning before anything is cleared or sent; Cancel keeps every row, waiting change and the stored session; Confirm replaces           |
+|                                       | The app closed while the warning is open, then opened: every row kept, nothing sent, still signed out                                                          |
+|                                       | Adopting fails (no connection, server refuses): nothing cleared, the warning can be answered again; leaving meanwhile is a no; offline at the check: no change |
+| `test/data/accountSwitch.test.ts`     | A guest with progress who did not agree: nothing cleared or sent, Cancel and the sync goes on; nothing to lose: no warning                                     |
+| `test/backend/accountService.test.ts` | The checking client saves nothing on the phone and the sync cannot use it; adopt and drop; a wrong code holds nothing; adopting offline changes nothing        |
+| `test/app/accountEnded.test.tsx`      | The warning's approved words, Cancel, "Sign in and replace" without a second code, its failure shown on the warning, the screen going away                     |
+
+- The same user ID still gets no warning: the D77 same-account tests and the whole-path test of PROMPT 023.3
+  pass unchanged, and so do the D75 tests and the D70 screen tests. Five data tests of D70 and D77 now pass
+  `agreed` to `accountSwitch.signIn` and are otherwise unchanged: in each, the phone holds progress and the
+  app would have shown the D70 warning first (the screen passes the same). One service test checks the
+  token's user instead of its first letters, because the tokens changed (below).
+- The fake server now gives JWT-shaped access tokens, because supabase-js decodes a session's token when it is
+  adopted. `server.userOf` says whose a token is, so the tests check that nothing went out as the other user.
+- Mutation checks (2026-12-23), on the four test files above that use the real sign-in path:
+  - user ID comparison replaced by `false` (another ID taken for the same): 26 tests failed.
+  - replaced by `true` (the same ID taken for another): 5 failed, the D77 same-account tests.
+  - the warning removed with the comparison kept (the shape of the bug): 20 failed, every D79 test.
+  - Logs: `.logs/mutation-0234-replaces-false.log`, `-replaces-true.log`, `-no-warning.log`. A first try of the
+    last one did not compile (my edit), so its log is kept as `-no-warning-SYNTAX-ERROR.log`.
+
 ### Live check of a deleted user (PROMPT 023.2, the owner runs it)
 
 What the real sign-in server says about a deleted user. Only against examtwin-dev. From the ExamTwin folder:
@@ -1171,6 +1196,19 @@ One check closes M6. Each prompt of the milestone adds its steps here.
      Sign in to keep backing up your progress." Progress still shows the answers.
   4. Tap Start fresh as a guest, then Cancel: nothing changes. Tap it again and confirm: the exam picker opens
      as a new guest, with no notice. In the dashboard, no row of the new guest holds the old answers.
+
+- [ ] PROMPT 023.4 (D79): the same email, another account. One phone; examtwin-dev only.
+  1. Save your progress with email, answer two questions, and wait for "Backed up just now". Turn on airplane
+     mode and answer one more. Close the app.
+  2. In the dashboard, delete that user, then wait more than an hour. Make a new user with the same email
+     (Authentication > Users > Add user, or sign up with it on another phone).
+  3. Turn airplane mode off and open the app. Settings > Account says "You were signed out." Progress still
+     shows three answers.
+  4. Tap Sign in, use the same email and enter the code. "This is a different account" shows, with the
+     approved text. Tap Cancel: Settings still says signed out, Progress still shows three answers.
+  5. Sign in again with a new code. At the warning, turn on airplane mode and tap Sign in and replace: it says
+     there is no connection and the warning stays. Turn airplane mode off and tap it again: the restore runs and
+     Progress shows the new account's progress (none). In the dashboard, the new user has no answer rows.
 
 ## "A worker process has failed to exit gracefully" (PROMPT 020)
 

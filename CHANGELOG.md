@@ -8,6 +8,11 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Fixed (PROMPT 023.4)
+
+- Signing in with an email that now belongs to a different account never removes this phone's progress
+  without asking. It says "This is a different account" first; Cancel keeps everything.
+
 ### Fixed (PROMPT 023.3)
 
 - After the app was opened without a connection, backing up goes on by itself once the connection is back:

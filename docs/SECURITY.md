@@ -136,6 +136,9 @@ open nothing else.
   signs in or starts fresh. No token is kept in it.
 - A deletion clears the phone only for data of the configured project (D78). The project is the host of the
   configured URL; no key is stored with it.
+- Signing in never replaces this phone's progress for another user ID without the user agreeing (D79). The
+  code is checked with a temporary client that saves nothing; the new session is held only in memory while
+  the warning is open, never logged, and ended (local sign-out) on Cancel or when the screen goes away.
 - `scripts/live-deletion-check.cjs` (development only, the owner runs it) reads only the URL and the
   publishable key from `.env`, refuses any other key and any project but the one typed in, and never prints
   or saves a token or a key.

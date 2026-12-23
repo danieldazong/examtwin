@@ -874,6 +874,14 @@ Every user gets a Supabase anonymous account on first launch. Signing in later (
 code, Apple, Google) links to the same account, so guest results are kept. Signing in to an account that
 exists already replaces the guest's progress on the phone (D70, D73).
 
+A sign-in code is checked before it counts (D79, PROMPT 023.4): `accountService.checkSignInCode` verifies it
+with a temporary client (`createCheckingClient`: its own storage key, nothing saved, no refresh) and holds
+the session in memory. `accountSwitch.signIn` compares its user ID with the owner of the phone's data. The
+same ID, nothing to lose, or a warning already agreed: `adoptSignIn` gives the session to the phone's client
+(`auth.setSession`), and for another ID the data is replaced. Otherwise it answers `different_account`, with
+the sync paused, and the Sign in screen asks; `confirmReplace` adopts, `cancelReplace` drops the session
+(`signOut` with scope local) and the sync goes on.
+
 ## Time
 
 All stored timestamps are UTC. Day boundaries (daily question, streaks, free daily limit) use the
