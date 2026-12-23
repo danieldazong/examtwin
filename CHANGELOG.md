@@ -8,6 +8,13 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Fixed (PROMPT 023.3)
+
+- After the app was opened without a connection, backing up goes on by itself once the connection is back:
+  at once when the app comes back to the foreground, and by its usual retry while it stays open.
+- Signing in again after the server ended a session never warns about replacing progress for the same
+  account, also for data from before the last update.
+
 ### Changed (PROMPT 023.2)
 
 - A deleted account's progress is removed from the phone only if it came from the project the app is set

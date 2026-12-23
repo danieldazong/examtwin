@@ -1267,6 +1267,9 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - (detail) 401, 404, 408 and 429 count as "try later", not as refusals.
 - (detail) Coming back to the foreground tries again at once after "no connection", but still waits
   after a server error.
+- PROMPT 023.3: these waiting times also decide when the sync connects after the app was opened offline.
+  The account's own waiting time is not added on top, and connecting makes one request per try (no hidden
+  retry in the library).
 
 ## D69. Failed changes are never stuck
 
@@ -1436,8 +1439,8 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 ## D78. A deletion clears only data of the configured project
 
-- Date: 2026-12-23. Status: Approved (reviewer, PROMPT 023.1 review, built in PROMPT 023.2). Points marked
-  "(detail)" were chosen while building.
+- Date: 2026-12-23. Status: Approved (reviewer, PROMPT 023.1 review, built in PROMPT 023.2). The two
+  "(detail)" points: approved (reviewer, PROMPT 023.2 review), the second as narrowed in PROMPT 023.3.
 - The phone stores which Supabase project its data belongs to, with the sync account
   (`sync_account.project`, app migration 0011). It is the host of the configured URL, for a hosted project
   "<project ref>.supabase.co". No key is stored or compared.
@@ -1450,8 +1453,14 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   "signed out" (D77), until the user signs in again or starts fresh.
 - (detail) Then the session leaves the phone, so the next start shows "signed out" again without asking the
   server. The progress stays.
-- (detail) Signing in again then shows the replace warning of D70, even for the same email: in another
-  project the same email can be another user, whose sign-in would replace this phone's data.
+- (detail) Signing in again after such a deletion shows the replace warning of D70, even for the same
+  email: in another project the same email can be another user, whose sign-in would replace this phone's
+  data.
+- The replace warning is not shown for an ordinary refusal and the same account (D77), whether the
+  project is stored or not known (a row from before 0011). Only a deletion kept by this rule warns
+  (PROMPT 023.3).
+- M11 (reviewer, 2026-12-23): settle the production Supabase URL before launch, because this rule compares
+  its host. A changed URL makes every phone's project unknown until the sync has run once.
 - The D73 rule for a lost guest is unchanged: a guest is never "deleted", so this rule never applies to it.
 
 ## PROMPT 023 review decisions (reviewer, 2026-12-21)

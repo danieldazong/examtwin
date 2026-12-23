@@ -1,7 +1,35 @@
 # Development status
 
-- Current milestone: M6 Backend and accounts (PROMPT 019 to 024). PROMPT 023 (clean-ups, Edge Functions and
-  account deletion) is built on `prompt-023-account-deletion`. Not merged.
+- Current milestone: M6 Backend and accounts (PROMPT 019 to 024). PROMPT 023.3 (sync after an offline start)
+  is built on `prompt-023-3-offline-sync`, from main at 9dac247. Not merged.
+  - What it does: after the app was opened offline, the sync goes on by itself once the connection is back,
+    at once on return to the foreground and by its own retry (D68) while the app stays open. One full-path
+    D77 test. The records below.
+  - Cause (shown by tests): two things together. (1) The account's profile check on connecting
+    (`ensureProfile`, from PROMPT 020, 5424f19) used postgrest-js's automatic retry, which waits 1, 2 and
+    4 s of real time offline. (2) The sync asked for its connection without "hurry", so the account's own
+    waiting time (30 s doubling to 30 min) was added to the sync's and a return to the foreground was held
+    back by it (`serverPort()` from PROMPT 021, 433a951). Fix: `.retry(false)` on that check, and the
+    sync always asks with "hurry", so only its own waiting times (D68, D69) apply.
+  - Where it started: seen on 9dac247, d4a0e0e and 71f55f3. Not on 433a951 to ddbf5bc, but there the test
+    helper could not share one server between two phones, so those runs show nothing. The commit that
+    introduced it is not shown. It is older than PROMPT 023: the earlier "predates this prompt" stands.
+  - Correction: the PROMPT 023.2 note said "for at least an hour of test time". That was partly the tests:
+    they move a fake clock while the library's retry waits in real time. With that wait taken out, the tests show
+    the sync going on only after its next waiting time (up to 30 minutes), and a return to the foreground
+    making it later, not sooner. Not checked on a phone.
+  - In the tests, closing and opening the app again online recovered: the waiting change was sent at once, with no
+    second guest (on 9dac247 and d4a0e0e).
+  - **Its merge waits for:** the review, the restore test, the three PROMPT 023.1 phone steps, and green CI
+    on its final head.
+- PROMPT 023, 023.1 and 023.2: merged at 9dac247 before reviewer approval. Review verdict at the time:
+  APPROVED WITH CONDITIONS, do not merge. Open at merge: the offline-start fix and the three PROMPT 023.1
+  phone steps.
+  - The merge was done on the owner's message of 2026-12-23: "Reviewer approved, CI green on 9dac247, restore
+    test passed". `npm run check` on main before the push: exit 0, 2,003 tests in 112 suites.
+  - As the owner stated in PROMPT 023.3: the PROMPT 022 restore test on the phone passed; CI on 9dac247, all
+    four jobs seen green in the Actions tab.
+  - Since then, merging needs the reviewer's line "APPROVED TO MERGE" with the commit (CLAUDE.md).
   - Review (2026-12-21): changes required. PROMPT 023.1 on the same branch: D77 (a deleted or refused email
     account), the progress performance guard at 3,000 ms, and the review's decisions (DECISIONS.md). It waits
     for the next review, and the merge also for the owner's PROMPT 022 restore test.
@@ -11,17 +39,14 @@
   - Live check VERIFIED on examtwin-dev, run by the owner on 2026-12-23 with the access token still valid:
     `GET /auth/v1/user` returned 403 `user_not_found`; the token refresh returned 400 `refresh_token_not_found`.
     The app's behaviour on a real phone is still NOT VERIFIED (the PROMPT 023.1 phone steps, TESTING.md).
-  - Found, not fixed (outside PROMPT 023.2): a phone opened while offline does not try the sync again on its
-    own once the connection is back, for at least an hour of test time, even after coming back to the
-    foreground. It happens on 663534d too. Asking for a download (Restore) does start it. Not looked into further.
   - What it does: Save your progress never says whether an email has an account (D75); sent outbox events go
     after 30 days (D76); Edge Functions with Deno tests in CI (A19); Delete account (D74).
   - **Waiting for the owner:** deploy `delete-account` (DEPLOYMENT.md). No db push in this prompt.
   - Not verified on this PC: the Deno tests (CI only), the pgTAP tests (CI only), the real function and the
     real deletion (the PROMPT 023 phone steps in TESTING.md).
-- **Pending, the owner is doing these now (stated 2026-12-21):** the db push of
-  `20261222120000_answers_version.sql`, the Resend test sender, and the restore test of PROMPT 022 on the iPhone.
-  The merge of PROMPT 023 waits for the result. If the test finds a problem in PROMPT 022, work stops.
+- **Pending, the owner is doing these (stated 2026-12-21):** the db push of
+  `20261222120000_answers_version.sql` and the Resend test sender. The PROMPT 022 restore test passed (owner,
+  PROMPT 023.3).
 - PROMPT 022 was approved by the reviewer and merged to `main` by fast-forward at d4a0e0e on 2026-12-21, after
   an extra test (d4a0e0e) proved that a lost guest's reviews point to the right card on the server too.
   - CI, as the owner stated: "CI on d4a0e0e, all three jobs including Database: GREEN."

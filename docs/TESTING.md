@@ -1060,6 +1060,22 @@ which tests it would run.
   tests failed (the two D78 data tests, the two D78 app tests and the replace warning). Log:
   `.logs/mutation-0232-project.log`.
 
+### Sync after an offline start (PROMPT 023.3)
+
+| File                             | Covers                                                                                                                                                                                |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/data/offlineStart.test.ts` | A guest and an email account opened offline: online while open, return to the foreground, retries within D68 while offline, sent exactly once; a first launch offline makes one guest |
+| `test/data/accountEnded.test.ts` | The whole D77 path: a real refusal, then signing in to the same account without a warning, every row kept, waiting changes sent; project stored and not known                         |
+| `test/app/accountEnded.test.tsx` | An ordinary refusal of data from before 0011: no warning. After a deletion kept by D78: the warning                                                                                   |
+
+- The tests move a fake clock. supabase-js and postgrest-js wait in real time (a retry of a failed GET waits
+  1, 2 and 4 s), which the fake clock never reaches. That made a phone opened offline look stuck forever in
+  the tests. The profile check now asks once (`.retry(false)`), like every sync request since PROMPT 021.
+- Mutation checks (2026-12-23): without `.retry(false)` 6 of the 8 offline-start tests fail; with the sync
+  asking without "hurry" again, the 3 foreground tests fail. Logs: `.logs/mutation-0233-a-retry.log`,
+  `.logs/mutation-0233-b-hurry.log`. Five runs at once of both files: all passed.
+- A first launch is always a guest, so that case is tested for a guest only.
+
 ### Live check of a deleted user (PROMPT 023.2, the owner runs it)
 
 What the real sign-in server says about a deleted user. Only against examtwin-dev. From the ExamTwin folder:
