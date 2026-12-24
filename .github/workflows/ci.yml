@@ -37,10 +37,26 @@ jobs:
         run: npm ci
       - name: Run checks
         run: npm run check
-      # Fails only on high or critical findings. The moderate tooling findings are
-      # accepted and documented in docs/DEVELOPMENT_STATUS.md.
+
+  # npm audit --omit=dev, through scripts/audit-check.cjs: fails on any high or critical finding except
+  # the two domutils advisories accepted until 2027-03-31 (D80), after that date, and when the audit
+  # errors or cannot be read. Moderate findings are accepted (docs/DEVELOPMENT_STATUS.md). Required for
+  # a merge. It reads package-lock.json, so it needs no install.
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+      - name: Set up Node (version from .nvmrc)
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
       - name: Audit runtime dependencies
-        run: npm audit --omit=dev --audit-level=high
+        run: node scripts/audit-check.cjs
 
   secret-scan:
     name: Secret scan (gitleaks)
