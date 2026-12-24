@@ -16,6 +16,17 @@ Each run's `--json` result is saved (by default in a folder in the system temp d
 failing test is printed with its file, name and message, then a summary. Exit code 1 if any run
 failed.
 
+## audit-check.cjs
+
+CI's dependency audit (PROMPT 023.5, D80). Runs `npm audit --omit=dev --json` and fails on any high or
+critical finding except GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr in domutils, accepted until
+2027-03-31. It also fails after that date and when the audit errors or cannot be read, and prints the
+reason and the expiry every run.
+
+```
+node scripts/audit-check.cjs
+```
+
 ## live-deletion-check.cjs
 
 Development only (PROMPT 023.2). Asks the real sign-in server of examtwin-dev what it says about a

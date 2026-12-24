@@ -79,10 +79,12 @@ See [docs/TESTING.md](docs/TESTING.md).
 
 - Each prompt is done on its own branch named `prompt-XXX-short-title`, created from an up-to-date
   `main`. Never commit directly to `main`.
-- Every push runs GitHub Actions (`.github/workflows/ci.yml`): `npm run check`, a dependency audit
-  (fails on high or critical) and a gitleaks secret scan. On pushes and pull requests gitleaks scans
+- Every push runs GitHub Actions (`.github/workflows/ci.yml`), five jobs: `npm run check`, a gitleaks
+  secret scan, the database tests, the Edge Function tests and a dependency audit (fails on high or
+  critical, except the two advisories accepted in D80 until 2027-03-31). On pushes and pull requests gitleaks scans
   the new commits; a weekly run (from `main`) and manual runs scan the full history.
-- Merge to `main` only after CI passes and the owner approves. Merge with a fast-forward or a merge
+- Merge to `main` only after all five CI jobs pass on that commit (the reviewer sees a screenshot of the
+  run) and the owner approves. Merge with a fast-forward or a merge
   commit; never rebase or rewrite pushed history.
 - See the results in the repository's **Actions** tab on GitHub.
 

@@ -1,16 +1,29 @@
 # Development status
 
-- Current milestone: M6 Backend and accounts (PROMPT 019 to 024). PROMPT 023.4 (D79: never replace progress
-  without the user agreeing) is built on `prompt-023-3-offline-sync`, from 39eccfa. Not merged.
+- Current milestone: M6 Backend and accounts (PROMPT 019 to 024). PROMPT 023.5 (the dependency audit, D80)
+  is built on `prompt-023-3-offline-sync`, from 3840e4e, after PROMPT 023.4. Not merged.
+  - Why: CI is RED since run #63. Runs #63 to #70 all fail at the audit step of "Typecheck, lint, format,
+    test": two high domutils advisories, through css-select and react-native-svg. `npm run check` passes in
+    them. The last green run was #62, on d4a0e0e (owner's screenshot, 2026-12-24).
+  - What it does: the audit is its own job, "Dependency audit", run by `scripts/audit-check.cjs`. It accepts
+    only those two advisories, in domutils, until 2027-03-31 (D80), and fails on anything else high or
+    critical, after that date, and when the audit cannot be used. A guard test fails if src starts to parse
+    SVG or CSS text. CI now has five jobs, all required for a merge.
+  - Main is RED too (9dac247). It turns green only when this branch is merged.
+- PROMPT 023.4 (D79: never replace progress without the user agreeing), on `prompt-023-3-offline-sync`
+  from 39eccfa: f855297 and 3840e4e. Not reviewed yet.
   - What it does: a sign-in code is checked with a temporary Supabase client before it counts. The same user
     ID signs in at once (D77). Another user ID, on a phone with progress, gets the warning "This is a different
     account" first, with nothing cleared or sent until the user agrees. Cancel keeps everything.
   - Why: the PROMPT 023.3 review's question. A temporary test showed that a same-email sign-in after a refused
     session, with the email now another user ID's, cleared this phone without a warning (D79).
   - Also: the M11 note under D78 corrected (a new production URL is a permanent mismatch for existing phones).
-  - **Its merge waits for:** the reviewer's "APPROVED TO MERGE" naming the commit, and green CI on it.
-- PROMPT 023.3 review (2026-12-23): APPROVED WITH CONDITIONS, do not merge. CI on 39eccfa, all four jobs: green
-  (owner). The condition was the reviewer's question, answered and fixed in PROMPT 023.4 on the same branch.
+  - **The branch's merge waits for:** the reviewer's "APPROVED TO MERGE" naming the commit, and green CI on
+    it: all five jobs, seen by the reviewer in a screenshot of the run for that exact commit (CLAUDE.md).
+- PROMPT 023.3 review (2026-12-23): APPROVED WITH CONDITIONS, do not merge. The condition was the reviewer's
+  question, answered and fixed in PROMPT 023.4 on the same branch.
+  - Correction (2026-12-24): CI on 39eccfa was RED (run #69), at the audit step, seen in the owner's
+    screenshot on 2026-12-24. The earlier record "all four jobs: green" was mistaken.
 - PROMPT 023.3 (sync after an offline start), on `prompt-023-3-offline-sync` from main at 9dac247.
   - What it does: after the app was opened offline, the sync goes on by itself once the connection is back,
     at once on return to the foreground and by its own retry (D68) while the app stays open. One full-path
@@ -37,8 +50,11 @@
   phone steps.
   - The merge was done on the owner's message of 2026-12-23: "Reviewer approved, CI green on 9dac247, restore
     test passed". `npm run check` on main before the push: exit 0, 2,003 tests in 112 suites.
-  - As the owner stated in PROMPT 023.3: the PROMPT 022 restore test on the phone passed; CI on 9dac247, all
-    four jobs seen green in the Actions tab.
+  - Correction (2026-12-24): CI on 9dac247 was RED (runs #66 and #67), at the audit step, seen in the owner's
+    screenshot on 2026-12-24. The "CI green on 9dac247" in that message was mistaken.
+  - As the owner stated in PROMPT 023.3: the PROMPT 022 restore test on the phone passed.
+  - Correction (2026-12-24): the same statement's "CI on 9dac247, all four jobs seen green in the Actions tab"
+    was mistaken: runs #66 and #67 on 9dac247 were RED.
   - Since then, merging needs the reviewer's line "APPROVED TO MERGE" with the commit (CLAUDE.md).
   - Review (2026-12-21): changes required. PROMPT 023.1 on the same branch: D77 (a deleted or refused email
     account), the progress performance guard at 3,000 ms, and the review's decisions (DECISIONS.md). It then
@@ -403,8 +419,8 @@
 - `git push` uses the Git credential helper already on the owner's PC. Claude may push branches
   that way, and never reads, prints, copies or reuses those credentials for anything else (no API
   calls, no `gh auth`, no tokens). Also in CLAUDE.md.
-- GitHub Actions CI (`npm run check`, high/critical runtime audit) and a gitleaks secret scan run on
-  every push and on pull requests to `main`. gitleaks scans the new commits on push and pull request runs, and the full history on the
+- GitHub Actions CI runs five jobs on every push and on pull requests to `main`: `npm run check`, a
+  gitleaks secret scan, the database tests, the Edge Function tests and the dependency audit (D80). gitleaks scans the new commits on push and pull request runs, and the full history on the
   weekly (Mondays 04:00 UTC, from `main` only) and manual runs. Dependabot covers GitHub Actions
   only.
 - Line endings are LF (`.gitattributes`). `tsconfig.json` is stable under Expo tooling (typed routes are off).
@@ -470,6 +486,10 @@
   critical (minimatch/glob in Jest and Expo build tools). Accepted. CI fails only on high or
   critical findings in runtime dependencies. Recheck at each milestone and never use
   `npm audit fix --force`.
+  - 2026-12-24: 22 moderate and 2 high (domutils, through css-select in react-native-svg). The two high
+    domutils advisories are accepted until 2027-03-31 (D80); anything else high or critical still fails.
+    The moderate jest findings appear in an audit without dev packages because expo-router lists
+    @testing-library/react-native as an optional peer, which lists jest as one, so npm keeps them.
 - The app icon and splash image are Expo template placeholders and must be replaced with ExamTwin
   artwork before any store build.
 - `react-dom` is installed because Expo Router lists it as an optional peer; the web version is

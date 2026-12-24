@@ -1511,6 +1511,32 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   without a connection that refresh retries for up to about 30 s of real time before it fails. Seen in a
   test with 1-second sessions; not checked on a phone.
 
+## D80. Two domutils advisories accepted in the dependency audit, until 2027-03-31
+
+- Date: 2026-12-24. Status: Approved (owner, option 5 of PROMPT 023.5). Review before beta (M11).
+- Decision: CI's dependency audit (`npm audit --omit=dev --json`, through `scripts/audit-check.cjs`)
+  accepts exactly GHSA-42h4-gpjh-8xhf and GHSA-67qx-9g9r-35qr, only in domutils, until 2027-03-31 (UTC).
+  It fails on any other high or critical finding, on every run after that date, and when the audit errors,
+  gives no result or cannot be read. It prints the reason and the expiry on every run. Moderate findings
+  stay accepted, as before.
+- Why the risk is not ExamTwin's: domutils 3.2.2 comes only through css-select 5.2.2, which only the CSS
+  module of react-native-svg 15.16.0 (`react-native-svg/css`) imports. ExamTwin imports only `Svg` and
+  `Circle` (`src/components/ProgressRing.tsx`), parses no SVG or CSS text, and takes none from outside.
+  Even `SvgCss` gives css-select its own adapter, so domutils' functions never run on SVG data.
+- Proof (PROMPT 023.5, 2026-12-24): the iOS and Android production bundles (`expo export`, Hermes) were
+  exported outside the project. Their source maps list no file of css-select, css-what, domutils, css-tree
+  or react-native-svg's CSS module, while react-native-svg (111 and 112 files) and ProgressRing are
+  listed. Text found only in css-select, css-what and domutils is absent from both bytecode files; text of
+  react-native-svg is present. The folder was deleted afterwards.
+- Guard: `test/lint/svgBoundary.test.ts` fails if src imports `react-native-svg/css` or any other
+  react-native-svg subpath, uses SvgCss, SvgXml, SvgUri, LocalSvg or the like, or imports an .svg file. Its
+  message points here.
+- Why not something else: no react-native-svg release uses a fixed css-select (15.16.2, the latest, still
+  needs css-select 5). Forcing css-select 7, css-what 8 and domutils 4 by an npm override would be untested
+  major versions, ESM-only, under the version Expo SDK 58 pins. Never `npm audit fix --force`.
+- Review before beta (M11), or sooner if react-native-svg moves to css-select 7, or if the app ever needs
+  to parse SVG or CSS text. On expiry the job fails until the exception is removed or renewed.
+
 ## PROMPT 023 review decisions (reviewer, 2026-12-21)
 
 - The service_role key's retirement (early 2027): moving the functions to the new secret keys is an M10

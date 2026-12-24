@@ -8,6 +8,11 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Changed (PROMPT 023.5)
+
+- CI: the dependency audit is its own job, "Dependency audit" (five jobs now). Two domutils advisories in
+  code the app never loads are accepted until 2027-03-31 (D80); any other high or critical finding fails.
+
 ### Fixed (PROMPT 023.4)
 
 - Signing in with an email that now belongs to a different account never removes this phone's progress

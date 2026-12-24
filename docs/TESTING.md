@@ -44,13 +44,16 @@ excluded from ESLint and Prettier (and `website/` from the app's TypeScript proj
 `.github/workflows/ci.yml` runs on every push to any branch, on pull requests to `main`, every
 Monday at 04:00 UTC, and on demand (**Actions** tab → **CI** → **Run workflow**). A newer push
 cancels an older run on the same branch. It uses Node from `.nvmrc` (26) and read-only
-permissions.
+permissions. Five jobs, all required for a merge; green CI counts only when the reviewer has seen a
+screenshot of the run for that exact commit (CLAUDE.md).
 
-| Job                              | What it runs                                                          | Fails when                                                                                                                              |
-| -------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck, lint, format, test    | `npm ci`, `npm run check`, `npm audit --omit=dev --audit-level=high`  | A type, lint, format or test error, or a high/critical audit finding in runtime dependencies. Accepted moderate findings do not fail CI |
-| Secret scan (gitleaks)           | Official `gitleaks/gitleaks-action` with the full history checked out | gitleaks finds a secret-like string in the commits it scans (see below)                                                                 |
-| Database (migrations, RLS tests) | `npm ci`, `supabase start`, `supabase db lint`, `supabase test db`    | A migration does not apply, a database function has a warning, or a pgTAP test fails                                                    |
+| Job                              | What it runs                                                          | Fails when                                                                                                                                                                                                               |
+| -------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Typecheck, lint, format, test    | `npm ci`, `npm run check`                                             | A type, lint, format or test error                                                                                                                                                                                       |
+| Secret scan (gitleaks)           | Official `gitleaks/gitleaks-action` with the full history checked out | gitleaks finds a secret-like string in the commits it scans (see below)                                                                                                                                                  |
+| Database (migrations, RLS tests) | `npm ci`, `supabase start`, `supabase db lint`, `supabase test db`    | A migration does not apply, a database function has a warning, or a pgTAP test fails                                                                                                                                     |
+| Edge Functions (Deno tests)      | `deno check`, `deno test` on `supabase/functions`                     | A type error or a failing function test                                                                                                                                                                                  |
+| Dependency audit                 | `node scripts/audit-check.cjs` (`npm audit --omit=dev --json`)        | A high or critical finding in runtime dependencies other than the two domutils advisories of D80, the exception's expiry (after 2027-03-31), or an audit that errors or cannot be read. Moderate findings do not fail it |
 
 ### What gitleaks scans
 
@@ -160,13 +163,16 @@ excluded from ESLint and Prettier (and `website/` from the app's TypeScript proj
 `.github/workflows/ci.yml` runs on every push to any branch, on pull requests to `main`, every
 Monday at 04:00 UTC, and on demand (**Actions** tab → **CI** → **Run workflow**). A newer push
 cancels an older run on the same branch. It uses Node from `.nvmrc` (26) and read-only
-permissions.
+permissions. Five jobs, all required for a merge; green CI counts only when the reviewer has seen a
+screenshot of the run for that exact commit (CLAUDE.md).
 
-| Job                              | What it runs                                                          | Fails when                                                                                                                              |
-| -------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Typecheck, lint, format, test    | `npm ci`, `npm run check`, `npm audit --omit=dev --audit-level=high`  | A type, lint, format or test error, or a high/critical audit finding in runtime dependencies. Accepted moderate findings do not fail CI |
-| Secret scan (gitleaks)           | Official `gitleaks/gitleaks-action` with the full history checked out | gitleaks finds a secret-like string in the commits it scans (see below)                                                                 |
-| Database (migrations, RLS tests) | `npm ci`, `supabase start`, `supabase db lint`, `supabase test db`    | A migration does not apply, a database function has a warning, or a pgTAP test fails                                                    |
+| Job                              | What it runs                                                          | Fails when                                                                                                                                                                                                               |
+| -------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Typecheck, lint, format, test    | `npm ci`, `npm run check`                                             | A type, lint, format or test error                                                                                                                                                                                       |
+| Secret scan (gitleaks)           | Official `gitleaks/gitleaks-action` with the full history checked out | gitleaks finds a secret-like string in the commits it scans (see below)                                                                                                                                                  |
+| Database (migrations, RLS tests) | `npm ci`, `supabase start`, `supabase db lint`, `supabase test db`    | A migration does not apply, a database function has a warning, or a pgTAP test fails                                                                                                                                     |
+| Edge Functions (Deno tests)      | `deno check`, `deno test` on `supabase/functions`                     | A type error or a failing function test                                                                                                                                                                                  |
+| Dependency audit                 | `node scripts/audit-check.cjs` (`npm audit --omit=dev --json`)        | A high or critical finding in runtime dependencies other than the two domutils advisories of D80, the exception's expiry (after 2027-03-31), or an audit that errors or cannot be read. Moderate findings do not fail it |
 
 ### What gitleaks scans
 
@@ -1100,6 +1106,23 @@ which tests it would run.
   - the warning removed with the comparison kept (the shape of the bug): 20 failed, every D79 test.
   - Logs: `.logs/mutation-0234-replaces-false.log`, `-replaces-true.log`, `-no-warning.log`. A first try of the
     last one did not compile (my edit), so its log is kept as `-no-warning-SYNTAX-ERROR.log`.
+
+### The dependency audit (PROMPT 023.5, D80)
+
+| File                              | Covers                                                                                                                                                                                                                                                                                                                                                                                  |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/scripts/auditCheck.test.ts` | The real report of 2026-12-24 passes; another high or critical finding, a new or raised domutils advisory, an accepted ID in another package, an unreadable advisory ID fail; the last day passes, the next fails; no output, not JSON, cut off, npm's own error, missing list or totals, totals without findings, a stopped or failing npm fail; the reason and expiry print every run |
+| `test/lint/svgBoundary.test.ts`   | src uses no react-native-svg subpath, no SvgCss, SvgXml, SvgUri, LocalSvg or the like and no .svg file; it fails with a message pointing to D80                                                                                                                                                                                                                                         |
+
+- The fixture `test/scripts/fixtures/npm-audit-2026-12-24.json` is the real `npm audit --omit=dev --json` of
+  that day: package names and advisories only.
+- The guard was shown failing on real code: a temporary `src/components/SvgGuardProbe.tsx` importing SvgXml
+  from `react-native-svg/css` made it fail with the D80 message and its lines (`.logs/guard-demo-0235.log`).
+  The file was removed.
+- Mutation checks of the script (2026-12-24): without the package check 1 test failed, without the expiry 1,
+  with only critical blocking 7, with a stopped npm ignored 1. Logs: `.logs/mutation-0235-*.log`.
+- The bundles of D80 were checked with `npx expo export --platform ios --platform android --source-maps` into a
+  folder outside the project, then deleted.
 
 ### Live check of a deleted user (PROMPT 023.2, the owner runs it)
 

@@ -185,6 +185,8 @@ premium content is removed from the phone.
 
 - Add packages with `npx expo install`, with a stated reason (D12).
 - Run `npm audit --omit=dev` regularly. Never use `npm audit fix --force` without owner approval.
+- CI's "Dependency audit" job fails on any high or critical runtime finding, except two domutils advisories
+  in code ExamTwin never loads, accepted until 2027-03-31 (D80, `scripts/audit-check.cjs`).
 
 ## Status
 
