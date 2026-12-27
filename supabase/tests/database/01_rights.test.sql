@@ -1,6 +1,6 @@
 -- Which role has which rights, table by table: grants, RLS switched on, no delete policies.
 begin;
-select plan(20);
+select plan(22);
 
 select tables_are(
   'public',
@@ -11,7 +11,8 @@ select tables_are(
     'flashcard_reviews',
     'personal_cards',
     'practice_answers',
-    'profiles'
+    'profiles',
+    'question_reports'
   ],
   'public holds exactly the known tables: a new one must be added to these tests'
 );
@@ -54,6 +55,9 @@ select table_privs_are(
 select table_privs_are(
   'public', 'deletion_requests', 'anon', array[]::text[], 'no account: no rights on deletion_requests'
 );
+select table_privs_are(
+  'public', 'question_reports', 'anon', array[]::text[], 'no account: no rights on question_reports'
+);
 
 -- Signed in: exactly these rights, so no DELETE and no TRUNCATE (which RLS does not cover).
 select table_privs_are(
@@ -91,6 +95,11 @@ select ok(
       'authenticated', 'public.deletion_requests', 'requested_at', 'insert'
     ),
   'signed in: may fill in only user_id of a deletion request'
+);
+-- Reports (D82): no table right at all; the columns it may fill in are in 10_question_reports.
+select table_privs_are(
+  'public', 'question_reports', 'authenticated', array[]::text[],
+  'signed in: no read, change or delete on question_reports'
 );
 
 -- A table made later (by the role that runs migrations) starts closed.

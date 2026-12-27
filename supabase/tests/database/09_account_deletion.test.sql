@@ -50,6 +50,8 @@ insert into public.personal_cards (id, user_id, exam_id, question_id, created_at
 insert into public.entitlements (user_id, entitlement_id, active, source)
   select id, 'test_full', true, 'subscription' from auth.users;
 insert into public.deletion_requests (user_id) select id from auth.users;
+insert into public.question_reports (id, user_id, exam_id, question_id, reason)
+  select gen_random_uuid(), id, 'test-exam', 'TEST-EXAM-Q1', 'typo' from auth.users;
 
 select is(
   pg_temp.tables_with_rows_of('11111111-1111-4111-8111-111111111111'),
