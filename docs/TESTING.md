@@ -1170,6 +1170,9 @@ One check closes M6. Each prompt of the milestone adds its steps here.
      with the time as the phone writes it. Switch the phone between 12 and 24 hours, wait half a minute
      and look again.
 
+- [x] PROMPT 022, the restore: PASSED (owner, PROMPT 023.3). Restoring practice answers is shown on a phone
+      (1 simulation, 5 answers, 2026-12-27). Restoring flashcard reviews is not shown yet: check it when
+      flashcard content exists (M7).
 - [ ] PROMPT 022: sign out, and sign in again with the code. One phone is enough. First the server migration
       (DEPLOYMENT.md), then `npx expo start --clear`. The email must be the owner's own: the test sender
       reaches no other address.
@@ -1191,6 +1194,9 @@ One check closes M6. Each prompt of the milestone adds its steps here.
       Cancel, turn airplane mode off, tap Sign out again and then Back up now: the text changes to "backed
       up". Tap Cancel.
 
+- [x] PROMPT 023: PASSED (owner, 2026-12-27): Delete account, also offline; no code for an email already in use
+      (as the owner stated); Delete my data, with the server rows and the user gone. Verify JWT accepted a real
+      sign-in, so it stays on.
 - [ ] PROMPT 023: Save your progress, and Delete account. First the deploy of `delete-account` (DEPLOYMENT.md),
       then `npx expo start --clear`. Use the owner's own email.
   1. As a guest, Settings > Account > Save your progress with email, with the email that already has an account
@@ -1208,6 +1214,8 @@ One check closes M6. Each prompt of the milestone adds its steps here.
   7. Choose an exam, then Settings > Account > Delete my data, type DELETE and confirm. The new guest is gone from
      Authentication > Users too.
 
+- [x] PROMPT 023.1: PASSED (owner, 2026-12-27). Step 1 was seen by the owner without a screenshot; step 2
+      passed, with screenshots. Start fresh (step 4) passed.
 - [ ] PROMPT 023.1 (D77): an account deleted somewhere else. One phone is enough: the dashboard deletes it.
       Steps 1 and 2 need an email account: a guest is never marked deleted (a lost guest gets a new guest, D73).
   1. Save your progress with email (or sign in), answer a question, and wait for "Backed up just now".
@@ -1220,6 +1228,8 @@ One check closes M6. Each prompt of the milestone adds its steps here.
   4. Tap Start fresh as a guest, then Cancel: nothing changes. Tap it again and confirm: the exam picker opens
      as a new guest, with no notice. In the dashboard, no row of the new guest holds the old answers.
 
+- [x] PROMPT 023.4 (D79), steps 1 to 4: PASSED (owner, 2026-12-27): the warning appeared and Cancel kept the
+      progress. Step 5 ("Sign in and replace") was not tested on the phone.
 - [ ] PROMPT 023.4 (D79): the same email, another account. One phone; examtwin-dev only.
   1. Save your progress with email, answer two questions, and wait for "Backed up just now". Turn on airplane
      mode and answer one more. Close the app.

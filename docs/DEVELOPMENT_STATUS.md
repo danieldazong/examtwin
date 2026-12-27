@@ -1,7 +1,31 @@
 # Development status
 
-- Current milestone: M6 Backend and accounts (PROMPT 019 to 024). PROMPT 023.5 (the dependency audit, D80)
-  is built on `prompt-023-3-offline-sync`, from 3840e4e, after PROMPT 023.4. Not merged.
+- Current milestone: M6 Backend and accounts (PROMPT 019 to 024). PROMPT 024 (keeping guest progress when
+  signing in, and Report a problem) is on `prompt-024-guest-merge`, from main at 5258f2c. Part 1: these
+  records, then a design for review. No app code yet. Not merged.
+- PROMPT 023.3, 023.4 and 023.5 were merged to `main` by fast-forward at 5258f2c on 2026-12-27, on the line
+  "APPROVED TO MERGE 5258f2c". The reviewer saw the screenshot of CI run #71 on 5258f2c: all five jobs green.
+  - `npm run check` on main before the push: exit 0, 2,083 tests in 115 suites
+    (`.logs/check-main-5258f2c.log`).
+  - `prompt-023-3-offline-sync` is kept until CI on main is confirmed green.
+- Owner results of 2026-12-27 (M6 phone check, TESTING.md):
+  - PROMPT 023 passed: Delete account, also offline; no code for an email already in use (as the owner
+    stated); Delete my data, with the server rows and the user gone. Verify JWT accepted a real sign-in, so it
+    stays on, and the function's keys are provided by Supabase.
+  - PROMPT 023.1 passed. Step 1 was seen by the owner without a screenshot. Step 2 passed, with screenshots.
+  - D79 (PROMPT 023.4) passed: the warning appeared and Cancel kept the progress. "Sign in and replace" was
+    not tested on the phone.
+  - Start fresh passed.
+  - Restoring practice answers is shown on a phone: 1 simulation, 5 answers. Restoring flashcard reviews has
+    not been shown on a phone: check it when flashcard content exists (M7).
+- `delete-account` is deployed to examtwin-dev: version 1, 2026-12-27 18:12 UTC (owner). With no token, the
+  gateway answers 401 "Missing authorization header".
+- `20261222120000_answers_version.sql` is applied to examtwin-dev: the owner's dry run on 2026-12-23 said the
+  remote database is up to date.
+- Small layout fix for later: in Progress, "Not enough data" above "Avg pace per question" is not centred like
+  the other two values. Not in any prompt yet.
+- PROMPT 023.5 (the dependency audit, D80), on `prompt-023-3-offline-sync` from 3840e4e, after PROMPT 023.4.
+  Merged at 5258f2c (above).
   - Why: CI is RED since run #63. Runs #63 to #70 all fail at the audit step of "Typecheck, lint, format,
     test": two high domutils advisories, through css-select and react-native-svg. `npm run check` passes in
     them. The last green run was #62, on d4a0e0e (owner's screenshot, 2026-12-24).
@@ -9,9 +33,9 @@
     only those two advisories, in domutils, until 2027-03-31 (D80), and fails on anything else high or
     critical, after that date, and when the audit cannot be used. A guard test fails if src starts to parse
     SVG or CSS text. CI now has five jobs, all required for a merge.
-  - Main is RED too (9dac247). It turns green only when this branch is merged.
+  - Main was RED too (9dac247) until this merge.
 - PROMPT 023.4 (D79: never replace progress without the user agreeing), on `prompt-023-3-offline-sync`
-  from 39eccfa: f855297 and 3840e4e. Not reviewed yet.
+  from 39eccfa: f855297 and 3840e4e. Merged at 5258f2c (above).
   - What it does: a sign-in code is checked with a temporary Supabase client before it counts. The same user
     ID signs in at once (D77). Another user ID, on a phone with progress, gets the warning "This is a different
     account" first, with nothing cleared or sent until the user agrees. Cancel keeps everything.
@@ -67,11 +91,11 @@
     The app's behaviour on a real phone is still NOT VERIFIED (the PROMPT 023.1 phone steps, TESTING.md).
   - What it does: Save your progress never says whether an email has an account (D75); sent outbox events go
     after 30 days (D76); Edge Functions with Deno tests in CI (A19); Delete account (D74).
-  - **Waiting for the owner:** deploy `delete-account` (DEPLOYMENT.md). No db push in this prompt.
+  - `delete-account` was deployed by the owner on 2026-12-27 (above). No db push in this prompt.
   - Not verified on this PC: the Deno tests (CI only), the pgTAP tests (CI only), the real function and the
     real deletion (the PROMPT 023 phone steps in TESTING.md).
-- **Pending, the owner is doing these (stated 2026-12-21):** the db push of
-  `20261222120000_answers_version.sql` and the Resend test sender. The PROMPT 022 restore test passed (owner,
+- **Pending, the owner is doing these (stated 2026-12-21):** the Resend test sender. The db push of
+  `20261222120000_answers_version.sql` is done (dry run up to date, 2026-12-23). The PROMPT 022 restore test passed (owner,
   PROMPT 023.3).
 - PROMPT 022 was approved by the reviewer and merged to `main` by fast-forward at d4a0e0e on 2026-12-21, after
   an extra test (d4a0e0e) proved that a lost guest's reviews point to the right card on the server too.
@@ -82,8 +106,7 @@
 - PROMPT 022, what it does: sign in to an existing account by email code, with a warning before guest
   progress is replaced; download everything and then what changed, so two phones stay in step; sign out;
   a Download section in Diagnostics. D71 to D73. Notes (a) and (b) below are done.
-  - **Waiting for the owner** (see above): the server migration `20261222120000_answers_version.sql` (DEPLOYMENT.md),
-    after the Database job is green and before the app of this branch is started.
+  - The server migration `20261222120000_answers_version.sql` is applied (owner's dry run, 2026-12-23).
   - Not tested: the real server, the real email and a real phone. The steps are in TESTING.md.
 - PROMPT 021 and 021.1 (upload sync) were approved by the reviewer, including the 11 "(detail)" points in
   D67, D68 and D69, and merged to `main` by fast-forward at 2b0ac34 on 2026-12-21.

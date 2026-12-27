@@ -1,6 +1,6 @@
 # Deployment
 
-Placeholder. Each section is completed in the milestone named.
+What is deployed where, and how. Sections marked "To be completed" are filled in the milestone named.
 
 ## Dependency updates
 
@@ -74,10 +74,10 @@ The migration only adds columns, a check, indexes and triggers. Rows that exist 
 the push as `changed_at`. An app with PROMPT 021 that runs before the push loses nothing: a finished simulation,
 and whatever was queued after it, waits in its outbox until `ended_at` exists.
 
-### Waiting for the owner: 20261222120000_answers_version.sql (PROMPT 022)
+### Applied: 20261222120000_answers_version.sql (PROMPT 022)
 
-Do this once the **Database** job in CI is green for `prompt-022-sign-in-restore`, and **before starting the
-app on that branch**:
+Applied to `examtwin-dev` by the owner: the dry run on 2026-12-23 said the remote database is up to date. The
+steps were:
 
 1. `npx supabase db push --remote --dry-run`. It must list exactly `20261222120000_answers_version.sql` and
    nothing else. If it lists anything else, or another project, stop.
@@ -96,22 +96,46 @@ Rules:
 
 ## Edge Functions (PROMPT 023)
 
-The functions are in `supabase/functions`. Supabase gives them `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`
-at run time: no secret is set by hand, and none is in the repository.
+The functions are in `supabase/functions`. They read `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`, which
+Supabase provides at run time: no secret is set by hand, and none is in the repository. Shown on examtwin-dev
+on 2026-12-27: the deployed function deleted a real account. `npx supabase secrets list --remote=<project ref>`
+lists their names (look at the names only, never share the digest column).
 
-### Waiting for the owner: deploy delete-account
+Before any command: `npx supabase projects list` shows the project, marked as linked. If the CLI says you are
+not logged in, run `npx supabase login` and finish in the browser; never paste the token anywhere. Always name
+the project with `--remote=<project ref>` (examtwin-dev: `dpfkchmaydisdhyvbhwa`). A bare `--remote` uses
+whatever project is linked.
 
-Do this once the **Edge Functions** job in CI is green for `prompt-023-account-deletion`, and **before trying
-Delete account in the app**. No Docker is needed (A11): `--use-api` bundles the function on Supabase's side.
+### Deployed: delete-account (PROMPT 023)
 
-1. `npx supabase functions deploy delete-account --remote --use-api`. Always name the function: without a
-   name the CLI tries to deploy every folder, `tests` included.
-2. `npx supabase functions list --remote`: `delete-account` is listed as ACTIVE.
+Deployed to `examtwin-dev` by the owner: version 1, 2026-12-27 18:12 UTC, from `main` at 5258f2c. With no
+token, the gateway answers 401 "Missing authorization header". Verify JWT accepted a real sign-in, so it stays
+on (see below). To deploy it again, from a clean `main` whose **Edge Functions** job in CI is green. No Docker
+is needed (A11): `--use-api` bundles the function on Supabase's side.
+
+1. `npx supabase functions deploy delete-account --remote=<project ref> --use-api`. Always name the function:
+   without a name the CLI deploys every folder, `tests` included. Never add `--no-verify-jwt`.
+2. `npx supabase functions list --remote=<project ref>`: `delete-account` is listed as ACTIVE.
 3. Dashboard > Edge Functions > delete-account > Details: "Verify JWT" (or "Enforce JWT verification") is on.
    `config.toml` sets it, and the CLI sends it with the deploy.
+4. In PowerShell, with no token (nothing can be deleted this way):
+   `curl.exe -i -X POST https://<project ref>.supabase.co/functions/v1/delete-account`. Expected: 401
+   "Missing authorization header", from the gateway. `{"error":"not_signed_in"}` instead means Verify JWT is
+   off; 404 means the function is not deployed.
+5. The PROMPT 023 phone steps (TESTING.md) are the real proof.
 
-There is no server migration in PROMPT 023, so no `db push`. (`20261222120000_answers_version.sql` of
-PROMPT 022 is still needed first, see above.)
+Verify JWT and the new signing keys: Supabase's own pages disagree on whether the gateway check accepts tokens
+signed with the new asymmetric keys (a troubleshooting article of 2026-11-03 says it can refuse them with
+"Invalid Token or Protected Header formatting"). On examtwin-dev it accepted a real sign-in on 2026-12-27.
+Check it again on any new project (examtwin-prod) with the phone steps. The function checks the token itself
+too (`auth.getUser`).
+
+Undo: `npx supabase functions delete delete-account --remote=<project ref>` removes only the server copy. The
+app then says "We couldn't finish deleting your account…", and the requests stay in `deletion_requests` (the
+weekly check below). To go back to an older version, check out that commit and deploy again. An account that
+was deleted cannot be restored.
+
+There is no server migration in PROMPT 023, so no `db push`.
 
 If the app is used before the deploy, Delete account says "We couldn't finish deleting your account…". The
 request stays and Try again finishes it after the deploy.
