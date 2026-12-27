@@ -136,7 +136,7 @@ export function SignIn({
   const signIn = async () => {
     setStep({ kind: 'code' });
     // Set inside the request below, so it is typed wide on purpose.
-    let outcome = 'no' as 'signed_in' | 'different' | 'guest' | 'no';
+    let outcome = 'no' as 'signed_in' | 'different' | 'guest' | 'unreadable' | 'no';
     await run('verify', async () => {
       const result = await accountSwitch.signIn(email, code, agreed.current);
       if (!result.ok && result.code === 'different_account') {
@@ -147,6 +147,10 @@ export function SignIn({
         outcome = 'guest';
         return { ok: true };
       }
+      if (!result.ok && result.code === 'progress_unreadable') {
+        outcome = 'unreadable';
+        return { ok: true };
+      }
       if (result.ok) outcome = 'signed_in';
       return result;
     });
@@ -154,6 +158,8 @@ export function SignIn({
       deciding.current = true;
       setStep({ kind: 'different' });
     }
+    // D81: nothing was changed; the user is asked to open the app again and retry.
+    if (outcome === 'unreadable' && open.current) setError(s.progressUnreadable);
     if (outcome === 'guest' && open.current) {
       deciding.current = true;
       setStep({

@@ -760,6 +760,9 @@ export const appStrings = {
           `This phone has guest progress: ${nonZeroText(p)}. Your account's own progress is safe either way.`,
         guestSimulation: 'Your simulation in progress will continue in your account.',
         guestWarning: "If you don't add it, this phone's guest progress will be deleted.",
+        /** D81 (PROMPT 024.1.2, owner approved): only when this phone's progress could not be read. */
+        progressUnreadable:
+          "We couldn't check this phone's progress, so nothing was changed. Close the app, open it again, and try once more.",
         guestAdd: 'Add my progress',
         guestDontAdd: "Don't add it",
         added: (p: ProgressCounts) => `Added from this phone: ${nonZeroText(p)}`,

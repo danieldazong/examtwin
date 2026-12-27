@@ -679,22 +679,47 @@ describe('a guest with nothing to lose signs in with no question and no warning 
     expect(b.outbox().filter((row) => row.status !== 'sent')).toEqual([]);
   });
 
-  it('this phone’s data cannot be read: nothing is cleared or sent, still the guest, and no D79 text', async () => {
+  it('this phone’s data cannot be read: nothing cleared or sent, the new session ended, the old one still works', async () => {
     const { a } = await accountWithProgress();
     const { b, guest } = await guestWithProgress(a.server);
-    const before = local(b, 'practice_answers');
+    const all = ['practice_answers', 'flashcard_reviews', 'personal_cards', 'attempts', 'outbox'];
+    const before = Object.fromEntries(all.map((table) => [table, local(b, table)]));
     expect(await b.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    const heard = a.server.requests.length;
     jest.spyOn(b.data.downloadStore, 'progress').mockImplementation(() => {
       throw new SyncStorageError('cannot read');
     });
-    expect(await b.accountSwitch.signIn(EMAIL, CODE)).toEqual({ ok: false, code: 'unknown' });
+    expect(await b.accountSwitch.signIn(EMAIL, CODE)).toEqual({
+      ok: false,
+      code: 'progress_unreadable',
+    });
     jest.restoreAllMocks();
-    expect(b.account.getState()).toEqual({ kind: 'guest', userId: guest });
-    expect(local(b, 'practice_answers')).toEqual(before);
+    // Nothing cleared.
+    expect(Object.fromEntries(all.map((table) => [table, local(b, table)]))).toEqual(before);
     expect(mark(b)[0]).toMatchObject({ user_id: guest, merge_into: null });
-    await b.advance(MINUTE);
-    expect(counts(a.server, USER)).toEqual(ACCOUNT_ONLY);
+    // The new session is ended: nothing can adopt or read with it any more.
+    expect(b.account.checkedPort()).toBeNull();
+    expect(await b.account.adoptSignIn()).toEqual({ ok: false, code: 'unknown' });
+    expect(await b.accountSwitch.addGuestProgress()).toEqual({ ok: false, code: 'unknown' });
+    expect(await b.accountSwitch.confirmReplace()).toEqual({ ok: false, code: 'unknown' });
+    expect(b.account.getState()).toEqual({ kind: 'guest', userId: guest });
+    // Nothing was sent as the account, and the old guest was not deleted.
+    const asAccount = () =>
+      a.server.requests
+        .slice(heard)
+        .filter(
+          (r) =>
+            r.path.startsWith('/rest/v1/') &&
+            a.server.userOf(r.headers.get('authorization')) === USER,
+        );
+    expect(asAccount()).toEqual([]);
     expect(deletions(a.server)).toEqual([]);
+    // The old session still works: a new change reaches the guest.
+    b.data.flashcards.rate(EXAM, DECK, CARD.id, 'good');
+    await b.advance(MINUTE);
+    expect(owned(a.server, 'flashcard_reviews', guest)).toHaveLength(2);
+    expect(counts(a.server, USER)).toEqual(ACCOUNT_ONLY);
+    expect(asAccount()).toEqual([]);
   });
 
   it('an email account’s data still gets the D79 warning', async () => {

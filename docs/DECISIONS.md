@@ -1578,8 +1578,9 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   - A guest whose deletion was asked for (D74, "requested"): the user chose to delete that data. Signing in
     replaces it, never adds it, with no warning, and the guest is deleted under A and B.
   - Data that cannot be read (the database fails): it cannot be told whether progress would be lost. Nothing
-    is cleared, the guest stays signed in, and the sign-in ends with the existing error "Something went wrong.
-    Please try again." Its wording is open: asked in the PROMPT 024.1.1 report.
+    is cleared or sent, the new session is ended, and the guest stays signed in. It says (owner approved,
+    PROMPT 024.1.2): "We couldn't check this phone's progress, so nothing was changed. Close the app, open it
+    again, and try once more." Only this case uses it; every other error keeps its text.
   - A guest's token that could not be kept: the question shows as usual; the old guest then stays for M10.
   - Before the fix, a guest whose exam choice was already sent signed in with no warning, but the replacement
     dropped the guest's exam even when the account had none, and the old guest was never deleted.

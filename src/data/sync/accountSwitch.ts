@@ -36,7 +36,12 @@ export type DeletionOutcome = 'deleted' | 'requested' | 'not_requested';
 export type SignInResult =
   | EmailStepResult
   | { readonly ok: false; readonly code: 'different_account' }
-  | { readonly ok: false; readonly code: 'guest_progress' };
+  | { readonly ok: false; readonly code: 'guest_progress' }
+  /**
+   * D81 (PROMPT 024.1.2): this phone's guest data could not be read, so nothing was changed: the checked
+   * session is ended and the old one goes on.
+   */
+  | { readonly ok: false; readonly code: 'progress_unreadable' };
 
 /** D81: what a guest's data on this phone holds (guestStake). */
 type GuestStake = 'progress' | 'nothing' | 'deleting' | 'unreadable';
@@ -181,7 +186,7 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
     if (stake === 'unreadable') {
       await account.dropSignIn();
       sync.start();
-      return { ok: false, code: 'unknown' };
+      return { ok: false, code: 'progress_unreadable' };
     }
     // The token is kept to delete the guest later. Without it the guest stays for the clean-up (M10).
     await account.keepGuestKey();

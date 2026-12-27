@@ -1173,6 +1173,10 @@ which tests it would run.
   - Mutation checks: today's rule put back (only real progress handled as a guest's): 10 failed. Rule B without
     "equals the recorded guest": 1 failed ("never asks when the token is not the recorded guest's").
     Logs: `.logs/mutation-02411-todays-rule.log`, `-b-recorded-guest.log`.
+- PROMPT 024.1.2, the approved words for unreadable data: `test/data/guestMerge.test.ts` checks that nothing
+  is cleared (study rows, outbox, the mark), nothing is sent as the account, the new session is ended (no port,
+  no adopt, no add or replace) and the guest's session still sends. `test/app/signInUnreadable.test.tsx`: the
+  words on the code step, no question, no D79 text, no restore; three other errors keep their own text.
 - Jest note: the `.sql` migrations are inlined by Babel, and Jest caches that by the importing file. After
   generating a migration twice under one name, run `npx jest --clearCache`. CI starts with no cache.
 

@@ -19,7 +19,9 @@
   - A guest who only chose an exam saw D79's "This is a different account" while the choice waited to
     upload. Now a guest with no study rows signs in with no question and no warning; the account's exam wins
     (the guest's only if it has none), and the old guest is deleted under rules A and B. A guest never sees
-    D79's text. Data that cannot be read clears nothing and shows the existing error: its wording is open.
+    D79's text. Data that cannot be read clears nothing; PROMPT 024.1.2 gives it the owner's words: "We
+    couldn't check this phone's progress, so nothing was changed. Close the app, open it again, and try once
+    more."
 - CI run #72 on main (5258f2c) was green on 2026-12-27, seen by the reviewer. `prompt-023-3-offline-sync` was
   deleted locally (`git branch -d`) and on origin on 2026-12-27; it had no commit that is not in main.
 - PROMPT 023.3, 023.4 and 023.5 were merged to `main` by fast-forward at 5258f2c on 2026-12-27, on the line
