@@ -506,20 +506,25 @@ describe('only a guest’s progress is added (D81)', () => {
     expect(p.data.downloadStore.markMerge(guest, account, [])).toBe(false);
   });
 
-  it('a guest whose deletion is under way is not asked to add its progress: the D79 warning instead', async () => {
+  it('a guest whose deletion is under way is not asked: its data is replaced, never added, and no D79 text', async () => {
     const { a } = await accountWithProgress();
-    const { b } = await guestWithProgress(a.server);
+    const { b, guest } = await guestWithProgress(a.server);
     a.server.override('POST /functions/v1/delete-account', { status: 503, body: null });
     expect(await b.accountSwitch.deleteAccount()).toBe('requested');
     a.server.override('POST /functions/v1/delete-account', null);
+    // That deletion was asked once with the guest's session and failed.
+    expect(deletions(a.server)).toEqual([guest]);
     expect(b.accountSwitch.asksAfterCode()).toBe(false);
     expect(await b.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
-    expect(await b.accountSwitch.signIn(EMAIL, CODE)).toEqual({
-      ok: false,
-      code: 'different_account',
-    });
-    await b.accountSwitch.cancelReplace();
+    expect(await b.accountSwitch.signIn(EMAIL, CODE)).toEqual({ ok: true });
+    await b.accountSwitch.restore(() => undefined);
+    await b.advance(MINUTE);
+    // The user asked for this guest's data to be deleted: none of it goes to the account.
     expect(counts(a.server, USER)).toEqual(ACCOUNT_ONLY);
+    expect(local(b, 'practice_answers')).toHaveLength(1);
+    // And once more after the sign-in, with the kept token (rules A and B).
+    expect(deletions(a.server)).toEqual([guest, guest]);
+    expect(a.server.profiles.get(guest)).toBeUndefined();
   });
 
   it('a mark for another account than the one signed in is not used: that data is cleared', async () => {
@@ -574,5 +579,137 @@ describe('D: the guest and the account both answered today’s Question of the D
     await b.advance(30 * MINUTE);
     expect(b.writes()).toHaveLength(writes);
     expect(owned(a.server, 'practice_answers', USER)).toHaveLength(2);
+  });
+});
+
+describe('a guest with nothing to lose signs in with no question and no warning (PROMPT 024.1.1)', () => {
+  /** An account made on another phone, with or without an exam choice, and an answer. */
+  async function account(withExam: boolean) {
+    const a = await phone();
+    if (withExam) a.data.userExams.saveExamSelection(EXAM, '2027-03-01', a.clock());
+    answerQuestion(a, 2);
+    await a.start();
+    expect(await a.account.sendEmailCode(EMAIL)).toEqual({ ok: true });
+    expect(await a.account.verifyEmailCode(EMAIL, CODE)).toEqual({ ok: true });
+    a.server.profiles.set(USER, { ...a.server.profiles.get(USER), revision: 4 });
+    return a;
+  }
+
+  /** A new phone: the guest only chose an exam, still waiting to upload or already sent. */
+  async function newGuest(server: SyncPhone['server'], sent: boolean) {
+    const b = await phone({ server, device: 1 });
+    await b.start();
+    const state = b.account.getState();
+    const guest = state.kind === 'guest' ? state.userId : '';
+    b.data.userExams.saveExamSelection(OTHER_EXAM, '2027-06-30', b.clock());
+    if (sent) await b.advance(MINUTE);
+    const unsent = b.outbox().filter((row) => row.status !== 'sent');
+    expect(unsent.map((row) => row.payload.eventType)).toEqual(sent ? [] : ['profile.update']);
+    expect(b.accountSwitch.progress()).toEqual({
+      simulations: 0,
+      answers: 0,
+      reviews: 0,
+      cards: 0,
+    });
+    return { b, guest };
+  }
+
+  it.each([
+    ['still waiting to upload', false],
+    ['already sent', true],
+  ])(
+    'the exam choice %s, the account has one: it wins, and the guest is deleted',
+    async (_name, sent) => {
+      const a = await account(true);
+      const { b, guest } = await newGuest(a.server, sent);
+      expect(b.accountSwitch.asksAfterCode()).toBe(false);
+      expect(await b.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+      expect(await b.accountSwitch.signIn(EMAIL, CODE)).toEqual({ ok: true });
+      expect(b.account.getState()).toMatchObject({ kind: 'email', userId: USER });
+      expect(await b.accountSwitch.restore(() => undefined)).toMatchObject({ ok: true });
+      await b.advance(MINUTE);
+      expect(currentExam(b)).toEqual([EXAM, '2027-03-01']);
+      expect(a.server.profiles.get(USER)).toMatchObject({
+        current_exam_id: EXAM,
+        exam_date: '2027-03-01',
+        revision: 4,
+      });
+      expect(owned(a.server, 'practice_answers', USER)).toHaveLength(1);
+      expect(deletions(a.server)).toEqual([guest]);
+      expect(a.server.profiles.get(guest)).toBeUndefined();
+    },
+  );
+
+  it.each([
+    ['still waiting to upload', false],
+    ['already sent', true],
+  ])(
+    'the exam choice %s, the account has none: the guest’s is kept and sent above the server’s revision',
+    async (_name, sent) => {
+      const a = await account(false);
+      const { b, guest } = await newGuest(a.server, sent);
+      expect(await b.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+      expect(await b.accountSwitch.signIn(EMAIL, CODE)).toEqual({ ok: true });
+      await b.accountSwitch.restore(() => undefined);
+      await b.advance(MINUTE);
+      expect(currentExam(b)).toEqual([OTHER_EXAM, '2027-06-30']);
+      expect(a.server.profiles.get(USER)).toMatchObject({
+        current_exam_id: OTHER_EXAM,
+        exam_date: '2027-06-30',
+        revision: 5,
+      });
+      expect(deletions(a.server)).toEqual([guest]);
+    },
+  );
+
+  it('a card added and removed, still waiting to upload: nothing to lose, no question', async () => {
+    const a = await account(true);
+    const b = await phone({ server: a.server, device: 1 });
+    await b.start();
+    const set = b.data.practice.buildSet(EXAM, { kind: 'mixed' }, { size: 1, seed: 3 });
+    if (!set.ok) throw new Error(set.error.code);
+    const card = addCard(b, set.questions[0]!.id);
+    expect(b.data.flashcards.removePersonalCard(EXAM, card).ok).toBe(true);
+    expect(b.outbox().filter((row) => row.status !== 'sent').length).toBeGreaterThan(0);
+    expect(await b.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    expect(await b.accountSwitch.signIn(EMAIL, CODE)).toEqual({ ok: true });
+    await b.accountSwitch.restore(() => undefined);
+    await b.advance(MINUTE);
+    expect(owned(a.server, 'personal_cards', USER)).toEqual([]);
+    expect(b.outbox().filter((row) => row.status !== 'sent')).toEqual([]);
+  });
+
+  it('this phone’s data cannot be read: nothing is cleared or sent, still the guest, and no D79 text', async () => {
+    const { a } = await accountWithProgress();
+    const { b, guest } = await guestWithProgress(a.server);
+    const before = local(b, 'practice_answers');
+    expect(await b.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    jest.spyOn(b.data.downloadStore, 'progress').mockImplementation(() => {
+      throw new SyncStorageError('cannot read');
+    });
+    expect(await b.accountSwitch.signIn(EMAIL, CODE)).toEqual({ ok: false, code: 'unknown' });
+    jest.restoreAllMocks();
+    expect(b.account.getState()).toEqual({ kind: 'guest', userId: guest });
+    expect(local(b, 'practice_answers')).toEqual(before);
+    expect(mark(b)[0]).toMatchObject({ user_id: guest, merge_into: null });
+    await b.advance(MINUTE);
+    expect(counts(a.server, USER)).toEqual(ACCOUNT_ONLY);
+    expect(deletions(a.server)).toEqual([]);
+  });
+
+  it('an email account’s data still gets the D79 warning', async () => {
+    const { a } = await accountWithProgress();
+    await a.setActive(false);
+    await a.setActive(true);
+    const other = 'other@example.com';
+    a.server.addAccount(other);
+    expect(await a.account.sendSignInCode(other)).toEqual({ ok: true });
+    expect(await a.accountSwitch.signIn(other, CODE)).toEqual({
+      ok: false,
+      code: 'different_account',
+    });
+    expect(a.accountSwitch.asksAfterCode()).toBe(false);
+    await a.accountSwitch.cancelReplace();
+    expect(a.account.getState()).toMatchObject({ kind: 'email', userId: USER });
   });
 });

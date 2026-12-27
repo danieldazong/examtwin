@@ -1520,7 +1520,7 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 
 - Date: 2026-12-27. Status: Approved (owner, PROMPT 024.1: design items 1 to 6, 9 and 15 as recommended; 7
   and 10 with changes A and B; 8 as an M10 item). Amends D70. Points marked "(detail)" were chosen while
-  building.
+  building; the owner approved them in PROMPT 024.1.1.
 - **When:** a guest (`sync_account.owner_is_guest = 1`, no deletion requested) with study rows on the phone
   enters a right code for another user. The code is checked first (D79's checking client); nothing changes yet.
   - Title "Add this phone's progress to your account?". Text "This phone has guest progress: {counts}. Your
@@ -1565,8 +1565,24 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   cannot fail or repeat because of it. Home shows the first answer of the day, and no other can be given.
   Both count in accuracy and in the days of the streak, as with two phones today.
 - Accepted: today's guest answers count toward the free daily limit (design item 9).
-- (detail) A guest with waiting changes but no study rows (for example only an exam choice) gets D79's warning,
-  not this question: there are no counts to show.
+- **A guest with nothing to lose (PROMPT 024.1.1, owner):** an exam choice or exam date alone is not
+  progress. A guest with no study rows signs in with no question and no warning: the merge runs with nothing
+  to move but the exam choice (the account's wins; the guest's only if the account has none, decision 3), and
+  the old guest is then deleted under rules A and B. A guest never sees the D79 text "This email now belongs
+  to a different ExamTwin account": it is only for an email account's data whose session ended, or an unknown
+  owner's. Every state that reached D79 for a guest before this fix:
+  - Waiting or refused changes without study rows: an exam choice (`profile.update`, kept by the merge);
+    a card added and removed (its `personal_card.add` and `.remove`: the card is no longer on the phone);
+    a simulation's change after its simulation was removed (only "reload content" in development builds does
+    that, and the change could not be sent anyway). Nothing can be lost: no warning.
+  - A guest whose deletion was asked for (D74, "requested"): the user chose to delete that data. Signing in
+    replaces it, never adds it, with no warning, and the guest is deleted under A and B.
+  - Data that cannot be read (the database fails): it cannot be told whether progress would be lost. Nothing
+    is cleared, the guest stays signed in, and the sign-in ends with the existing error "Something went wrong.
+    Please try again." Its wording is open: asked in the PROMPT 024.1.1 report.
+  - A guest's token that could not be kept: the question shows as usual; the old guest then stays for M10.
+  - Before the fix, a guest whose exam choice was already sent signed in with no warning, but the replacement
+    dropped the guest's exam even when the account had none, and the old guest was never deleted.
 - (detail) Two cards of the account for one question: the oldest is the one kept, as when downloading (D72).
 - (detail) The running simulation's waiting event is not one of the merged rows that (A) waits for: the guest's
   copy on the server never had it.

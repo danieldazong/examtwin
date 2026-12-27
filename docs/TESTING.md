@@ -1156,6 +1156,23 @@ which tests it would run.
     account's".
   - the wait of A taken out: 4 failed, the deletion came before the rows were sent.
   - Logs: `.logs/mutation-0241-*.log`; the survivor's first run is `-guest-only-offer-SURVIVED.log`.
+- PROMPT 024.1.1, a guest with nothing to lose:
+  - `test/data/guestMerge.test.ts`: a new phone whose exam choice is still waiting and already sent, with an
+    account that has an exam (it wins) and one that has none (the guest's is sent at revision 5, above the
+    server's 4); a card added and removed; data that cannot be read (nothing cleared, still the guest); a
+    guest whose deletion is under way (replaced, never added); an email account's data still gets D79.
+  - `test/data/accountEnded.test.ts`: an owner kind not known (before migration 0010) still gets D79.
+  - `test/app/signIn.test.tsx`: no question and no D79 text for a guest with only an exam choice.
+  - Before the fix (`.logs/jest-02411-before-fix.log`), 7 of these failed: the waiting exam choice, the card
+    added and removed, unreadable data and a guest under deletion all got `different_account` (D79's text);
+    the exam choice already sent signed in, but the old guest was not deleted and, with an account without an
+    exam, the guest's exam was lost.
+  - Changed tests (decision 3): three screen tests where a guest with only the seeded exam signs in to an
+    account with none ended at the exam picker. The guest's exam is now kept, so they end at Home; each also
+    checks the exam is kept. The test of a guest under deletion now expects a sign-in with no warning.
+  - Mutation checks: today's rule put back (only real progress handled as a guest's): 10 failed. Rule B without
+    "equals the recorded guest": 1 failed ("never asks when the token is not the recorded guest's").
+    Logs: `.logs/mutation-02411-todays-rule.log`, `-b-recorded-guest.log`.
 - Jest note: the `.sql` migrations are inlined by Babel, and Jest caches that by the importing file. After
   generating a migration twice under one name, run `npx jest --clearCache`. CI starts with no cache.
 
@@ -1301,6 +1318,9 @@ One check closes M6. Each prompt of the milestone adds its steps here.
      guest's, each once; Authentication > Users: the anonymous user of step 2 is gone.
   9. Repeat steps 1 to 3 with a new guest and tap Don't add it: Restored shows the account's progress only,
      the guest's answers are gone from the phone, and after a minute its anonymous user is gone too.
+  10. (PROMPT 024.1.1) Sign out. As the new guest, choose an exam and a date only, then at once sign in to the
+      account: no question and no "This is a different account". Home shows the account's exam and date. In
+      Authentication > Users that anonymous user is gone after a minute.
 
 ## "A worker process has failed to exit gracefully" (PROMPT 020)
 

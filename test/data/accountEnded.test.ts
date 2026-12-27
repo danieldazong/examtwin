@@ -573,6 +573,23 @@ describe.each([
   });
 });
 
+describe('D79 and D81: only an email or unknown owner gets this warning (PROMPT 024.1.1)', () => {
+  it('data whose owner kind is not known (before migration 0010) still gets the D79 warning, never the guest question', async () => {
+    const { p, newId } = await emailNowElsewhere('backend.test', false);
+    p.raw.run('UPDATE sync_account SET owner_is_guest = NULL');
+    const kept = await held(p);
+    expect(p.accountSwitch.asksAfterCode()).toBe(false);
+    expect(await p.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    expect(await p.accountSwitch.signIn(EMAIL, CODE)).toEqual({
+      ok: false,
+      code: 'different_account',
+    });
+    await p.accountSwitch.cancelReplace();
+    expect(study(p)).toEqual(kept.study);
+    expect(sentAs(p, newId)).toEqual([]);
+  });
+});
+
 describe('D79: adopting the checked session fails', () => {
   const failures = [
     ['the phone goes offline', (p: SyncPhone) => p.server.setOffline(true)],

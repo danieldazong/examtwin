@@ -198,9 +198,16 @@ describe('Sign in to an existing account', () => {
     // Nothing that came from the server is sent back to it.
     expect(opened.count("outbox WHERE status <> 'sent'")).toBe(0);
 
-    // This account never chose an exam, so the app starts at the picker.
+    // D81 (PROMPT 024.1.1): an exam choice alone is not progress, so no question and no D79 text.
+    expect(screen.queryByTestId('sign-in-guest')).toBeNull();
+    expect(screen.queryByTestId('sign-in-different')).toBeNull();
+    expect(screen.queryByTestId('sign-in-added-text')).toBeNull();
+    // This account never chose an exam, so the guest's stays (decision 3) and the app opens at Home.
     await fireEvent.press(screen.getByTestId('sign-in-done'));
-    await waitFor(() => expect(opened.app.getPathname()).toBe('/exam-picker'));
+    await waitFor(() => expect(opened.app.getPathname()).toBe('/home'));
+    expect(opened.count("user_exams WHERE exam_id = 'fake' AND is_current = 1")).toBe(1);
+    // The old guest is deleted (rules A and B).
+    expect(opened.fake.deleteKeptGuest).toHaveBeenCalledWith(GUEST_ID, ACCOUNT_ID);
   });
 
   it('D81: with guest progress: asks after the code is checked, in the approved words', async () => {
@@ -424,7 +431,8 @@ describe('Sign in to an existing account', () => {
     await enterCode();
     expect(await screen.findByText(st.signIn.restoreFailed)).toBeTruthy();
     await fireEvent.press(screen.getByTestId('sign-in-restore-later'));
-    await waitFor(() => expect(opened.app.getPathname()).toBe('/exam-picker'));
+    // D81 (PROMPT 024.1.1): the guest's exam choice stays, as the account has none here yet.
+    await waitFor(() => expect(opened.app.getPathname()).toBe('/home'));
     expect(opened.fake.account.getState()).toEqual(SAVED);
   });
 
@@ -441,7 +449,8 @@ describe('Sign in to an existing account', () => {
     expect(await screen.findByTestId('sign-in-restoring')).toBeTruthy();
     expect(screen.getByTestId('sign-in-rows')).toHaveTextContent('Downloading…');
     await fireEvent.press(screen.getByTestId('settings-back'));
-    await waitFor(() => expect(opened.app.getPathname()).toBe('/exam-picker'));
+    // D81 (PROMPT 024.1.1): the guest's exam choice stays, as the account has none here yet.
+    await waitFor(() => expect(opened.app.getPathname()).toBe('/home'));
   });
 });
 

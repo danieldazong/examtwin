@@ -38,6 +38,9 @@ export type SignInResult =
   | { readonly ok: false; readonly code: 'different_account' }
   | { readonly ok: false; readonly code: 'guest_progress' };
 
+/** D81: what a guest's data on this phone holds (guestStake). */
+type GuestStake = 'progress' | 'nothing' | 'deleting' | 'unreadable';
+
 export interface AccountSwitch {
   /** The progress on this phone, for the warning before it is replaced. */
   progress(): LocalProgress;
@@ -147,16 +150,56 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
   /** D81: stops waiting for the server to confirm the merged rows. */
   let stopWaiting = () => undefined as void;
 
-  /** D81: a guest's progress that can be counted: rows, not only waiting changes. */
-  function guestProgress(guestId: string | null): boolean {
+  /**
+   * D81: what a guest's data on this phone holds, for signing in to another account; null when it is not
+   * a guest's. progress: study rows. nothing: none, so nothing can be lost: an exam choice is not progress,
+   * and a waiting change without a row has nothing left on the phone to lose. deleting: the user asked for
+   * this guest to be deleted. unreadable: it cannot be told, so nothing may be cleared.
+   */
+  function guestStake(guestId: string | null): GuestStake | null {
+    if (guestId === null || account.getState().kind !== 'guest') return null;
     try {
-      if (guestId === null || account.getState().kind !== 'guest') return false;
-      if (!downloads.holdsGuest(guestId)) return false;
+      if (downloads.deletionRequested()) return 'deleting';
+      // After claim this guest owns the data, unless the database failed.
+      if (!downloads.holdsGuest(guestId)) return 'unreadable';
       const { simulations, answers, reviews, cards } = downloads.progress();
-      return simulations + answers + reviews + cards > 0;
+      return simulations + answers + reviews + cards > 0 ? 'progress' : 'nothing';
     } catch {
-      return false;
+      return 'unreadable';
     }
+  }
+
+  /**
+   * D81: a guest signs in to another account. Only real progress gets the question; a guest never sees
+   * the D79 warning. Every way that signs in deletes the old guest afterwards, under rules A and B.
+   */
+  async function guestSignIn(
+    stake: GuestStake,
+    guestId: string,
+    accountId: string,
+  ): Promise<SignInResult> {
+    if (stake === 'unreadable') {
+      await account.dropSignIn();
+      sync.start();
+      return { ok: false, code: 'unknown' };
+    }
+    // The token is kept to delete the guest later. Without it the guest stays for the clean-up (M10).
+    await account.keepGuestKey();
+    offer = { guestId, accountId };
+    if (stake === 'progress') {
+      waiting = true;
+      return { ok: false, code: 'guest_progress' };
+    }
+    if (stake === 'deleting') return adopt(true);
+    // Nothing to lose: no question. The exam choice moves with the merge; the account's wins (decision 3).
+    try {
+      if (downloads.markMerge(guestId, accountId, [])) return await adopt('merge');
+    } catch {
+      // Nothing was written: the phone stays as it was.
+    }
+    await leave();
+    sync.start();
+    return { ok: false, code: 'unknown' };
   }
 
   /** D81: true while this account is the one signed in. */
@@ -356,13 +399,11 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
       }
       // D79: the user id decides, never the email. Another user's code replaces nothing unasked.
       const replaces = checked.userId !== before;
+      const stake = replaces && !agreed ? guestStake(before) : null;
+      if (stake !== null && before !== null) return guestSignIn(stake, before, checked.userId);
+      // D79: only an email account's data, or an unknown owner's, gets this warning.
       if (replaces && !agreed && holdsProgress()) {
         waiting = true;
-        // D81: a guest's progress may be added to the account. Its token is kept to delete it later.
-        if (before !== null && guestProgress(before) && (await account.keepGuestKey())) {
-          offer = { guestId: before, accountId: checked.userId };
-          return { ok: false, code: 'guest_progress' };
-        }
         return { ok: false, code: 'different_account' };
       }
       return adopt(replaces);
@@ -375,7 +416,7 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
 
     cancelReplace: () => cancel(),
 
-    asksAfterCode: () => guestProgress(holder()),
+    asksAfterCode: () => guestStake(holder()) === 'progress',
 
     async addGuestProgress() {
       const guest = offer;

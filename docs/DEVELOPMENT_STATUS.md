@@ -15,6 +15,11 @@
     `sync_account`). No server change, no new package; nothing was run against examtwin-dev.
   - Choices made without a design are marked "(detail)" in D81. Not checked on a phone yet: the steps are in
     TESTING.md (M6 phone check).
+- PROMPT 024.1.1 (a guest with nothing to lose), on `prompt-024-guest-merge` from e5448f5. Not merged.
+  - A guest who only chose an exam saw D79's "This is a different account" while the choice waited to
+    upload. Now a guest with no study rows signs in with no question and no warning; the account's exam wins
+    (the guest's only if it has none), and the old guest is deleted under rules A and B. A guest never sees
+    D79's text. Data that cannot be read clears nothing and shows the existing error: its wording is open.
 - CI run #72 on main (5258f2c) was green on 2026-12-27, seen by the reviewer. `prompt-023-3-offline-sync` was
   deleted locally (`git branch -d`) and on origin on 2026-12-27; it had no commit that is not in main.
 - PROMPT 023.3, 023.4 and 023.5 were merged to `main` by fast-forward at 5258f2c on 2026-12-27, on the line
