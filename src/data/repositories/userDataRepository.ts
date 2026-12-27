@@ -19,8 +19,11 @@ import {
   attemptSnapshotEvent,
   createOutboxRepository,
   OUTBOX_EVENT_VERSION,
+  questionReportEventSchema,
   type OutboxEvent,
+  type QuestionReportEvent,
 } from './outboxRepository';
+import { parseJson } from './shared';
 import { readStoredSession } from './storedSession';
 
 /*
@@ -92,6 +95,11 @@ export function clearUserData(tx: AppDatabase): void {
  * silently ignores a row whose id it already has. So every row gets a new id first. A simulation in
  * progress was never sent, so it keeps its id and its waiting event. The exam choice is queued by the
  * sync itself, because its revision is forgotten here. Returns the ids of the events it queued.
+ *
+ * D82: question reports that were not sent yet move too, each with a new id: the old one may already
+ * be stored under the old account, which is then deleted. They are not among the returned ids, so a
+ * report held back by the daily limit never holds up anything that waits for those. Sent ones stay
+ * with the old account.
  */
 export function moveToNewAccount(tx: AppDatabase, newId: IdGenerator, now: number): string[] {
   const queue = createOutboxRepository({ db: tx });
@@ -111,12 +119,23 @@ export function moveToNewAccount(tx: AppDatabase, newId: IdGenerator, now: numbe
     .where(eq(attempts.status, 'in_progress'))
     .all();
   const kept = new Set(running.map(({ id }) => attemptDedupeKey(id)));
-  for (const { id, dedupeKey, status } of tx
-    .select({ id: outbox.id, dedupeKey: outbox.dedupeKey, status: outbox.status })
+  const reports: QuestionReportEvent[] = [];
+  for (const { id, dedupeKey, status, payloadJson } of tx
+    .select({
+      id: outbox.id,
+      dedupeKey: outbox.dedupeKey,
+      status: outbox.status,
+      payloadJson: outbox.payloadJson,
+    })
     .from(outbox)
     .all()) {
     const waiting = status === 'pending' && dedupeKey !== null && kept.has(dedupeKey);
-    if (!waiting) tx.delete(outbox).where(eq(outbox.id, id)).run();
+    if (waiting) continue;
+    if (status !== 'sent') {
+      const report = unsentReport(payloadJson);
+      if (report !== null) reports.push(report);
+    }
+    tx.delete(outbox).where(eq(outbox.id, id)).run();
   }
   tx.delete(syncProfile).run();
   tx.delete(syncDownloads).run();
@@ -151,7 +170,20 @@ export function moveToNewAccount(tx: AppDatabase, newId: IdGenerator, now: numbe
     tx.update(attempts).set({ id: attemptId, revision: 1 }).where(eq(attempts.id, id)).run();
     send(attemptSnapshotEvent(attemptId, session, scorePct), attemptDedupeKey(attemptId));
   }
+  for (const report of reports) {
+    if (!queue.enqueue({ ...report, reportId: newId() }, { now, id: newId() }).ok) {
+      throw new Error('a report could not be queued again');
+    }
+  }
   return queued;
+}
+
+/** The report an outbox payload holds, or null when it holds something else. */
+function unsentReport(payloadJson: string): QuestionReportEvent | null {
+  const json = parseJson(payloadJson);
+  if (!json.ok) return null;
+  const parsed = questionReportEventSchema.safeParse(json.value);
+  return parsed.success ? parsed.data : null;
 }
 
 /**

@@ -7,6 +7,7 @@ import {
 } from '../repositories/attemptSyncRepository';
 import {
   createOutboxRepository,
+  OUTBOX_MAX_BACKOFF_MS,
   type OutboxCounts,
   type OutboxEvent,
   type FailedChange,
@@ -36,6 +37,12 @@ export const BATCH_SIZE = 50;
 export const SENT_KEPT_MS = 30 * 24 * 60 * 60_000;
 /** Old events are looked for at most this often. */
 export const CLEAN_UP_EVERY_MS = 24 * 60 * 60_000;
+
+/**
+ * D82: a report over the server's daily limit is tried again this long after, and not counted as a
+ * failure, until the server takes it. The longest wait the outbox trusts after a clock change.
+ */
+export const REPORT_LIMIT_WAIT_MS = OUTBOX_MAX_BACKOFF_MS;
 
 /** The database refused a read or a write: the sender stops and tries again later. */
 export class SyncStorageError extends Error {}
@@ -71,6 +78,8 @@ export interface SyncStore {
    * stays, and so does the newest sent event: the backup line in Settings reads its time.
    */
   removeOldSent(now: number): void;
+  /** D82: the server will take this report later. It waits, and its tries are not counted. */
+  markLimited(ref: SentRef, now: number): void;
   /** Counts a refusal. After MAX_REFUSALS the event is failed and stays on the phone. */
   markRefused(ref: SentRef, code: string, now: number): void;
   applyAttempt(ref: SentRef, copy: ServerAttempt, now: number): ApplyOutcome;
@@ -179,6 +188,10 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
         must(queue.purgeSent(Math.max(0, Math.min(now - SENT_KEPT_MS, newest))));
         tx.update(syncAccount).set({ outboxCleanedAt: now }).run();
       });
+    },
+
+    markLimited(ref, now) {
+      must(outbox.postpone(ref, 'report_limit', now + REPORT_LIMIT_WAIT_MS));
     },
 
     markRefused(ref, code, now) {

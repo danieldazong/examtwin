@@ -1,6 +1,9 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
 import { FLASHCARD_RATINGS, FLASHCARD_REVIEW_SOURCES, PRACTICE_SOURCES } from '@/data/db/schema';
+import { REPORT_LIMIT_MESSAGE, REPORT_LIMIT_SQLSTATE } from '@/data/backend/serverPort';
+import { REPORT_COMMENT_MAX, REPORT_REASONS } from '@/data/repositories/outboxRepository';
+import { REPORT_WINDOW_MS, REPORTS_PER_DAY } from '@/data/services/reportService';
 import { SESSION_STATUSES } from '@/engine';
 
 /*
@@ -37,8 +40,32 @@ describe('the server accepts exactly the values the app sends', () => {
     ['practice_answers_source_check', PRACTICE_SOURCES],
     ['flashcard_reviews_rating_check', FLASHCARD_RATINGS],
     ['flashcard_reviews_source_check', FLASHCARD_REVIEW_SOURCES],
+    ['question_reports_reason_check', REPORT_REASONS],
   ])('%s', (constraint, values) => {
     expect(allowedValues(constraint).sort()).toEqual([...values].sort());
+  });
+});
+
+describe('question reports (D82)', () => {
+  it('the server keeps to the same limit, window and comment length as the app', () => {
+    expect(REPORT_WINDOW_MS).toBe(24 * 60 * 60_000);
+    expect(migrations).toContain("created_at > now() - interval '24 hours'");
+    expect(migrations).toContain(`if recent >= ${REPORTS_PER_DAY} then`);
+    expect(migrations).toContain(`char_length(comment) between 1 and ${REPORT_COMMENT_MAX}`);
+  });
+
+  it('the limit is raised with the code and message the app knows (A)', () => {
+    expect(REPORT_LIMIT_SQLSTATE).toMatch(/^PT4\d\d$/);
+    expect(migrations).toContain(
+      `raise exception '${REPORT_LIMIT_MESSAGE}' using errcode = '${REPORT_LIMIT_SQLSTATE}';`,
+    );
+  });
+
+  it('a user may fill in the report columns only, and read nothing (B)', () => {
+    expect(migrations).toContain(
+      'grant insert (id, exam_id, question_id, reason, comment, content_version)\n  on public.question_reports to authenticated;',
+    );
+    expect(migrations).not.toMatch(/grant select[^;]*on public\.question_reports to authenticated/);
   });
 });
 

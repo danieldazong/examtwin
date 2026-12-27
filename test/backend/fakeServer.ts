@@ -37,6 +37,33 @@ const TABLES = [
 ] as const;
 export type FakeTable = (typeof TABLES)[number];
 
+/** What a user may fill in on a question report (D82). The server sets user_id and the times. */
+const REPORT_COLUMNS = new Set([
+  'id',
+  'exam_id',
+  'question_id',
+  'reason',
+  'comment',
+  'content_version',
+]);
+/** Reports per user in any 24 hours, as the real trigger counts them. */
+export const FAKE_REPORT_LIMIT = 20;
+const DAY_MS = 24 * 60 * 60_000;
+
+/** The real server's answer over the limit: SQLSTATE PT400, HTTP 400, its fixed message. */
+export const reportLimitError = (): FakeAnswer => ({
+  status: 400,
+  body: { code: 'PT400', message: 'question_report_limit', details: null, hint: null },
+});
+
+/** A stored report, with what the server added. */
+export interface StoredReport extends Row {
+  readonly id: string;
+  readonly user_id: string;
+  /** The server's time, in epoch ms. */
+  readonly created_at: number;
+}
+
 /** PostgREST writes "+00:00" where the app wrote "Z". */
 const asStored = (row: Row): Row =>
   Object.fromEntries(
@@ -80,8 +107,10 @@ export function createFakeServer() {
     flashcard_reviews: new Map(),
     personal_cards: new Map(),
   };
+  /** question_reports (D82): add-only, read by nobody but the owner. */
+  const reports = new Map<string, StoredReport>();
   /** Rows the database refuses, as a constraint would: the answer for the whole request, or null. */
-  let refuse: (table: FakeTable, row: Row) => FakeAnswer | null = () => null;
+  let refuse: (table: FakeTable | 'question_reports', row: Row) => FakeAnswer | null = () => null;
   /** Runs once, after the next matching request arrived and before it is answered. */
   const interruptions = new Map<string, () => void | Promise<void>>();
   /** Answers that replace the normal one, by "METHOD /path" without the query. */
@@ -165,6 +194,41 @@ export function createFakeServer() {
       }
     }
     for (const [email, user] of accounts) if (user.id === id) accounts.delete(email);
+    for (const [key, report] of reports) if (report.user_id === id) reports.delete(key);
+  }
+
+  /**
+   * As the real table and its trigger: a plain insert of the report columns only, by a signed-in user,
+   * nothing returned. One request is stored whole or not at all: a repeated id refuses it (23505),
+   * and so does passing 20 reports in 24 hours (PT400).
+   */
+  function answerReports(request: RecordedRequest): FakeAnswer {
+    if (request.method !== 'POST') return databaseError(403, '42501');
+    const query = new URL(request.path, FAKE_URL).searchParams;
+    if (current === null || query.has('select')) return databaseError(403, '42501');
+    if (gone.has(current.id)) return databaseError(409, '23503');
+    const sent = (Array.isArray(request.body) ? request.body : [request.body]) as Row[];
+    const now = serverNow();
+    const added: StoredReport[] = [];
+    for (const row of sent) {
+      if (Object.keys(row).some((name) => !REPORT_COLUMNS.has(name))) {
+        return databaseError(403, '42501');
+      }
+      const problem = refuse('question_reports', row);
+      if (problem !== null) return problem;
+      const id = String(row.id);
+      if (reports.has(id) || added.some((report) => report.id === id)) {
+        return databaseError(409, '23505');
+      }
+      const user = current.id;
+      const recent =
+        [...reports.values()].filter((r) => r.user_id === user && r.created_at > now - DAY_MS)
+          .length + added.length;
+      if (recent >= FAKE_REPORT_LIMIT) return reportLimitError();
+      added.push({ ...row, id, user_id: user, created_at: now });
+    }
+    for (const report of added) reports.set(report.id, report);
+    return { status: 201, body: null };
   }
 
   function answerDeletionRequest(request: RecordedRequest): FakeAnswer {
@@ -298,6 +362,11 @@ export function createFakeServer() {
       }
       case 'POST /rest/v1/deletion_requests':
         return answerDeletionRequest(request);
+      case 'POST /rest/v1/question_reports':
+      case 'GET /rest/v1/question_reports':
+      case 'PATCH /rest/v1/question_reports':
+      case 'DELETE /rest/v1/question_reports':
+        return answerReports(request);
       case 'POST /functions/v1/delete-account':
         // As the gateway (verify_jwt): a token past its time is refused before the function runs.
         if (current === null || expiredUsers.has(current.id)) {
@@ -377,7 +446,9 @@ export function createFakeServer() {
     revokeSessions(userId: string) {
       revokedUsers.add(userId);
     },
-    refuse(rule: (table: FakeTable, row: Row) => FakeAnswer | null) {
+    /** question_reports as the owner sees them in the dashboard (D82). */
+    reports,
+    refuse(rule: (table: FakeTable | 'question_reports', row: Row) => FakeAnswer | null) {
       refuse = rule;
     },
     /** `work` runs once while the next such request is on its way: it is stored, not yet answered. */

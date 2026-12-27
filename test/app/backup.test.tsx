@@ -46,6 +46,7 @@ function workingPort(overrides: Partial<ServerPort> = {}): ServerPort {
   return {
     userId: USER,
     addNew: (_table, rows) => stored(rows),
+    addReports: async () => ({ ok: true, rows: [] }),
     removeCard: async () => ({ ok: true, rows: [] }),
     saveAttempts: stored,
     saveProfile: (row) => stored([row]),

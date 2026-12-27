@@ -4,6 +4,7 @@ import {
   desc,
   eq,
   gt,
+  gte,
   inArray,
   isNull,
   lt,
@@ -38,7 +39,9 @@ import {
 /*
  * The outbox holds changes waiting to be sent to the server (src/data/sync sends them). Every event
  * is validated before it is written and again when it is read. Events carry ids, positions,
- * indexes and times only: never question text and never personal data.
+ * indexes and times only: never question text and never personal data. The one exception is the
+ * comment of a question report (D82), which the user writes, and which is asked not to hold
+ * personal data. It is never shown in Diagnostics, logs or crash reports.
  */
 
 export const OUTBOX_EVENT_VERSION = 1;
@@ -148,6 +151,36 @@ export const profileUpdateEventSchema = z.strictObject({
   changedAt: epochMs,
 });
 
+/** The reasons a user may give (D82, decision 12). The server accepts exactly these. */
+export const REPORT_REASONS = ['wrong_answer', 'unclear', 'typo', 'other'] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+/** Characters in a report's comment (decision 12). The server checks the same. */
+export const REPORT_COMMENT_MAX = 500;
+
+/**
+ * Version 1 of "question_report.add" (PROMPT 024.2, D82): a problem reported with a question. The
+ * question, a reason, an optional comment and the version of the question: never the option chosen.
+ */
+export const questionReportEventSchema = z.strictObject({
+  eventType: z.literal('question_report.add'),
+  eventVersion: z.literal(OUTBOX_EVENT_VERSION),
+  reportId: z.uuid('must be a UUID'),
+  examId: slugSchema,
+  questionId: contentIdSchema,
+  reason: z.enum(REPORT_REASONS),
+  comment: z
+    .string()
+    .min(1)
+    .max(REPORT_COMMENT_MAX)
+    .refine((text) => !text.includes('\u0000'), 'must not hold a NUL character')
+    .nullable(),
+  contentVersion: z
+    .string()
+    .regex(/^[A-Za-z0-9._-]{1,64}$/, 'must be a short version code')
+    .nullable(),
+  createdAt: epochMs,
+});
+
 export const outboxEventSchema = z.discriminatedUnion('eventType', [
   attemptSnapshotEventSchema,
   practiceAnswerEventSchema,
@@ -155,12 +188,14 @@ export const outboxEventSchema = z.discriminatedUnion('eventType', [
   personalCardAddEventSchema,
   personalCardRemoveEventSchema,
   profileUpdateEventSchema,
+  questionReportEventSchema,
 ]);
 
 export type OutboxEvent = z.infer<typeof outboxEventSchema>;
 export type AttemptSnapshotEvent = z.infer<typeof attemptSnapshotEventSchema>;
 export type PracticeAnswerEvent = z.infer<typeof practiceAnswerEventSchema>;
 export type FlashcardReviewEvent = z.infer<typeof flashcardReviewEventSchema>;
+export type QuestionReportEvent = z.infer<typeof questionReportEventSchema>;
 
 /** The entity and operation columns written for each event type. */
 const EVENT_TARGETS: Record<OutboxEvent['eventType'], { entity: string; operation: string }> = {
@@ -170,6 +205,7 @@ const EVENT_TARGETS: Record<OutboxEvent['eventType'], { entity: string; operatio
   'personal_card.add': { entity: 'personal_card', operation: 'insert' },
   'personal_card.remove': { entity: 'personal_card', operation: 'delete' },
   'profile.update': { entity: 'profile', operation: 'update' },
+  'question_report.add': { entity: 'question_report', operation: 'insert' },
 };
 
 /** Builds the snapshot event for a session. Copies ids, positions, indexes and times only. */
@@ -325,6 +361,15 @@ export interface OutboxRepository {
   markSent(sent: readonly SentRef[], now: number): { readonly ok: true } | OutboxFailure;
   /** True while the row is pending with this revision. */
   isUnchanged(ref: SentRef): boolean;
+  /**
+   * D82: the row waits until `until` without counting as a failed try, because the server will take it
+   * later (a report over the daily limit). Only while it is pending with this revision.
+   */
+  postpone(ref: SentRef, code: string, until: number): { readonly ok: true } | OutboxFailure;
+  /** Question reports made on this phone at or after `since`, sent or not (D82). */
+  reportsSince(since: number): number;
+  /** When this question was last reported on this phone, or null (D82). */
+  lastReportAt(examId: string, questionId: string): number | null;
   /** Records a failed send: counts it, schedules the retry, and gives up after 10 attempts. */
   markFailed(
     id: string,
@@ -535,6 +580,52 @@ export function createOutboxRepository(deps: { readonly db: AppDatabase }): Outb
         .where(and(eq(outbox.id, id), eq(outbox.status, 'pending')))
         .get();
       return row?.revision === revision;
+    },
+
+    postpone({ id, revision }, code, until) {
+      const badTime = checkNow(until);
+      if (badTime !== null) return badTime;
+      if (!uuidSchema.safeParse(id).success) {
+        return failure('invalid_input', 'the outbox id must be a UUID');
+      }
+      if (!safeErrorCodeSchema.safeParse(code).success) {
+        return failure('invalid_input', 'the error code must be a short code like "network_error"');
+      }
+      try {
+        db.update(outbox)
+          .set({ nextAttemptAt: until, lastError: code })
+          .where(
+            and(eq(outbox.id, id), eq(outbox.revision, revision), eq(outbox.status, 'pending')),
+          )
+          .run();
+        return { ok: true };
+      } catch {
+        return failure('database_error', DATABASE_ERROR_MESSAGE);
+      }
+    },
+
+    reportsSince(since) {
+      const [row] = db
+        .select({ n: sql<number>`count(*)` })
+        .from(outbox)
+        .where(and(eq(outbox.entity, 'question_report'), gte(outbox.createdAt, since)))
+        .all();
+      return Number(row?.n ?? 0);
+    },
+
+    lastReportAt(examId, questionId) {
+      const [row] = db
+        .select({ at: sql<number | null>`max(${outbox.createdAt})` })
+        .from(outbox)
+        .where(
+          and(
+            eq(outbox.entity, 'question_report'),
+            eq(payloadField('$.examId'), examId),
+            eq(payloadField('$.questionId'), questionId),
+          ),
+        )
+        .all();
+      return row?.at ?? null;
     },
 
     markSent(sent, now) {

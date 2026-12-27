@@ -17,6 +17,7 @@ import { createExamSessionService, type ExamSessionService } from './services/ex
 import { createFlashcardService, type FlashcardService } from './services/flashcardService';
 import { createPracticeService, type PracticeService } from './services/practiceService';
 import { createProgressService, type ProgressService } from './services/progressService';
+import { createReportService, type ReportService } from './services/reportService';
 import { createDownloadStore, type DownloadStore } from './sync/downloadStore';
 import { createSaveListeners, withSaveListener } from './sync/saveListeners';
 import { createSyncStore, type SyncStore } from './sync/syncStore';
@@ -57,6 +58,8 @@ export interface AppData {
   readonly flashcards: FlashcardService;
   /** The Progress tab's data and the study streak, derived from stored activity (PROMPT 017). */
   readonly progress: ProgressService;
+  /** "Report a problem" with a question (PROMPT 024.2, D82). */
+  readonly reports: ReportService;
   /** Load and remove development content (D33). Null outside development builds. */
   readonly devContent: DevContentService | null;
   /** The sync's side of this database (PROMPT 021). Only the sync service uses it. */
@@ -119,6 +122,17 @@ export function createAppData(plainDb: AppDatabase, deps: AppDataDeps): AppData 
       sessions,
       flashcards,
       calendar: deps.calendar,
+    }),
+    reports: createReportService({
+      db,
+      clock: deps.clock,
+      newId: deps.newId,
+      content: createContentRepository({
+        db,
+        clock: deps.clock,
+        getExamConfig: deps.getExamConfig,
+      }),
+      practice,
     }),
     devContent:
       deps.isDev === true

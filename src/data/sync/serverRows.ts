@@ -10,7 +10,11 @@ import {
   type FlashcardReview,
   type PersonalCard,
 } from '../repositories/flashcardRepository';
-import type { OutboxEvent } from '../repositories/outboxRepository';
+import {
+  REPORT_COMMENT_MAX,
+  REPORT_REASONS,
+  type OutboxEvent,
+} from '../repositories/outboxRepository';
 import { practiceAnswerSchema, type PracticeAnswer } from '../repositories/practiceRepository';
 import { isoDateSchema } from '../repositories/shared';
 import { attemptResultSchema } from '../services/attemptResult';
@@ -57,6 +61,22 @@ const personalCardRow = z.strictObject({
 });
 
 const personalCardRemoval = z.strictObject({ id: z.uuid(), deleted_at: isoTime });
+
+/**
+ * A question report (D82). No user_id and no time: the server takes both from the request. The comment
+ * is the one text the user writes; it is sent as it is and never read back.
+ */
+const questionReportRow = z.strictObject({
+  id: z.uuid(),
+  exam_id: slugSchema,
+  question_id: contentIdSchema,
+  reason: z.enum(REPORT_REASONS),
+  comment: z.string().min(1).max(REPORT_COMMENT_MAX).nullable(),
+  content_version: z
+    .string()
+    .regex(/^[A-Za-z0-9._-]{1,64}$/)
+    .nullable(),
+});
 
 /** One answer inside attempts.answers, in the app's own form (times in epoch ms). */
 const attemptAnswer = z.strictObject({
@@ -172,6 +192,21 @@ export function personalCardRemovalOf(
   return checked(personalCardRemoval, {
     id: event.cardId,
     deleted_at: serverTime(event.removedAt),
+  });
+}
+
+/** A question report. Null when it is not valid to send, or its question is not of its exam. */
+export function questionReportRowOf(
+  event: Extract<OutboxEvent, { eventType: 'question_report.add' }>,
+): ServerRow | null {
+  if (!event.questionId.startsWith(`${event.examId.toUpperCase()}-`)) return null;
+  return checked(questionReportRow, {
+    id: event.reportId,
+    exam_id: event.examId,
+    question_id: event.questionId,
+    reason: event.reason,
+    comment: event.comment,
+    content_version: event.contentVersion,
   });
 }
 

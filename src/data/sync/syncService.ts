@@ -1,7 +1,12 @@
 import type { Clock } from '@/lib/clock';
 
 import type { AccountService, AppStateSource } from '../backend/accountService';
-import type { ServerAnswer, ServerPort } from '../backend/serverPort';
+import {
+  DUPLICATE_CODE,
+  REPORT_LIMIT_CODE,
+  type ServerAnswer,
+  type ServerPort,
+} from '../backend/serverPort';
 import {
   backoffMs,
   OUTBOX_MAX_BACKOFF_MS,
@@ -23,6 +28,7 @@ import {
   practiceAnswerRowOf,
   PROFILE_COLUMNS,
   profileRowOf,
+  questionReportRowOf,
   rowVersion,
   type ServerRow,
 } from './serverRows';
@@ -210,6 +216,8 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
       }
       case 'profile.update':
         return profileRowOf(event, userId, fieldId);
+      case 'question_report.add':
+        return questionReportRowOf(event);
     }
   }
 
@@ -232,6 +240,8 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
         return port.saveAttempts(rows);
       case 'profile.update':
         return port.saveProfile(first);
+      case 'question_report.add':
+        return port.addReports(rows);
     }
   }
 
@@ -269,7 +279,7 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     if (!answer.ok) {
       if (answer.kind !== 'refused') return PROBLEMS[answer.kind];
       if (items.length === 1) {
-        store.markRefused(first.ref, answer.code, clock());
+        refused(first, answer.code);
         return 'done';
       }
       for (const item of items) {
@@ -287,6 +297,14 @@ export function createSyncService(deps: SyncServiceDeps): SyncService {
     );
     const ignored = items.filter((item) => !accepted.includes(item));
     return ignored.length === 0 ? 'done' : reconcile(port, type, ignored, own);
+  }
+
+  /** One event the server refused. A report it already has is sent; one over the limit waits (D82). */
+  function refused(item: Prepared, code: string): void {
+    const report = item.event.eventType === 'question_report.add';
+    if (report && code === DUPLICATE_CODE) store.markSent([item.ref], clock());
+    else if (report && code === REPORT_LIMIT_CODE) store.markLimited(item.ref, clock());
+    else store.markRefused(item.ref, code, clock());
   }
 
   /**

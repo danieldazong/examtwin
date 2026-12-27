@@ -74,6 +74,7 @@ function serverFor(userId: string, overrides: Partial<ServerPort> = {}): ServerP
   return {
     userId,
     addNew: (_table, rows) => stored(rows),
+    addReports: async () => ({ ok: true, rows: [] }),
     removeCard: async () => ({ ok: true, rows: [] }),
     saveAttempts: stored,
     saveProfile: (row) => stored([row]),
