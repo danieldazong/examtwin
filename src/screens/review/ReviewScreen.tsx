@@ -25,6 +25,7 @@ import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
 import { AddToFlashcards } from '../flashcards/AddToFlashcards';
+import { ReportLink } from '../report/ReportLink';
 import { useResultsRedirect } from '../results/ResultsScreen';
 import {
   domainName,
@@ -308,6 +309,7 @@ function ReviewDetail({
         </Text>
       </Card>
       <AddToFlashcards examId={state.exam.id} questionId={question.id} testID="review-add-card" />
+      <ReportLink examId={state.exam.id} questionId={question.id} testID="review-report" />
     </ScrollView>
   );
 }

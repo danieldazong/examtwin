@@ -5,6 +5,8 @@ import type { QuestionOfTheDay } from '@/data/services/practiceService';
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
+import { ReportLink } from '../report/ReportLink';
+
 const q = appStrings.qotd;
 const p = appStrings.practice;
 
@@ -161,6 +163,9 @@ export function QuestionOfTheDayCard({
             {explanation.length === 0 ? p.noExplanation : explanation}
           </Text>
         </View>
+      )}
+      {answer === null ? null : (
+        <ReportLink examId={question.exam} questionId={question.id} testID="home-qotd-report" />
       )}
     </Card>
   );

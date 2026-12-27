@@ -685,6 +685,32 @@ export const appStrings = {
     saveError: 'Your answer could not be saved. Please try again.',
   },
 
+  // "Report a problem" (PROMPT 024.2, D82). The link and the thank-you are design/answer_review's.
+  report: {
+    link: 'Report a problem',
+    linkHint: 'Opens a form to report a problem with this question',
+    thanks: 'Issue flagged — thank you',
+    offline: "It will be sent when you're back online.",
+    title: 'Report a problem',
+    back: 'Back',
+    question: "What's wrong with this question?",
+    reasons: {
+      wrong_answer: 'Wrong answer',
+      unclear: 'Unclear',
+      typo: 'Typo',
+      other: 'Other',
+    },
+    commentLabel: 'Add a comment (optional)',
+    commentHint: (max: number) => `Up to ${max} characters`,
+    privacy: "Please don't include personal information.",
+    counter: (used: number, max: number) => `${used}/${max}`,
+    send: 'Send report',
+    cancel: 'Cancel',
+    limit: (count: number) =>
+      `You've sent ${count} reports in the last 24 hours. Please try again later.`,
+    error: "Your report couldn't be saved. Please try again.",
+  },
+
   paywall: {
     title: 'Premium',
     back: 'Back',

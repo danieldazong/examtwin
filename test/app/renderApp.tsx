@@ -16,6 +16,7 @@ import MyCardsRoute from '@/app/flashcards/my-cards';
 import FlashcardStudyRoute from '@/app/flashcards/study';
 import Index from '@/app/index';
 import PaywallRoute from '@/app/paywall';
+import ReportRoute from '@/app/report';
 import PracticeSessionRoute from '@/app/practice/session';
 import PracticeTopicRoute from '@/app/practice/topic/[domainId]';
 import ProgressTopicsRoute from '@/app/progress/topics/[domainId]';
@@ -54,6 +55,7 @@ export async function renderApp(options: TestDepsOptions & { readonly initialUrl
       'exam-picker': ExamPickerRoute,
       settings: SettingsRoute,
       paywall: PaywallRoute,
+      report: ReportRoute,
       'simulation/[number]': SimulationIntroRoute,
       'exam/[attemptId]': ExamRoute,
       'results/[attemptId]': ResultsRoute,

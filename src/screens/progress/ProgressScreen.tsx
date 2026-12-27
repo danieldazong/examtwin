@@ -75,7 +75,7 @@ function Stat({
       style={{ flex: 1, alignItems: 'center', gap: theme.spacing.xs }}
       testID={testID}
     >
-      <Text variant="titleMd" color="primary" tabular testID={`${testID}-value`}>
+      <Text variant="titleMd" color="primary" align="center" tabular testID={`${testID}-value`}>
         {value}
       </Text>
       <Text variant="bodySm" color="onSurfaceVariant" align="center">

@@ -47,6 +47,7 @@ export const ICONS = {
   delete: 'delete-outline',
   play: 'play-arrow',
   unanswered: 'radio-button-unchecked',
+  'radio-checked': 'radio-button-checked',
   backspace: 'backspace',
   'trending-up': 'trending-up',
   lightbulb: 'lightbulb-outline',

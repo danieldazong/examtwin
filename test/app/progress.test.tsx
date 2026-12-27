@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import devQuestions from '@exams/ptce/dev/dev-questions.json';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { StyleSheet } from 'react-native';
 
 import { ptceExamConfig } from '@exams/ptce/exam.config';
 import type { Question } from '@/config/schemas/question';
@@ -277,6 +278,15 @@ describe('Avg pace (PROMPT 018, D58)', () => {
     expect(screen.getByLabelText(`${p.avgPace}: ${p.notEnoughData}`)).toBeTruthy();
     expect(text('progress-exam-pace')).toBe('Exam pace: 1 min 13 s');
     expect(screen.queryByTestId('progress-pace-slower')).toBeNull();
+  });
+
+  it('centres "Not enough data" above its label, also when it wraps (PROMPT 024.2)', async () => {
+    const { app } = await openApp();
+    await openProgress(app);
+    for (const id of ['progress-avg-pace', 'progress-to-exam', 'progress-questions-done']) {
+      const value = StyleSheet.flatten(screen.getByTestId(`${id}-value`).props.style);
+      expect({ id, textAlign: value.textAlign }).toEqual({ id, textAlign: 'center' });
+    }
   });
 
   it('shows a slower pace in words, never colour alone', async () => {

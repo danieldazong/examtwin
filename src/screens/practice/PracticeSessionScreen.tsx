@@ -25,6 +25,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 
 import { ExamDialog } from '../exam/ExamDialog';
 import { AddToFlashcards } from '../flashcards/AddToFlashcards';
+import { ReportLink } from '../report/ReportLink';
 import { domainName, subtopicName } from '../results/resultsData';
 import { useCurrentExam } from '../useCurrentExam';
 import { InSimulationCard } from './InSimulationCard';
@@ -247,6 +248,7 @@ function QuestionView({
               </Text>
             </Card>
             <AddToFlashcards examId={exam.id} questionId={question.id} testID="practice-add-card" />
+            <ReportLink examId={exam.id} questionId={question.id} testID="practice-report" />
           </>
         )}
         {limitUsage === null || limitUsage.limit === null ? null : (
