@@ -25,11 +25,24 @@ type Step =
   | { readonly kind: 'replace'; readonly progress: Progress }
   /** D79: the code is right but belongs to another user than this phone's progress. Nothing changed yet. */
   | { readonly kind: 'different' }
+  /** D81: the code is right and this phone's progress is a guest's: add it to the account or not. */
+  | { readonly kind: 'guest'; readonly progress: Progress; readonly simulation: boolean }
   | { readonly kind: 'restoring'; readonly rows: number }
   | { readonly kind: 'restore_failed'; readonly problem: Problem }
-  | { readonly kind: 'restored'; readonly progress: Progress };
+  | { readonly kind: 'restored'; readonly progress: Progress; readonly added: Progress | null };
 
 const hasProgress = (p: Progress) => p.simulations + p.answers + p.reviews + p.cards > 0;
+
+/** D81: what came from the account: everything on the phone now, less what was added from it. */
+const withoutAdded = (total: Progress, added: Progress | null): Progress =>
+  added === null
+    ? total
+    : {
+        simulations: Math.max(0, total.simulations - added.simulations),
+        answers: Math.max(0, total.answers - added.answers),
+        reviews: Math.max(0, total.reviews - added.reviews),
+        cards: Math.max(0, total.cards - added.cards),
+      };
 
 /**
  * "Sign in to an existing account" (PROMPT 022): email, 6-digit code, a warning if this phone has guest
@@ -101,9 +114,10 @@ export function SignIn({
       if (open.current) setStep({ kind: 'restoring', rows });
     });
     if (!open.current) return;
+    const added = accountSwitch.added();
     setStep(
       result.ok
-        ? { kind: 'restored', progress: result.progress }
+        ? { kind: 'restored', progress: withoutAdded(result.progress, added), added }
         : { kind: 'restore_failed', problem: result.problem },
     );
   };
@@ -122,11 +136,15 @@ export function SignIn({
   const signIn = async () => {
     setStep({ kind: 'code' });
     // Set inside the request below, so it is typed wide on purpose.
-    let outcome = 'no' as 'signed_in' | 'different' | 'no';
+    let outcome = 'no' as 'signed_in' | 'different' | 'guest' | 'no';
     await run('verify', async () => {
       const result = await accountSwitch.signIn(email, code, agreed.current);
       if (!result.ok && result.code === 'different_account') {
         outcome = 'different';
+        return { ok: true };
+      }
+      if (!result.ok && result.code === 'guest_progress') {
+        outcome = 'guest';
         return { ok: true };
       }
       if (result.ok) outcome = 'signed_in';
@@ -136,16 +154,29 @@ export function SignIn({
       deciding.current = true;
       setStep({ kind: 'different' });
     }
+    if (outcome === 'guest' && open.current) {
+      deciding.current = true;
+      setStep({
+        kind: 'guest',
+        progress: accountSwitch.progress(),
+        simulation: accountSwitch.atStake().simulationInProgress,
+      });
+    }
     if (outcome === 'signed_in') await signedIn();
   };
 
-  /** D79: the user agreed to replace this phone's progress with the other account's. */
-  const replaceDifferent = async () => {
+  /**
+   * D79: the user agreed to replace this phone's progress with the other account's. D81: or chose to add
+   * this phone's guest progress to it (`add`).
+   */
+  const replaceDifferent = async (add = false) => {
     if (busy !== null) return;
     // Until it worked, the question is still open: leaving the screen still says no.
     let ok = false;
     await run('verify', async () => {
-      const result = await accountSwitch.confirmReplace();
+      const result = add
+        ? await accountSwitch.addGuestProgress()
+        : await accountSwitch.confirmReplace();
       ok = result.ok;
       return result;
     });
@@ -169,8 +200,11 @@ export function SignIn({
     const progress = accountSwitch.progress();
     // D77: signing in again to the account whose session ended keeps this phone's progress.
     const own = accountSwitch.isOwnAccount(email);
-    if (hasProgress(progress) && !agreed.current && !own) setStep({ kind: 'replace', progress });
-    else void signIn();
+    // D81: a guest is asked after the code is checked, whether to add the progress.
+    const later = accountSwitch.asksAfterCode();
+    if (hasProgress(progress) && !agreed.current && !own && !later) {
+      setStep({ kind: 'replace', progress });
+    } else void signIn();
   };
 
   const changeEmail = () => {
@@ -356,6 +390,60 @@ export function SignIn({
           </View>
         </Card>
       );
+    case 'guest':
+      return (
+        <Card testID="sign-in-guest">
+          <Text variant="titleLg" color="primary" accessibilityRole="header">
+            {s.guestTitle}
+          </Text>
+          <Text variant="bodyMd" testID="sign-in-guest-text">
+            {s.guestMessage(step.progress)}
+          </Text>
+          {step.simulation ? (
+            <Text variant="bodyMd" testID="sign-in-guest-simulation">
+              {s.guestSimulation}
+            </Text>
+          ) : null}
+          {error === null ? null : (
+            <Text
+              variant="bodySm"
+              color="error"
+              accessibilityRole="alert"
+              testID="sign-in-guest-error"
+            >
+              {error}
+            </Text>
+          )}
+          <Text variant="bodySm" color="error" testID="sign-in-guest-warning">
+            {s.guestWarning}
+          </Text>
+          <View style={{ gap: theme.spacing.sm }}>
+            <Button
+              label={s.guestAdd}
+              onPress={() => void replaceDifferent(true)}
+              loading={busy === 'verify'}
+              fullWidth
+              testID="sign-in-guest-add"
+            />
+            <Button
+              label={s.guestDontAdd}
+              variant="secondary"
+              onPress={() => void replaceDifferent()}
+              disabled={busy !== null}
+              fullWidth
+              testID="sign-in-guest-replace"
+            />
+            <Button
+              label={st.cancel}
+              variant="outline"
+              onPress={() => void keepThisPhone()}
+              disabled={busy !== null}
+              fullWidth
+              testID="sign-in-guest-cancel"
+            />
+          </View>
+        </Card>
+      );
     case 'restoring':
       return (
         <Card testID="sign-in-restoring">
@@ -403,6 +491,11 @@ export function SignIn({
           <Text variant="bodyMd" accessibilityLiveRegion="polite" testID="sign-in-restored-text">
             {s.restored(step.progress)}
           </Text>
+          {step.added !== null && hasProgress(step.added) ? (
+            <Text variant="bodyMd" testID="sign-in-added-text">
+              {s.added(step.added)}
+            </Text>
+          ) : null}
           <Button label={s.done} onPress={onDone} fullWidth testID="sign-in-done" />
         </Card>
       );

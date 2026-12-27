@@ -13,6 +13,7 @@ import m0008 from './0008_downloads.sql';
 import m0009 from './0009_retention_and_deletion.sql';
 import m0010 from './0010_owner_kind.sql';
 import m0011 from './0011_owner_project.sql';
+import m0012 from './0012_merge_mark.sql';
 
   export default {
     journal,
@@ -28,7 +29,8 @@ m0007,
 m0008,
 m0009,
 m0010,
-m0011
+m0011,
+m0012
     }
   }
   

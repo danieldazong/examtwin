@@ -1,4 +1,5 @@
 import { eq, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
 
 import type { AppDatabase } from '../db/database';
 import {
@@ -6,6 +7,7 @@ import {
   personalCards,
   practiceAnswers,
   syncAccount,
+  outbox,
   syncDownloads,
 } from '../db/schema';
 import type { IdGenerator } from '../ids';
@@ -23,6 +25,7 @@ import {
   clearUserData,
   hasSimulationInProgress,
   localProgress,
+  mergeIntoAccount,
   moveToNewAccount,
   type LocalProgress,
 } from '../repositories/userDataRepository';
@@ -73,6 +76,17 @@ export interface PageResult {
   readonly skipped: number;
 }
 
+/** D81: what adding guest progress to an account did, for the waiting and for the user. */
+export interface MergeResult {
+  /** The outbox events of the merged rows. The server has them all once every one is sent. */
+  readonly events: readonly string[];
+  /** The progress added to the account, as this phone counts it. */
+  readonly added: LocalProgress;
+}
+
+/** sent: the server has every one. failed: one was refused or is gone. waiting: neither yet. */
+export type EventsState = 'sent' | 'waiting' | 'failed';
+
 export interface DownloadStore {
   /**
    * Makes sure that the data on this phone belongs to this account before anything is sent or saved.
@@ -82,6 +96,25 @@ export interface DownloadStore {
    * account whose deletion was asked for (D77). `isGuest` is about `userId`. True when something was done.
    */
   claim(userId: string, isGuest: boolean, now: number): boolean;
+  /**
+   * D81: true when this phone's data belongs to this guest, and so may be added to an email account.
+   * Unknown counts as false.
+   */
+  holdsGuest(userId: string): boolean;
+  /**
+   * D81: writes down, before the account's session is adopted, that this guest's data is to be added to
+   * that account. `accountCards`: every card the account has. Only for a guest's data: false otherwise.
+   */
+  markMerge(guestId: string, accountId: string, accountCards: readonly PersonalCard[]): boolean;
+  /** D81: the user did not go on with the merge. */
+  dropMerge(): void;
+  /**
+   * D81: once the account's session is this phone's, moves the guest's data to it, as written down by
+   * markMerge. Null when nothing was written down for this account (claim may have done it already).
+   */
+  completeMerge(accountId: string, now: number): MergeResult | null;
+  /** D81: where these outbox events stand. */
+  eventsState(ids: readonly string[]): EventsState;
   /**
    * Remembers that the server has a request to delete this account (PROMPT 023, D74). If the account is
    * gone at a later start, claim then clears its data instead of sending it again as a new guest's.
@@ -129,6 +162,9 @@ export interface DownloadStoreDeps {
 
 const NOTHING: PageResult = { changed: 0, skipped: 0 };
 
+/** D81: the mark's cards, from the guest card's id to the account card's id. */
+const mergeCardsSchema = z.record(z.uuid(), z.uuid());
+
 export function createDownloadStore(deps: DownloadStoreDeps): DownloadStore {
   const { db, newId, getExamConfig, appVersion } = deps;
 
@@ -143,9 +179,43 @@ export function createDownloadStore(deps: DownloadStoreDeps): DownloadStore {
 
   const account = () => db.select().from(syncAccount).get();
 
+  function dropMerge(): void {
+    write((tx) => tx.update(syncAccount).set({ mergeInto: null, mergeCards: null }).run());
+  }
+
   function setOwner(tx: AppDatabase, userId: string, isGuest: boolean | null): void {
     tx.delete(syncAccount).run();
     tx.insert(syncAccount).values({ id: 1, userId, ownerIsGuest: isGuest }).run();
+  }
+
+  /** D81: the guest's cards the account also has, from the mark. Unreadable counts as none. */
+  function markedCards(text: string | null): ReadonlyMap<string, string> {
+    if (text === null) return new Map();
+    try {
+      const parsed = mergeCardsSchema.safeParse(JSON.parse(text));
+      return new Map(parsed.success ? Object.entries(parsed.data) : []);
+    } catch {
+      return new Map();
+    }
+  }
+
+  /** D81: only a guest's data, written down for this account, and never one asked to be deleted. */
+  function mergesInto(row: typeof syncAccount.$inferSelect | undefined, userId: string): boolean {
+    return (
+      row !== undefined &&
+      row.mergeInto === userId &&
+      row.ownerIsGuest === true &&
+      row.deletionRequestedAt === null
+    );
+  }
+
+  function merge(tx: AppDatabase, row: typeof syncAccount.$inferSelect, now: number): MergeResult {
+    const events = mergeIntoAccount(tx, newId, now, markedCards(row.mergeCards));
+    const added = localProgress(tx);
+    // An email account: the mark goes with the old row.
+    setOwner(tx, row.mergeInto ?? row.userId, false);
+    tx.update(syncAccount).set({ profileFromAccount: true }).run();
+    return { events, added };
   }
 
   // Rows --------------------------------------------------------------------------------------
@@ -285,7 +355,14 @@ export function createDownloadStore(deps: DownloadStoreDeps): DownloadStore {
         if (before?.ownerIsGuest !== isGuest) {
           write((tx) => tx.update(syncAccount).set({ ownerIsGuest: isGuest }).run());
         }
+        // D81: still this guest's session, so the other account's session was never adopted.
+        if ((before?.mergeInto ?? null) !== null) dropMerge();
         return false;
+      }
+      // D81: the app closed after the account's session was adopted, before the data was moved.
+      if (before !== undefined && !isGuest && mergesInto(before, userId)) {
+        write((tx) => merge(tx, before, now));
+        return true;
       }
       const deleted = (before?.deletionRequestedAt ?? null) !== null;
       const lostGuest = before?.ownerIsGuest === true && isGuest && !deleted;
@@ -297,6 +374,65 @@ export function createDownloadStore(deps: DownloadStoreDeps): DownloadStore {
         setOwner(tx, userId, isGuest);
       });
       return true;
+    },
+
+    holdsGuest(userId) {
+      const row = account();
+      return (
+        row?.userId === userId && row.ownerIsGuest === true && row.deletionRequestedAt === null
+      );
+    },
+
+    markMerge(guestId, accountId, accountCards) {
+      const row = account();
+      if (guestId === accountId || row?.userId !== guestId || row.ownerIsGuest !== true)
+        return false;
+      if (row.deletionRequestedAt !== null) return false;
+      // Several cards of the account may have one question: the oldest stays, as when downloading.
+      const oldest = new Map<string, PersonalCard>();
+      for (const card of accountCards) {
+        const key = `${card.examId}/${card.questionId}`;
+        const kept = oldest.get(key);
+        const older =
+          kept === undefined ||
+          card.createdAt < kept.createdAt ||
+          (card.createdAt === kept.createdAt && card.id < kept.id);
+        if (older) oldest.set(key, card);
+      }
+      const pairs: Record<string, string> = {};
+      for (const card of db.select().from(personalCards).all()) {
+        const twin = oldest.get(`${card.examId}/${card.questionId}`);
+        if (twin !== undefined && twin.id !== card.id) pairs[card.id] = twin.id;
+      }
+      write((tx) =>
+        tx
+          .update(syncAccount)
+          .set({ mergeInto: accountId, mergeCards: JSON.stringify(pairs) })
+          .run(),
+      );
+      return true;
+    },
+
+    dropMerge,
+
+    completeMerge(accountId, now) {
+      return write((tx) => {
+        const row = tx.select().from(syncAccount).get();
+        return mergesInto(row, accountId) && row !== undefined ? merge(tx, row, now) : null;
+      });
+    },
+
+    eventsState(ids) {
+      if (ids.length === 0) return 'sent';
+      const found = db
+        .select({ status: outbox.status })
+        .from(outbox)
+        .where(inArray(outbox.id, [...ids]))
+        .all();
+      if (found.length < new Set(ids).size || found.some((row) => row.status === 'failed')) {
+        return 'failed';
+      }
+      return found.every((row) => row.status === 'sent') ? 'sent' : 'waiting';
     },
 
     markDeletionRequested(now) {
@@ -340,6 +476,19 @@ export function createDownloadStore(deps: DownloadStoreDeps): DownloadStore {
       write((tx) => {
         const local = currentProfile(tx);
         const revision = profileRevision(tx);
+        // D81: after guest progress was added, the account's choice wins; the guest's only fills a gap.
+        const fromAccount = tx.select().from(syncAccount).get()?.profileFromAccount === true;
+        if (fromAccount) tx.update(syncAccount).set({ profileFromAccount: null }).run();
+        if (fromAccount && !isProfileWaiting(tx)) {
+          if (local !== null && copy.current_exam_id === null && copy.field_id === fieldId) {
+            setProfileRevision(tx, copy.revision);
+            queueProfile(tx, local, now, newId());
+            return;
+          }
+          // One this app cannot use stays the account's: the guest's choice is then not sent either.
+          if (mergeProfile(tx, copy, fieldId, now) === null) setProfileRevision(tx, copy.revision);
+          return;
+        }
         const ownChoice = local !== null && (revision === null || isProfileWaiting(tx));
         if (!ownChoice) {
           mergeProfile(tx, copy, fieldId, now);

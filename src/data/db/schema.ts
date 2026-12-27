@@ -244,6 +244,22 @@ export const syncAccount = sqliteTable(
      * the configured project has answered for this user.
      */
     project: text('project'),
+    /**
+     * Migration 0012 (PROMPT 024.1, D81): the email account this guest's data is being added to, written
+     * before that account's session is adopted. If the app closes before the data was moved, the next
+     * start under that account finishes the move instead of clearing the data. Null when none is.
+     */
+    mergeInto: text('merge_into'),
+    /**
+     * Migration 0012 (D81): with merge_into, JSON of the guest's cards that the account already has, from
+     * the guest card's id to the account card's id. Their reviews move to the account's card.
+     */
+    mergeCards: text('merge_cards'),
+    /**
+     * Migration 0012 (D81): guest progress was added to this account. The exam choice on this phone is the
+     * guest's: it waits for the first look at the account's profile, where the account's choice wins.
+     */
+    profileFromAccount: integer('profile_from_account', { mode: 'boolean' }),
   },
   (t) => [check('sync_account_one_row_check', sql`${t.id} = 1`)],
 );

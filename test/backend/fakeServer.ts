@@ -299,7 +299,10 @@ export function createFakeServer() {
       case 'POST /rest/v1/deletion_requests':
         return answerDeletionRequest(request);
       case 'POST /functions/v1/delete-account':
-        if (current === null) return { status: 401, body: { error: 'not_signed_in' } };
+        // As the gateway (verify_jwt): a token past its time is refused before the function runs.
+        if (current === null || expiredUsers.has(current.id)) {
+          return { status: 401, body: { error: 'not_signed_in' } };
+        }
         deleteUser(current.id);
         return { status: 200, body: { deleted: true } };
       case 'POST /auth/v1/token':

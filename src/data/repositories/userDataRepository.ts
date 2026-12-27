@@ -91,14 +91,17 @@ export function clearUserData(tx: AppDatabase): void {
  * The server still holds the old rows under the old account, where nobody can reach them, and it
  * silently ignores a row whose id it already has. So every row gets a new id first. A simulation in
  * progress was never sent, so it keeps its id and its waiting event. The exam choice is queued by the
- * sync itself, because its revision is forgotten here.
+ * sync itself, because its revision is forgotten here. Returns the ids of the events it queued.
  */
-export function moveToNewAccount(tx: AppDatabase, newId: IdGenerator, now: number): void {
+export function moveToNewAccount(tx: AppDatabase, newId: IdGenerator, now: number): string[] {
   const queue = createOutboxRepository({ db: tx });
+  const queued: string[] = [];
   const send = (event: OutboxEvent, dedupeKey: string | null = null) => {
-    if (!queue.enqueue(event, { now, id: newId(), dedupeKey }).ok) {
+    const id = newId();
+    if (!queue.enqueue(event, { now, id, dedupeKey }).ok) {
       throw new Error('a change could not be queued again');
     }
+    queued.push(id);
   };
   const eventVersion = OUTBOX_EVENT_VERSION;
 
@@ -148,4 +151,34 @@ export function moveToNewAccount(tx: AppDatabase, newId: IdGenerator, now: numbe
     tx.update(attempts).set({ id: attemptId, revision: 1 }).where(eq(attempts.id, id)).run();
     send(attemptSnapshotEvent(attemptId, session, scorePct), attemptDedupeKey(attemptId));
   }
+  return queued;
+}
+
+/**
+ * Inside a transaction (D81): adds this phone's guest progress to an email account. Everything is
+ * queued again with new ids, as for a new guest (D73). A guest card for a question the account already
+ * has a card for is dropped, and its reviews move to the account's card (`accountCards`: guest card id
+ * to account card id). The exam choice is not queued here: the caller notes that the account's wins
+ * (sync_account.profile_from_account). Returns the ids of the events queued for the merged rows.
+ */
+export function mergeIntoAccount(
+  tx: AppDatabase,
+  newId: IdGenerator,
+  now: number,
+  accountCards: ReadonlyMap<string, string>,
+): string[] {
+  for (const [guestCard, accountCard] of accountCards) {
+    const here = tx
+      .select({ id: personalCards.id })
+      .from(personalCards)
+      .where(eq(personalCards.id, guestCard))
+      .get();
+    if (here === undefined) continue;
+    tx.update(flashcardReviews)
+      .set({ cardId: accountCard })
+      .where(eq(flashcardReviews.cardId, guestCard))
+      .run();
+    tx.delete(personalCards).where(eq(personalCards.id, guestCard)).run();
+  }
+  return moveToNewAccount(tx, newId, now);
 }

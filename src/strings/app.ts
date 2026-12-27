@@ -20,6 +20,19 @@ function progressText({ simulations, answers, reviews }: ProgressCounts): string
   ].join(', ');
 }
 
+/** D81: "1 simulation, 2 answers, 1 card", leaving out what there is none of. */
+function nonZeroText({ simulations, answers, reviews, cards }: ProgressCounts): string {
+  return [
+    [simulations, '1 simulation', `${simulations} simulations`] as const,
+    [answers, '1 answer', `${answers} answers`] as const,
+    [reviews, '1 flashcard review', `${reviews} flashcard reviews`] as const,
+    [cards, '1 card', `${cards} cards`] as const,
+  ]
+    .filter(([count]) => count > 0)
+    .map(([count, one, many]) => plural(count, one, many))
+    .join(', ');
+}
+
 function plural(count: number, one: string, many: string): string {
   return count === 1 ? one : many;
 }
@@ -741,6 +754,15 @@ export const appStrings = {
         differentTitle: 'This is a different account',
         differentMessage:
           "This email now belongs to a different ExamTwin account. If you continue, the progress on this phone will be removed and replaced with that account's progress.",
+        /** D81: this phone's guest progress, after the code was checked (owner approved). */
+        guestTitle: "Add this phone's progress to your account?",
+        guestMessage: (p: ProgressCounts) =>
+          `This phone has guest progress: ${nonZeroText(p)}. Your account's own progress is safe either way.`,
+        guestSimulation: 'Your simulation in progress will continue in your account.',
+        guestWarning: "If you don't add it, this phone's guest progress will be deleted.",
+        guestAdd: 'Add my progress',
+        guestDontAdd: "Don't add it",
+        added: (p: ProgressCounts) => `Added from this phone: ${nonZeroText(p)}`,
         restoringTitle: 'Restoring your progress',
         restoring: (rows: number) =>
           rows === 0

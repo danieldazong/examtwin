@@ -787,6 +787,27 @@ guest.
 Before anything is sent, every run compares the signed-in user with `sync_account`. If they differ, an
 email account clears the old data and a new guest account takes it over (D73).
 
+### Adding a guest's progress to an account (PROMPT 024.1, D81)
+
+| File                                          | Does                                                                       |
+| --------------------------------------------- | -------------------------------------------------------------------------- |
+| `src/data/sync/accountSwitch.ts`              | `guest_progress`, `addGuestProgress()`, the wait before deleting the guest |
+| `src/data/sync/accountCards.ts`               | Every card of the account, page by page, through the checking client       |
+| `src/data/sync/downloadStore.ts`              | The merge mark (`markMerge`, `dropMerge`), `completeMerge`, `claim`        |
+| `src/data/repositories/userDataRepository.ts` | `mergeIntoAccount`: the one transaction that moves the data                |
+| `src/data/backend/accountService.ts`          | `checkedPort`, `keepGuestKey`, `deleteKeptGuest` (with check B)            |
+| `src/data/backend/tokenSubject.ts`            | The user id a token names, for check B                                     |
+| `src/screens/settings/SignIn.tsx`             | The question and the "Added from this phone" line                          |
+
+1. The code is checked (D79). A guest with study rows gets `guest_progress`; the guest's access token is kept
+   in memory.
+2. "Add my progress": read the account's cards (all pages), write the mark (`merge_into`, `merge_cards`),
+   adopt the session, then `completeMerge` in one transaction. If the app closes after adopting, the sync's
+   `claim` finds the mark and does the same.
+3. `restore()` sends the rows and downloads the account's. When every merged event is sent,
+   `deleteKeptGuest` calls `delete-account` with the guest's token, straight through `fetch`.
+4. "Don't add it": `confirmReplace`, as in D79, then `deleteKeptGuest` once the phone's data is replaced.
+
 ## Edge Functions and account deletion (PROMPT 023)
 
 | File                                              | Does                                                                |

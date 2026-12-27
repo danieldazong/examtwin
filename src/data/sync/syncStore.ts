@@ -140,6 +140,8 @@ export function createSyncStore(deps: SyncStoreDeps): SyncStore {
 
     queueFirstProfile(now) {
       if (profileRevision(db) !== null) return;
+      // D81: the guest's choice waits for the first look at the account's profile (meetProfile).
+      if (db.select().from(syncAccount).get()?.profileFromAccount === true) return;
       const profile = currentProfile(db);
       if (profile === null) return;
       try {

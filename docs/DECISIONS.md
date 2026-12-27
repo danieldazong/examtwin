@@ -30,6 +30,7 @@ them; if one looks wrong, raise it and ask.
 | D70          | 2026-12-21 | Approved (owner, PROMPT 022)                  |
 | D71          | 2026-12-21 | Approved (owner, PROMPT 022)                  |
 | D72, D73     | 2026-12-21 | Approved, details included (PROMPT 022)       |
+| D81          | 2026-12-27 | Approved (owner, PROMPT 024.1); amends D70    |
 
 ## D1. Only free content ships in the app
 
@@ -1297,8 +1298,12 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
 - Date: 2026-12-21. Status: Approved (owner, PROMPT 022).
 - Decision: When a guest with progress on this phone signs in to an existing account, v1 offers one
   choice: the account's progress replaces the guest's, after a clear warning.
-- A "merge" is planned for PROMPT 024. It needs an Edge Function (PROMPT 023 set them up): only the
-  server may move the guest's rows to another account.
+- ~~A "merge" is planned for PROMPT 024. It needs an Edge Function (PROMPT 023 set them up): only the
+  server may move the guest's rows to another account.~~
+- **Amended by D81 (owner, 2026-12-27, PROMPT 024.1):** the merge is built on the phone, with no Edge
+  Function and no server change. The phone sends the guest's rows to the account again, under new ids, as
+  the account's own user: the server never moves rows between users. For a guest, the choice comes after the
+  code is checked and replaces this warning. Email or unknown owners keep this warning, D79 and D77.
 
 ## D71. attempts.answers says which form it has
 
@@ -1510,6 +1515,63 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   If the warning stays open longer than the access token lasts (an hour), it refreshes the token first, and
   without a connection that refresh retries for up to about 30 s of real time before it fails. Seen in a
   test with 1-second sessions; not checked on a phone.
+
+## D81. A guest who signs in to an existing account may add this phone's progress to it
+
+- Date: 2026-12-27. Status: Approved (owner, PROMPT 024.1: design items 1 to 6, 9 and 15 as recommended; 7
+  and 10 with changes A and B; 8 as an M10 item). Amends D70. Points marked "(detail)" were chosen while
+  building.
+- **When:** a guest (`sync_account.owner_is_guest = 1`, no deletion requested) with study rows on the phone
+  enters a right code for another user. The code is checked first (D79's checking client); nothing changes yet.
+  - Title "Add this phone's progress to your account?". Text "This phone has guest progress: {counts}. Your
+    account's own progress is safe either way." With a simulation running: "Your simulation in progress will
+    continue in your account." Above the buttons: "If you don't add it, this phone's guest progress will be
+    deleted." Buttons "Add my progress", "Don't add it", "Cancel". Zero counts are left out; one and many are
+    written right.
+  - After: "Restored: ..." (the account's own rows) and "Added from this phone: {counts}".
+  - Email or unknown owners, and a guest whose deletion is under way, keep D70, D79 and D77.
+- **Add my progress:**
+  1. (C) Every card of the account is read through the checking client, page by page (500 per page, the
+     download's order). If a page cannot be read, nothing changes and the question stays ("no connection").
+  2. A mark is written before the session changes (app migration 0012): `sync_account.merge_into` (the
+     account's id) and `merge_cards` (the guest's cards the account already has, guest card id to account card
+     id).
+  3. The account's session is adopted.
+  4. One SQLite transaction moves the data: a guest card for a question the account has a card for is dropped
+     and its reviews move to the account's card; every other guest row gets a new id and is queued again, as for
+     a new guest (D73); the owner becomes the account and the mark is cleared. A running simulation keeps its id
+     and continues in the account.
+  5. The exam choice and date: the account's win. The guest's are used only if the account has none, with a
+     revision above the server's (`sync_account.profile_from_account`, settled at the first look at the
+     account's profile).
+  6. The usual sync sends the rows and downloads the account's. Rows still waiting to be sent stay through
+     the download.
+- **If the app closes:** before the session changed, the next start (still the guest) drops the mark and
+  keeps everything. After it changed and before the data moved, the next start, now the account, finds the
+  mark and moves the data instead of clearing it. A mark is used only for the guest it was written for, and
+  only by the account it names.
+- **Deleting the old guest:**
+  - (A) After "Add my progress", only once the server has confirmed every merged row (every one of their
+    outbox events is sent). If one is refused for good (failed), the app closes first, the token has expired
+    or the deletion fails, the guest stays, for the M10 clean-up. It is tried once.
+  - After "Don't add it", only once the replacement on the phone has finished. If it did not, the guest stays.
+  - (B) Through `delete-account` with the guest's own access token, kept in memory only from the question on,
+    never stored or logged. Before the call the app checks that the token's user id equals the recorded guest
+    id and differs from the account's id (and from the user signed in now). If any check fails, nothing is
+    sent. The call never runs the code that clears the phone or signs the user out, and does not use the app's
+    Supabase client, so it can carry no other token.
+- **Question of the Day (D):** neither the phone nor the server has a unique rule on answers (only the id).
+  If the guest and the account both answered today's question, both answers are kept and sent; the merge
+  cannot fail or repeat because of it. Home shows the first answer of the day, and no other can be given.
+  Both count in accuracy and in the days of the streak, as with two phones today.
+- Accepted: today's guest answers count toward the free daily limit (design item 9).
+- (detail) A guest with waiting changes but no study rows (for example only an exam choice) gets D79's warning,
+  not this question: there are no counts to show.
+- (detail) Two cards of the account for one question: the oldest is the one kept, as when downloading (D72).
+- (detail) The running simulation's waiting event is not one of the merged rows that (A) waits for: the guest's
+  copy on the server never had it.
+- (detail) "Restored" is the phone's total after the download less what was added from it.
+- (detail) No new design screen: the question is a card like D79's warning, with the approved words.
 
 ## D80. Two domutils advisories accepted in the dependency audit, until 2027-03-31
 

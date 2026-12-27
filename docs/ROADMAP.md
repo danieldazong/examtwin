@@ -97,6 +97,9 @@ M10 (owner decision, 2026-12-17); M4 closes with a full-journey Jest test.
 - M10: Maestro end-to-end tests (moved from M4).
 - M10 (owner, PROMPT 021): a server job that removes inactive anonymous accounts, for example after 30
   days with no activity. The rule is decided before the beta.
+- M10 (owner, PROMPT 024.1, D81): an automated, tested clean-up of stale anonymous users, including old guests
+  whose progress was added to an account but whose deletion did not happen (the app closed, the token expired,
+  a row was refused or the call failed). No manual clean-up.
 - M10 (PROMPT 023): finish unfinished account deletions automatically (today the owner checks weekly,
   DEPLOYMENT.md), and move the functions to the new secret keys before `service_role` is retired in 2027.
 - v1.1: average time per question (per-question timing is not recorded).

@@ -139,6 +139,13 @@ open nothing else.
 - Signing in never replaces this phone's progress for another user ID without the user agreeing (D79). The
   code is checked with a temporary client that saves nothing; the new session is held only in memory while
   the warning is open, never logged, and ended (local sign-out) on Cancel or when the screen goes away.
+- Adding a guest's progress to an account (D81): the rows go to the account as new rows sent by the account
+  itself, with its own session; no server code moves rows between users. The guest's access token is kept in
+  memory only, never stored or logged, and used once, for `delete-account`. Before that call the app checks
+  that the token names the recorded guest and not the account nor the signed-in user; otherwise nothing is
+  sent. The call goes straight through `fetch` with that token alone, never through the app's client, and
+  never clears the phone or ends the session. The server still decides whose account it deletes, from the
+  token (D74).
 - `scripts/live-deletion-check.cjs` (development only, the owner runs it) reads only the URL and the
   publishable key from `.env`, refuses any other key and any project but the one typed in, and never prints
   or saves a token or a key.

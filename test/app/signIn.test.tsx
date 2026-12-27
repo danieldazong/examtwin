@@ -203,46 +203,142 @@ describe('Sign in to an existing account', () => {
     await waitFor(() => expect(opened.app.getPathname()).toBe('/exam-picker'));
   });
 
-  it('with guest progress: says what will be replaced before the code is checked', async () => {
+  it('D81: with guest progress: asks after the code is checked, in the approved words', async () => {
     const opened = await openSettings();
     addProgress(opened);
     await askForCode();
     await enterCode();
-    expect(await screen.findByTestId('sign-in-replace-text')).toHaveTextContent(
-      "Signing in will replace this phone's guest progress (0 simulations, 1 answer, 2 flashcard reviews) with your account's progress.",
+    // No warning before the code: the code is checked first (D81 replaces the D70 warning for a guest).
+    expect(screen.queryByTestId('sign-in-replace')).toBeNull();
+    expect(opened.fake.verifySignInCode).toHaveBeenCalledWith('Dana@gmail.com', '123456');
+    expect(await screen.findByTestId('sign-in-guest-text')).toHaveTextContent(
+      "This phone has guest progress: 1 answer, 2 flashcard reviews. Your account's own progress is safe either way.",
     );
-    expect(opened.fake.verifySignInCode).not.toHaveBeenCalled();
+    expect(screen.getByText("Add this phone's progress to your account?")).toBeTruthy();
+    expect(screen.getByTestId('sign-in-guest-warning')).toHaveTextContent(
+      "If you don't add it, this phone's guest progress will be deleted.",
+    );
+    expect(screen.queryByTestId('sign-in-guest-simulation')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Add my progress' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: "Don't add it" })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
+    // Nothing has changed yet: still the guest, with its progress.
+    expect(opened.fake.account.getState()).toEqual(GUEST);
+    expect(opened.count('practice_answers')).toBe(1);
+  });
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Sign in and replace' }));
+  it('D81: "Don\'t add it" replaces the guest progress, then deletes the old guest', async () => {
+    const opened = await openSettings();
+    addProgress(opened);
+    await askForCode();
+    await enterCode();
+    await fireEvent.press(await screen.findByRole('button', { name: "Don't add it" }));
     expect(await screen.findByTestId('sign-in-restored-text')).toHaveTextContent(
       'Restored: 0 simulations, 2 answers, 1 flashcard review, 1 card',
     );
+    expect(screen.queryByTestId('sign-in-added-text')).toBeNull();
     expect(opened.count(`practice_answers WHERE id = '${uuid(90)}'`)).toBe(0);
+    expect(opened.fake.deleteKeptGuest).toHaveBeenCalledTimes(1);
+    expect(opened.fake.deleteKeptGuest).toHaveBeenCalledWith(GUEST_ID, ACCOUNT_ID);
+    await expect(opened.fake.deleteKeptGuest.mock.results[0]!.value).resolves.toBe('deleted');
+    // Deleting the guest never ends the account's session.
+    expect(opened.fake.signOut).not.toHaveBeenCalled();
+    expect(opened.fake.account.getState()).toEqual(SAVED);
   });
 
-  it('Cancel at the warning keeps the guest and the progress', async () => {
+  it('D81: "Add my progress" adds it to the account and says what came from where', async () => {
+    const opened = await openSettings();
+    opened.fake.checkedPort.mockImplementation(() => serverFor(ACCOUNT_ID));
+    addProgress(opened);
+    await askForCode();
+    await enterCode();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add my progress' }));
+    expect(await screen.findByTestId('sign-in-restored-text')).toHaveTextContent(
+      'Restored: 0 simulations, 2 answers, 1 flashcard review, 1 card',
+    );
+    expect(screen.getByTestId('sign-in-added-text')).toHaveTextContent(
+      'Added from this phone: 1 answer, 2 flashcard reviews',
+    );
+    // The guest's answer is here under a new id, with the account's two.
+    expect(opened.count('practice_answers')).toBe(3);
+    expect(opened.count(`practice_answers WHERE question_id = 'Q-9'`)).toBe(1);
+    expect(opened.count(`practice_answers WHERE id = '${uuid(90)}'`)).toBe(0);
+    // Every merged row reached the account, so the old guest is deleted (A).
+    await waitFor(() =>
+      expect(opened.fake.deleteKeptGuest).toHaveBeenCalledWith(GUEST_ID, ACCOUNT_ID),
+    );
+    expect(opened.count("outbox WHERE status <> 'sent'")).toBe(0);
+    expect(opened.fake.signOut).not.toHaveBeenCalled();
+    expect(opened.fake.account.getState()).toEqual(SAVED);
+  });
+
+  it('D81: "Add my progress" without a connection says so and changes nothing; it may be tried again', async () => {
+    const opened = await openSettings();
+    const offline = jest.fn(async () => CONNECTION);
+    opened.fake.checkedPort.mockImplementation(() =>
+      serverFor(ACCOUNT_ID, { readChanged: offline }),
+    );
+    addProgress(opened);
+    await askForCode();
+    await enterCode();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Add my progress' }));
+    expect(await screen.findByTestId('sign-in-guest-error')).toHaveTextContent(st.errors.offline);
+    expect(opened.fake.account.getState()).toEqual(GUEST);
+    expect(opened.count(`practice_answers WHERE id = '${uuid(90)}'`)).toBe(1);
+    expect(opened.fake.adoptSignIn).not.toHaveBeenCalled();
+
+    opened.fake.checkedPort.mockImplementation(() => serverFor(ACCOUNT_ID));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add my progress' }));
+    expect(await screen.findByTestId('sign-in-added-text')).toHaveTextContent(
+      'Added from this phone: 1 answer, 2 flashcard reviews',
+    );
+  });
+
+  it('D81: a simulation in progress is said to continue in the account', async () => {
+    const opened = await openSettings();
+    addProgress(opened);
+    opened.app.raw.run(
+      `INSERT INTO attempts (id, exam_id, mode, status, started_at, session_json, schema_version, updated_at)
+       VALUES ('${uuid(93)}', 'fake', 'simulation', 'in_progress', ${NOW}, '{}', 1, ${NOW})`,
+    );
+    await askForCode();
+    await enterCode();
+    expect(await screen.findByTestId('sign-in-guest-text')).toHaveTextContent(
+      "This phone has guest progress: 1 simulation, 1 answer, 2 flashcard reviews. Your account's own progress is safe either way.",
+    );
+    expect(screen.getByTestId('sign-in-guest-simulation')).toHaveTextContent(
+      'Your simulation in progress will continue in your account.',
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(opened.count('attempts')).toBe(1);
+  });
+
+  it('Cancel at the question keeps the guest and the progress (D81)', async () => {
     const opened = await openSettings();
     addProgress(opened);
     await askForCode();
     await enterCode();
-    await fireEvent.press(await screen.findByTestId('sign-in-replace-cancel'));
+    await fireEvent.press(await screen.findByTestId('sign-in-guest-cancel'));
     expect(screen.getByTestId('settings-account')).toBeTruthy();
-    expect(opened.fake.verifySignInCode).not.toHaveBeenCalled();
+    expect(opened.fake.dropSignIn).toHaveBeenCalled();
+    expect(opened.fake.adoptSignIn).not.toHaveBeenCalled();
+    expect(opened.fake.deleteKeptGuest).not.toHaveBeenCalled();
+    expect(opened.fake.account.getState()).toEqual(GUEST);
     expect(opened.count('practice_answers')).toBe(1);
     expect(opened.count('flashcard_reviews')).toBe(2);
   });
 
-  it('a wrong code after the warning changes nothing, and does not ask again', async () => {
+  it('a wrong code with guest progress changes nothing, and the right one then asks (D81)', async () => {
     const opened = await openSettings();
     addProgress(opened);
     opened.fake.verifySignInCode.mockResolvedValueOnce({ ok: false, code: 'wrong_code' });
     await askForCode();
     await enterCode('000000');
-    await fireEvent.press(await screen.findByTestId('sign-in-replace-confirm'));
     expect(await screen.findByTestId('sign-in-code-error')).toHaveTextContent(st.errors.wrong_code);
+    expect(screen.queryByTestId('sign-in-guest')).toBeNull();
     expect(opened.count('practice_answers')).toBe(1);
     await enterCode();
-    expect(await screen.findByTestId('sign-in-restored-text')).toBeTruthy();
+    expect(await screen.findByTestId('sign-in-guest')).toBeTruthy();
     expect(opened.fake.verifySignInCode).toHaveBeenCalledTimes(2);
   });
 
@@ -486,6 +582,16 @@ describe('the words', () => {
       'Restored: 3 simulations, 40 answers, 25 flashcard reviews, 2 cards',
     );
     expect(st.signIn.restoring(1)).toBe('Downloading… 1 item so far');
+    // D81: zero counts are left out, and one and many are said right.
+    expect(st.signIn.added(one)).toBe(
+      'Added from this phone: 1 simulation, 1 answer, 1 flashcard review, 1 card',
+    );
+    expect(st.signIn.added({ simulations: 0, answers: 2, reviews: 0, cards: 3 })).toBe(
+      'Added from this phone: 2 answers, 3 cards',
+    );
+    expect(st.signIn.guestMessage({ simulations: 2, answers: 0, reviews: 1, cards: 0 })).toBe(
+      "This phone has guest progress: 2 simulations, 1 flashcard review. Your account's own progress is safe either way.",
+    );
     expect(st.signIn.restoring(500)).toBe('Downloading… 500 items so far');
   });
 });

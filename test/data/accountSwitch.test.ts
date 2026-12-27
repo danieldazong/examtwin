@@ -171,7 +171,7 @@ describe('signing in to an existing account', () => {
     expect(b.outbox().map((row) => row.status)).toEqual(['sent']);
   });
 
-  it('D79: a guest with progress who did not agree: nothing cleared or sent; Cancel and the sync goes on', async () => {
+  it('D79, D81: a guest with progress who did not agree: nothing cleared or sent; Cancel and the sync goes on', async () => {
     const a = await accountWithProgress();
     const b = await phone({ server: a.server, device: 1 });
     b.server.setOffline(true);
@@ -185,9 +185,10 @@ describe('signing in to an existing account', () => {
     expect(await b.account.sendSignInCode(EMAIL)).toEqual({ ok: true });
     const guest = b.account.getState();
     expect(guest).toMatchObject({ kind: 'guest' });
+    // D81: a guest is asked whether to add the progress, instead of the D79 warning.
     expect(await b.accountSwitch.signIn(EMAIL, CODE)).toEqual({
       ok: false,
-      code: 'different_account',
+      code: 'guest_progress',
     });
     expect(contents(b, all)).toEqual(kept);
     expect(owner()).toEqual([{ user_id: 'userId' in guest ? guest.userId : 'none' }]);

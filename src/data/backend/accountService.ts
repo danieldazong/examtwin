@@ -9,6 +9,7 @@ import { createBackendClient, createCheckingClient, SESSION_STORAGE_KEY } from '
 import { projectOf, type BackendConfig, type BackendOffReason } from './config';
 import { answered, createServerPort, type ServerPort } from './serverPort';
 import type { EncryptedStorage } from './sessionStorage';
+import { tokenSubject } from './tokenSubject';
 
 /** Who the app is signed in as. Never holds a token or a full email address. */
 export type AccountState =
@@ -50,6 +51,12 @@ export type CheckedSignIn =
  * deleted. gone: the account does not exist any more.
  */
 export type DeletionRequest = 'stored' | 'not_stored' | 'gone';
+
+/**
+ * D81: deleting the old guest after its progress went to an account. deleted: the server said it is
+ * gone. not_called: a check failed, so nothing was asked. failed: the server did not delete it.
+ */
+export type GuestDeletion = 'deleted' | 'not_called' | 'failed';
 
 export interface BackendDiagnostics {
   /** Why the backend is off, or null when it is configured. */
@@ -115,6 +122,24 @@ export interface AccountService {
   adoptSignIn(): Promise<EmailStepResult>;
   /** D79: ends only the checked session. This phone stays as it was. */
   dropSignIn(): Promise<void>;
+  /**
+   * D81: what may be read as the user of the checked sign-in code, before it is adopted. Null when there
+   * is none.
+   */
+  checkedPort(): ServerPort | null;
+  /**
+   * D81: keeps the signed-in guest's access token in memory only, so that the guest can be deleted
+   * once its progress is in the email account. False when the phone has no guest session.
+   */
+  keepGuestKey(): Promise<boolean>;
+  /** D81: forgets the kept guest token. */
+  forgetGuestKey(): void;
+  /**
+   * D81: deletes the kept guest on the server with its own token, then forgets it. It is asked only when
+   * the token names `guestId` and differs from `accountId` and from the signed-in user; otherwise
+   * nothing is sent. It never changes this phone's session or data.
+   */
+  deleteKeptGuest(guestId: string, accountId: string): Promise<GuestDeletion>;
   /**
    * Ends the session on this phone, also without a connection. A new guest account follows when the
    * service is started again. False when the phone could not remove the session.
@@ -242,6 +267,8 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
   let notice: AccountNotice | null = null;
   /** D79: the session of a checked sign-in code, in memory only. Never logged. */
   let checked: { readonly client: SupabaseClient; readonly session: Session } | null = null;
+  /** D81: the old guest's access token, in memory only, until it is deleted. Never logged. */
+  let guestKey: { readonly userId: string; readonly accessToken: string } | null = null;
   let noticeRead = false;
   /** True while this app ends the session itself, so that it is not taken for a refusal. */
   let endingOnPurpose = false;
@@ -687,6 +714,64 @@ export function createAccountService(deps: AccountServiceDeps): AccountService {
     checkSignInCode: (email, code) => checkSignIn(email, code),
     adoptSignIn: () => adoptChecked(),
     dropSignIn: () => dropChecked(),
+
+    checkedPort: () =>
+      checked === null ? null : createServerPort(checked.client, checked.session.user.id),
+
+    async keepGuestKey() {
+      guestKey = null;
+      const guest = signedIn();
+      if (config.kind === 'off' || guest?.kind !== 'guest') return false;
+      try {
+        const { data } = await getClient(config).auth.getSession();
+        const session = data.session;
+        if (session === null || session.user.id !== guest.userId) return false;
+        guestKey = { userId: guest.userId, accessToken: session.access_token };
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    forgetGuestKey() {
+      guestKey = null;
+    },
+
+    async deleteKeptGuest(guestId, accountId) {
+      const key = guestKey;
+      guestKey = null;
+      if (key === null || config.kind === 'off') return 'not_called';
+      // B: the token must be the guest's, and never the account's or the one signed in now.
+      const subject = tokenSubject(key.accessToken);
+      const current = signedIn()?.userId ?? null;
+      const guestOnly =
+        subject !== null &&
+        subject === guestId &&
+        subject === key.userId &&
+        subject !== accountId &&
+        subject !== current;
+      if (!guestOnly) return 'not_called';
+      try {
+        // Not the client: it would send the signed-in user's token. This request carries only the guest's.
+        const response = await deps.fetch(
+          `${config.url.replace(/\/+$/, '')}/functions/v1/delete-account`,
+          {
+            method: 'POST',
+            headers: {
+              apikey: config.publishableKey,
+              Authorization: `Bearer ${key.accessToken}`,
+              'Content-Type': 'application/json',
+            },
+            body: '{}',
+          },
+        );
+        if (!response.ok) return 'failed';
+        const body: unknown = await response.json();
+        return deletedSchema.safeParse(body).success ? 'deleted' : 'failed';
+      } catch {
+        return 'failed';
+      }
+    },
 
     async signOut() {
       if (config.kind === 'off') return false;

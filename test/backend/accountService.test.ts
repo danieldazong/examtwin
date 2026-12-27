@@ -796,6 +796,112 @@ describe('checking a sign-in code before it counts (D79)', () => {
   });
 });
 
+describe('the old guest after its progress went to an account (D81)', () => {
+  const EMAIL = 'dana@example.com';
+  const stored = (phone: ReturnType<typeof memoryPhone>) => [
+    new Map(phone.secure.values),
+    new Map(phone.plain.values),
+  ];
+
+  /** A guest who checked an account's code and kept its own token; then the account is adopted. */
+  async function keptGuest(adopt = true) {
+    const setup = setUp();
+    const { account, server } = setup;
+    const theirs = server.addAccount(EMAIL);
+    await started(account);
+    const state = account.getState();
+    const guest = state.kind === 'guest' ? state.userId : '';
+    expect(await account.sendSignInCode(EMAIL)).toEqual({ ok: true });
+    expect(await account.checkSignInCode(EMAIL, '123456')).toEqual({ ok: true, userId: theirs });
+    expect(await account.keepGuestKey()).toBe(true);
+    if (adopt) expect(await account.adoptSignIn()).toEqual({ ok: true });
+    return { ...setup, guest, theirs };
+  }
+
+  it('reads as the checked user before it is adopted, and nothing else', async () => {
+    const { account, server, guest } = await keptGuest(false);
+    const theirs = server.addAccount('other@example.com');
+    const port = account.checkedPort();
+    expect(port?.userId).not.toBe(guest);
+    expect(port?.userId).not.toBe(theirs);
+    const heard = server.requests.length;
+    expect(await port?.readChanged('personal_cards', 'id', null, 10)).toEqual({
+      ok: true,
+      rows: [],
+    });
+    const asked = server.requests.slice(heard);
+    expect(asked.map((r) => server.userOf(r.headers.get('authorization')))).toEqual([port?.userId]);
+    await account.dropSignIn();
+    expect(account.checkedPort()).toBeNull();
+  });
+
+  it('deletes the guest with the guest’s own token, and leaves the session and the phone as they were', async () => {
+    const { account, server, phone, guest, theirs } = await keptGuest();
+    const before = stored(phone);
+    const state = account.getState();
+    expect(await account.deleteKeptGuest(guest, theirs)).toBe('deleted');
+    const sent = server.last(DELETE_ACCOUNT);
+    expect(server.userOf(sent?.headers.get('authorization') ?? null)).toBe(guest);
+    expect(sent?.headers.get('apikey')).toBe(FAKE_KEY);
+    expect(server.count(DELETE_ACCOUNT)).toBe(1);
+    expect(account.getState()).toEqual(state);
+    expect(stored(phone)).toEqual(before);
+    expect(server.count(LOGOUT)).toBe(0);
+    expect((await account.serverPort())?.userId).toBe(theirs);
+    // The token is forgotten: it is never used twice.
+    expect(await account.deleteKeptGuest(guest, theirs)).toBe('not_called');
+    expect(server.count(DELETE_ACCOUNT)).toBe(1);
+  });
+
+  it('B: never asks when the token is not the recorded guest’s', async () => {
+    const { account, server, theirs } = await keptGuest();
+    const someone = '99999999-9999-4999-8999-999999999999';
+    expect(await account.deleteKeptGuest(someone, theirs)).toBe('not_called');
+    expect(server.count(DELETE_ACCOUNT)).toBe(0);
+  });
+
+  it('B: never asks when the token is the account’s', async () => {
+    const { account, server, guest } = await keptGuest();
+    // As if the guest were recorded as the account: the token names both, so nothing is sent.
+    expect(await account.deleteKeptGuest(guest, guest)).toBe('not_called');
+    expect(server.count(DELETE_ACCOUNT)).toBe(0);
+  });
+
+  it('B: never asks while the guest is still the one signed in', async () => {
+    const { account, server, guest, theirs } = await keptGuest(false);
+    expect(account.getState()).toMatchObject({ kind: 'guest', userId: guest });
+    expect(await account.deleteKeptGuest(guest, theirs)).toBe('not_called');
+    expect(server.count(DELETE_ACCOUNT)).toBe(0);
+  });
+
+  it('keeps nothing for an email account, and nothing once forgotten', async () => {
+    const { account, server, guest, theirs } = await keptGuest();
+    account.forgetGuestKey();
+    expect(await account.deleteKeptGuest(guest, theirs)).toBe('not_called');
+    expect(await account.keepGuestKey()).toBe(false);
+    expect(await account.deleteKeptGuest(theirs, guest)).toBe('not_called');
+    expect(server.count(DELETE_ACCOUNT)).toBe(0);
+  });
+
+  it('a refused or lost answer is a failure, and the guest is not tried again', async () => {
+    const { account, server, guest, theirs } = await keptGuest();
+    server.expireAccessTokens();
+    expect(await account.deleteKeptGuest(guest, theirs)).toBe('failed');
+    expect(await account.deleteKeptGuest(guest, theirs)).toBe('not_called');
+    expect(server.count(DELETE_ACCOUNT)).toBe(1);
+
+    const other = await keptGuest();
+    other.server.setOffline(true);
+    expect(await other.account.deleteKeptGuest(other.guest, other.theirs)).toBe('failed');
+    other.server.setOffline(false);
+
+    const third = await keptGuest();
+    third.server.override(DELETE_ACCOUNT, { status: 200, body: { deleted: false } });
+    expect(await third.account.deleteKeptGuest(third.guest, third.theirs)).toBe('failed');
+    expect(third.server.count(DELETE_ACCOUNT)).toBe(1);
+  });
+});
+
 describe('signing out (PROMPT 022)', () => {
   const signedIn = async (setup: ReturnType<typeof setUp>) => {
     setup.server.addAccount('dana@example.com');

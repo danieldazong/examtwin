@@ -112,6 +112,10 @@ const VERSION_0006 = 7; // migrations 0000 to 0006
 const VERSION_0007 = 8; // migrations 0000 to 0007
 const VERSION_0008 = 9; // migrations 0000 to 0008
 const VERSION_0010 = 11; // migrations 0000 to 0010
+const VERSION_0011 = 12; // migrations 0000 to 0011
+/** The columns migration 0012 adds to sync_account (PROMPT 024.1, D81), as SQLite writes them. */
+const ADDED_MERGE =
+  /, [`"]?merge_into[`"]? text, [`"]?merge_cards[`"]? text, [`"]?profile_from_account[`"]? integer(?=,|\))/;
 /** The columns migration 0007 adds to outbox (PROMPT 021.1), as SQLite writes them. */
 const ADDED_ROUNDS =
   /, [`"]?failed_rounds[`"]? integer DEFAULT 0 NOT NULL, [`"]?failed_version[`"]? text(?=,)/;
@@ -751,6 +755,10 @@ describe('migration data safety: 0007 to latest with real data (PROMPT 022)', ()
       'owner_is_guest',
       // Migration 0011 (PROMPT 023.2, D78).
       'project',
+      // Migration 0012 (PROMPT 024.1, D81).
+      'merge_into',
+      'merge_cards',
+      'profile_from_account',
     ]);
     expect(columnsOf(raw, 'sync_downloads')).toEqual(['table_name', 'cursor', 'rows', 'skipped']);
     for (const table of DOWNLOAD_TABLES) {
@@ -770,7 +778,7 @@ describe('migration data safety: 0007 to latest with real data (PROMPT 022)', ()
 });
 
 describe('migration data safety: 0008 to latest with real data (PROMPT 023 and 023.1)', () => {
-  it('adds only empty columns to sync_account (0009: two, 0010: one, 0011: one), and changes nothing else', async () => {
+  it('adds only empty columns to sync_account (0009: two, 0010: one, 0011: one, 0012: three), and changes nothing else', async () => {
     const { db, raw } = await phoneOnVersion(VERSION_0008);
     raw.run(
       `INSERT INTO sync_account (id, user_id, last_full_at, last_incremental_at, skipped_version)
@@ -790,7 +798,7 @@ describe('migration data safety: 0008 to latest with real data (PROMPT 023 and 0
     const after = structure(raw);
     expect(Object.keys(after)).toEqual(Object.keys(beforeStructure));
     const added =
-      /, [`"]?outbox_cleaned_at[`"]? integer, [`"]?deletion_requested_at[`"]? integer, [`"]?owner_is_guest[`"]? integer, [`"]?project[`"]? text(?=,|\))/;
+      /, [`"]?outbox_cleaned_at[`"]? integer, [`"]?deletion_requested_at[`"]? integer, [`"]?owner_is_guest[`"]? integer, [`"]?project[`"]? text, [`"]?merge_into[`"]? text, [`"]?merge_cards[`"]? text, [`"]?profile_from_account[`"]? integer(?=,|\))/;
     for (const [name, was] of Object.entries(beforeStructure)) {
       const text = String(after[name]?.sql);
       const sql = name === 'sync_account' ? text.replace(added, '') : after[name]?.sql;
@@ -799,7 +807,7 @@ describe('migration data safety: 0008 to latest with real data (PROMPT 023 and 0
     expect(
       rows(
         raw,
-        'SELECT user_id, outbox_cleaned_at, deletion_requested_at, owner_is_guest, project FROM sync_account',
+        'SELECT user_id, outbox_cleaned_at, deletion_requested_at, owner_is_guest, project, merge_into, merge_cards, profile_from_account FROM sync_account',
       ),
     ).toEqual([
       {
@@ -810,6 +818,10 @@ describe('migration data safety: 0008 to latest with real data (PROMPT 023 and 0
         owner_is_guest: null,
         // Unknown until the configured project answers for this user; unknown never clears (D78).
         project: null,
+        // No guest progress is being added to an account (D81).
+        merge_into: null,
+        merge_cards: null,
+        profile_from_account: null,
       },
     ]);
     expect(rows(raw, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
@@ -835,12 +847,52 @@ describe('migration data safety: 0010 to latest with real data (PROMPT 023.2)', 
     expect(Object.keys(after)).toEqual(Object.keys(beforeStructure));
     const added = /, [`"]?project[`"]? text(?=,|\))/;
     for (const [name, was] of Object.entries(beforeStructure)) {
-      const text = String(after[name]?.sql);
+      const text = String(after[name]?.sql).replace(ADDED_MERGE, '');
       const sql = name === 'sync_account' ? text.replace(added, '') : after[name]?.sql;
       expect({ name, ...after[name], sql }).toEqual({ name, ...was });
     }
     expect(rows(raw, 'SELECT user_id, project FROM sync_account')).toEqual([
       { user_id: '11111111-1111-4111-8111-111111111111', project: null },
+    ]);
+    expect(rows(raw, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+  });
+});
+
+describe('migration data safety: 0011 to latest with real data (PROMPT 024.1)', () => {
+  it('adds only the three empty merge columns to sync_account (D81), and changes nothing else', async () => {
+    const { db, raw } = await phoneOnVersion(VERSION_0011);
+    expect(columnsOf(raw, 'sync_account')).not.toContain('merge_into');
+    raw.run(
+      `INSERT INTO sync_account (id, user_id, last_full_at, owner_is_guest, project)
+       VALUES (1, '11111111-1111-4111-8111-111111111111', ${NOW}, 1, 'backend.test')`,
+    );
+    const oldColumns = Object.fromEntries(tables(raw).map((t) => [t, columnsOf(raw, t)]));
+    const before = contents(raw, oldColumns);
+    const beforeStructure = structure(raw);
+
+    await applyMigrations(db, bundledMigrations);
+
+    expect(contents(raw, oldColumns)).toEqual(before);
+    const after = structure(raw);
+    expect(Object.keys(after)).toEqual(Object.keys(beforeStructure));
+    for (const [name, was] of Object.entries(beforeStructure)) {
+      const text = String(after[name]?.sql);
+      const sql = name === 'sync_account' ? text.replace(ADDED_MERGE, '') : after[name]?.sql;
+      expect({ name, ...after[name], sql }).toEqual({ name, ...was });
+    }
+    expect(
+      rows(
+        raw,
+        'SELECT user_id, owner_is_guest, merge_into, merge_cards, profile_from_account FROM sync_account',
+      ),
+    ).toEqual([
+      {
+        user_id: '11111111-1111-4111-8111-111111111111',
+        owner_is_guest: 1,
+        merge_into: null,
+        merge_cards: null,
+        profile_from_account: null,
+      },
     ]);
     expect(rows(raw, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
   });

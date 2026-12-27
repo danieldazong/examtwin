@@ -1,13 +1,27 @@
 # Development status
 
 - Current milestone: M6 Backend and accounts (PROMPT 019 to 024). PROMPT 024 (keeping guest progress when
-  signing in, and Report a problem) is on `prompt-024-guest-merge`, from main at 5258f2c. Part 1: these
-  records, then a design for review. No app code yet. Not merged.
+  signing in, and Report a problem) is on `prompt-024-guest-merge`, from main at 5258f2c. Part 1 (d1d1168):
+  records and a design for review. Not merged.
+- PROMPT 024.1 (D81: add guest progress to an account), on `prompt-024-guest-merge` from d1d1168. Not merged.
+  - Design decisions (owner): items 1 to 6, 9 and 15 as recommended; 7 and 10 with changes A and B; 8 is an
+    M10 item (automated, tested clean-up; no manual clean-up); 11 to 14 are decided with PROMPT 024.2 (Report a
+    problem).
+  - What it does: a guest who signs in to an existing account is asked, after the code, "Add this phone's
+    progress to your account?". Add my progress sends the guest's rows to the account under new ids, drops a
+    guest card the account already has (moving its reviews), keeps the account's exam choice, and continues a
+    running simulation in the account. Don't add it replaces, as before. Then the old guest is deleted with its
+    own token, after the server has every merged row (A, B). App migration 0012 (three empty columns in
+    `sync_account`). No server change, no new package; nothing was run against examtwin-dev.
+  - Choices made without a design are marked "(detail)" in D81. Not checked on a phone yet: the steps are in
+    TESTING.md (M6 phone check).
+- CI run #72 on main (5258f2c) was green on 2026-12-27, seen by the reviewer. `prompt-023-3-offline-sync` was
+  deleted locally (`git branch -d`) and on origin on 2026-12-27; it had no commit that is not in main.
 - PROMPT 023.3, 023.4 and 023.5 were merged to `main` by fast-forward at 5258f2c on 2026-12-27, on the line
   "APPROVED TO MERGE 5258f2c". The reviewer saw the screenshot of CI run #71 on 5258f2c: all five jobs green.
   - `npm run check` on main before the push: exit 0, 2,083 tests in 115 suites
     (`.logs/check-main-5258f2c.log`).
-  - `prompt-023-3-offline-sync` is kept until CI on main is confirmed green.
+  - `prompt-023-3-offline-sync` was kept until CI on main was confirmed green (run #72), then deleted.
 - Owner results of 2026-12-27 (M6 phone check, TESTING.md):
   - PROMPT 023 passed: Delete account, also offline; no code for an email already in use (as the owner
     stated); Delete my data, with the server rows and the user gone. Verify JWT accepted a real sign-in, so it

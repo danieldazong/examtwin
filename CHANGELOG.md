@@ -8,6 +8,12 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Added (PROMPT 024.1)
+
+- Signing in to an existing account as a guest asks "Add this phone's progress to your account?". "Add my
+  progress" keeps the account's progress and adds the guest's, without duplicates; "Don't add it" replaces it,
+  as before. The old guest account is then deleted from the server. App database migration 0012.
+
 ### Changed (PROMPT 023.5)
 
 - CI: the dependency audit is its own job, "Dependency audit" (five jobs now). Two domutils advisories in

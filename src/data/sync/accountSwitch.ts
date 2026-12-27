@@ -1,5 +1,6 @@
 import type { AccountService, EmailStepResult } from '../backend/accountService';
 import type { LocalProgress } from '../repositories/userDataRepository';
+import { readAccountCards } from './accountCards';
 import type { DownloadStore } from './downloadStore';
 import type { RestoreResult, SyncService } from './syncService';
 
@@ -29,9 +30,13 @@ export type DeletionOutcome = 'deleted' | 'requested' | 'not_requested';
  * D79: different_account: the code is right, but it belongs to another user than the one this phone's
  * progress belongs to. Nothing has changed: the caller asks the user, then calls confirmReplace or
  * cancelReplace.
+ * D81: guest_progress: the same, when this phone's progress is a guest's. The caller asks whether to add
+ * it to the account (addGuestProgress), not to (confirmReplace), or cancels (cancelReplace).
  */
 export type SignInResult =
-  EmailStepResult | { readonly ok: false; readonly code: 'different_account' };
+  | EmailStepResult
+  | { readonly ok: false; readonly code: 'different_account' }
+  | { readonly ok: false; readonly code: 'guest_progress' };
 
 export interface AccountSwitch {
   /** The progress on this phone, for the warning before it is replaced. */
@@ -51,6 +56,18 @@ export interface AccountSwitch {
   confirmReplace(): Promise<EmailStepResult>;
   /** D79: after different_account, the user said no: only the new session ends. */
   cancelReplace(): Promise<void>;
+  /**
+   * D81: true when this phone's progress is a guest's: the question comes after the code is checked,
+   * as guest_progress, instead of the warning before it.
+   */
+  asksAfterCode(): boolean;
+  /**
+   * D81: after guest_progress, the user chose "Add my progress": signs in and moves this phone's guest
+   * progress to the account. When this fails nothing has changed and the question is still open.
+   */
+  addGuestProgress(): Promise<EmailStepResult>;
+  /** D81: what the last addGuestProgress added, as this phone counts it; null when there was none. */
+  added(): LocalProgress | null;
   /** Downloads the account's progress. It may be called again after a failure. */
   restore(onRows: (rows: number) => void): Promise<RestoreResult>;
   /**
@@ -88,6 +105,10 @@ export interface AccountSwitchDeps {
     | 'checkSignInCode'
     | 'adoptSignIn'
     | 'dropSignIn'
+    | 'checkedPort'
+    | 'keepGuestKey'
+    | 'forgetGuestKey'
+    | 'deleteKeptGuest'
     | 'signOut'
     | 'requestDeletion'
     | 'deleteAccount'
@@ -120,6 +141,58 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
   /** D79: the user agreed and the session is being adopted. `saidNo`: the user left meanwhile. */
   let adopting = false;
   let saidNo = false;
+  /** D81: the guest this phone's progress belongs to and the account of the code, while asking. */
+  let offer: { readonly guestId: string; readonly accountId: string } | null = null;
+  let lastAdded: LocalProgress | null = null;
+  /** D81: stops waiting for the server to confirm the merged rows. */
+  let stopWaiting = () => undefined as void;
+
+  /** D81: a guest's progress that can be counted: rows, not only waiting changes. */
+  function guestProgress(guestId: string | null): boolean {
+    try {
+      if (guestId === null || account.getState().kind !== 'guest') return false;
+      if (!downloads.holdsGuest(guestId)) return false;
+      const { simulations, answers, reviews, cards } = downloads.progress();
+      return simulations + answers + reviews + cards > 0;
+    } catch {
+      return false;
+    }
+  }
+
+  /** D81: true while this account is the one signed in. */
+  function signedInAs(accountId: string): boolean {
+    const state = account.getState();
+    return state.kind === 'email' && state.userId === accountId;
+  }
+
+  /**
+   * D81 (A): the old guest is deleted only once the server has confirmed every merged row. If one is
+   * refused, the app closes or the deletion fails, the guest stays for the cleanup (M10).
+   */
+  function deleteGuestWhenSent(guestId: string, accountId: string, events: readonly string[]) {
+    stopWaiting();
+    let done = false;
+    const check = () => {
+      if (done) return;
+      let state: ReturnType<DownloadStore['eventsState']>;
+      try {
+        state = signedInAs(accountId) ? downloads.eventsState(events) : 'failed';
+      } catch {
+        return;
+      }
+      if (state === 'waiting') return;
+      done = true;
+      stopWaiting();
+      if (state === 'sent') void account.deleteKeptGuest(guestId, accountId);
+      else account.forgetGuestKey();
+    };
+    const unsubscribe = sync.subscribe(check);
+    stopWaiting = () => {
+      unsubscribe();
+      stopWaiting = () => undefined;
+    };
+    check();
+  }
 
   /** True when this phone holds something a replacement would remove. Unknown counts as true. */
   function holdsProgress(): boolean {
@@ -137,7 +210,7 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
    * `answered`: the user agreed to the D79 warning. If this fails, the warning stays open with the
    * session still only in memory, so the user can try again without a new code (the code is used up).
    */
-  async function adopt(replaces: boolean, answered = false): Promise<EmailStepResult> {
+  async function adopt(replaces: boolean | 'merge', answered = false): Promise<EmailStepResult> {
     waiting = false;
     adopting = answered;
     saidNo = false;
@@ -149,17 +222,59 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
       // Nothing was cleared: the phone stays as it was, its session (or none) included.
       if (answered && !saidNo) waiting = true;
       else {
-        await account.dropSignIn();
+        await leave();
         sync.start();
       }
       return adopted.ok ? { ok: false, code: 'unknown' } : adopted;
+    }
+    const guest = offer;
+    offer = null;
+    if (replaces === 'merge') {
+      merged(guest, after);
+      return { ok: true };
     }
     try {
       if (replaces) downloads.startOver(after);
     } catch {
       // The database refused. The sync clears the old data before it does anything else.
+      account.forgetGuestKey();
+      return { ok: true };
     }
+    // D81 "Don't add it": the replacement has finished, so the old guest is not needed any more.
+    if (guest !== null && guest.accountId === after)
+      void account.deleteKeptGuest(guest.guestId, after);
+    else account.forgetGuestKey();
     return { ok: true };
+  }
+
+  /** D81: the account's session is this phone's. Moves the guest's data, then waits to delete it. */
+  function merged(guest: typeof offer, after: string): void {
+    let result: ReturnType<DownloadStore['completeMerge']> = null;
+    try {
+      result = downloads.completeMerge(after, clock());
+    } catch {
+      // The database refused: the mark stays, and the sync's claim moves the data before anything else.
+    }
+    lastAdded = result?.added ?? null;
+    if (result === null || guest === null || guest.accountId !== after) {
+      account.forgetGuestKey();
+      return;
+    }
+    deleteGuestWhenSent(guest.guestId, after, result.events);
+  }
+
+  /** The question is over without a sign-in: the checked session, the mark and the token go. */
+  async function leave(): Promise<void> {
+    if (offer !== null) {
+      offer = null;
+      account.forgetGuestKey();
+      try {
+        downloads.dropMerge();
+      } catch {
+        // A mark of another account is dropped at the next start, under this guest's session.
+      }
+    }
+    await account.dropSignIn();
   }
 
   /** D79: the user said no to another user's code. Only its session ends; the sync goes on. */
@@ -168,7 +283,7 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
     if (adopting) saidNo = true;
     if (!waiting) return;
     waiting = false;
-    await account.dropSignIn();
+    await leave();
     sync.start();
   }
 
@@ -224,6 +339,7 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
 
     async signIn(email, code, agreed = false) {
       if (waiting) await cancel();
+      lastAdded = null;
       const before = holder();
       sync.stop();
       try {
@@ -242,6 +358,11 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
       const replaces = checked.userId !== before;
       if (replaces && !agreed && holdsProgress()) {
         waiting = true;
+        // D81: a guest's progress may be added to the account. Its token is kept to delete it later.
+        if (before !== null && guestProgress(before) && (await account.keepGuestKey())) {
+          offer = { guestId: before, accountId: checked.userId };
+          return { ok: false, code: 'guest_progress' };
+        }
         return { ok: false, code: 'different_account' };
       }
       return adopt(replaces);
@@ -253,6 +374,29 @@ export function createAccountSwitch(deps: AccountSwitchDeps): AccountSwitch {
     },
 
     cancelReplace: () => cancel(),
+
+    asksAfterCode: () => guestProgress(holder()),
+
+    async addGuestProgress() {
+      const guest = offer;
+      if (!waiting || guest === null) return { ok: false, code: 'unknown' };
+      const port = account.checkedPort();
+      if (port === null || port.userId !== guest.accountId) return { ok: false, code: 'unknown' };
+      // C: every card of the account, before anything changes.
+      const cards = await readAccountCards(port);
+      if (!waiting || offer !== guest) return { ok: false, code: 'unknown' };
+      if (cards === null) return { ok: false, code: 'offline' };
+      try {
+        if (!downloads.markMerge(guest.guestId, guest.accountId, cards)) {
+          return { ok: false, code: 'unknown' };
+        }
+      } catch {
+        return { ok: false, code: 'unknown' };
+      }
+      return adopt('merge', true);
+    },
+
+    added: () => lastAdded,
 
     restore: (onRows) => sync.restore(onRows),
 

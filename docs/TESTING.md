@@ -1124,6 +1124,41 @@ which tests it would run.
 - The bundles of D80 were checked with `npx expo export --platform ios --platform android --source-maps` into a
   folder outside the project, then deleted.
 
+### Adding a guest's progress to an account (PROMPT 024.1, D81)
+
+| File                                    | Covers                                                                                                                                |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/data/guestMerge.test.ts`          | Add my progress: every row once under new ids, the twin card dropped and its review moved, the account's exam wins, the guest deleted |
+|                                         | The guest's exam only when the account has none; (C) cards over two pages; offline at the card read; Cancel                           |
+|                                         | Don't add it: replaced, then the guest deleted; not deleted when the replacement failed                                               |
+|                                         | (A) rows waiting through the download, the guest kept until they are sent; a row failed for good; an expired token; signed out        |
+|                                         | The phone closed after the question, after the mark, after the session changed, after the merge, during the upload                    |
+|                                         | Guest-only: an email account's data, a guest whose deletion is under way, a mark for another account                                  |
+|                                         | (D) both answered today's Question of the Day: both kept and sent once, today shows the first, nothing more is sent                   |
+| `test/backend/accountService.test.ts`   | The checked port reads as the checked user only; (B) the guest's own token, the session and phone unchanged; every refusal            |
+| `test/backend/tokenSubject.test.ts`     | The user id of a token, and null for anything that is not one                                                                         |
+| `test/app/signIn.test.tsx`              | The approved words, no warning before the code for a guest, all three buttons, "Added from this phone", zero counts left out          |
+| `test/data/migrationDataSafety.test.ts` | 0011 to latest: only the three empty columns of migration 0012; the older upgrade tests list them too                                 |
+
+- Changed tests, because the approved design changes the behaviour (decision 2): the three screen tests of the
+  D70 warning before the code, for a guest, now test the question after the code (`signIn.test.tsx`). The
+  D79 test of a guest who did not agree now expects `guest_progress` instead of `different_account`; every
+  other check in it is the same. The D70 warning for email owners (`accountEnded.test.tsx`) is unchanged.
+- The migration tests that list every column or migration tag now include 0012; nothing was taken out.
+- The fake server's `delete-account` refuses an expired access token, as the gateway does (`verify_jwt`).
+- Mutation checks (2026-12-27), each with the tests that must catch it:
+  - the merge mark not used by `claim` (`if (false)`): 1 failed, the phone closed after the session changed.
+  - the guest-only rule taken out of the merge (`mergesInto`): 1 failed, an email account's data.
+  - the guest-only rule taken out of `markMerge`: 1 failed, the same test.
+  - the guest-only check taken out of the question (`accountSwitch`): at first no test failed; a test was
+    added (a guest whose deletion is under way), and then 1 failed.
+  - the token check of B without "differs from the account": 1 failed, "never asks when the token is the
+    account's".
+  - the wait of A taken out: 4 failed, the deletion came before the rows were sent.
+  - Logs: `.logs/mutation-0241-*.log`; the survivor's first run is `-guest-only-offer-SURVIVED.log`.
+- Jest note: the `.sql` migrations are inlined by Babel, and Jest caches that by the importing file. After
+  generating a migration twice under one name, run `npx jest --clearCache`. CI starts with no cache.
+
 ### Live check of a deleted user (PROMPT 023.2, the owner runs it)
 
 What the real sign-in server says about a deleted user. Only against examtwin-dev. From the ExamTwin folder:
@@ -1184,8 +1219,8 @@ One check closes M6. Each prompt of the milestone adds its steps here.
   5. Answer one practice question, so that this guest has progress.
   6. Settings > Account > Sign in to an existing account. Enter the same email. It says "If this email has
      an account, we've sent a code."
-  7. Enter the code. The warning shows "0 simulations, 1 answer, 0 flashcard reviews". Tap Sign in and
-     replace.
+  7. Enter the code. Since PROMPT 024.1 (D81) the question "Add this phone's progress to your account?"
+     shows, with "1 answer". Tap Don't add it.
   8. It ends with "Restored:" and the numbers of step 1. Tap Continue.
   9. Home shows the exam and its date. Progress, the finished simulation with its results, and My cards are as
      in step 1. The answer of step 5 is gone.
@@ -1242,6 +1277,30 @@ One check closes M6. Each prompt of the milestone adds its steps here.
   5. Sign in again with a new code. At the warning, turn on airplane mode and tap Sign in and replace: it says
      there is no connection and the warning stays. Turn airplane mode off and tap it again: the restore runs and
      Progress shows the new account's progress (none). In the dashboard, the new user has no answer rows.
+
+- [ ] PROMPT 024.1 (D81): add a guest's progress to an account. One phone; examtwin-dev only; use the owner's
+      own email (the test sender reaches no other address). No server change is needed: `delete-account` is
+      already deployed. Start Metro with `npx expo start --clear` (the app gets migration 0012).
+  1. Sign in to the email account from PROMPT 022 (or make one with Save your progress with email). Answer one
+     practice question, add that question to My cards, and rate it once in My cards. Choose an exam date.
+     Wait for "Backed up just now". Sign out: the app opens as a new guest.
+  2. As the guest: choose another exam, answer two practice questions (one of them the same question as in
+     step 1 if it comes up), add one of them to My cards and rate it. Start a simulation, answer one
+     question and leave it running. Supabase > Authentication > Users: note the new anonymous user.
+  3. Settings > Account > Sign in to an existing account, with the email of step 1. No warning shows before
+     the code. Enter the code.
+  4. "Add this phone's progress to your account?" shows the guest's counts (no zero counts), "Your simulation
+     in progress will continue in your account." and "If you don't add it, this phone's guest progress will
+     be deleted." Tap Cancel: Settings still shows the guest, and Progress is as in step 2.
+  5. Sign in again with a new code. Turn on airplane mode and tap Add my progress: it says there is no
+     connection and the question stays. Turn airplane mode off and tap Add my progress again.
+  6. It ends with "Restored:" (the account's own) and "Added from this phone:" (the guest's). Tap Continue.
+  7. Home shows the account's exam and date, not the guest's. The running simulation can be resumed and
+     submitted. Progress counts both answers sets. My cards has one card per question.
+  8. Wait for "Backed up just now". Supabase > Table Editor: the account's user has its own rows and the
+     guest's, each once; Authentication > Users: the anonymous user of step 2 is gone.
+  9. Repeat steps 1 to 3 with a new guest and tap Don't add it: Restored shows the account's progress only,
+     the guest's answers are gone from the phone, and after a minute its anonymous user is gone too.
 
 ## "A worker process has failed to exit gracefully" (PROMPT 020)
 

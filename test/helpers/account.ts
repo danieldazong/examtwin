@@ -7,6 +7,7 @@ import type {
   CheckedSignIn,
   DeletionRequest,
   EmailStepResult,
+  GuestDeletion,
   AccountNotice,
   ProfileSeed,
 } from '@/data/backend/accountService';
@@ -83,6 +84,28 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
   const dropSignIn = jest.fn<() => Promise<void>>(async () => {
     checked = null;
   });
+  /** D81: what the checked user's cards are read from; none unless a test gives a port. */
+  const checkedPort = jest.fn<() => ServerPort | null>(() => null);
+  let keptGuest: string | null = null;
+  const keepGuestKey = jest.fn<() => Promise<boolean>>(async () => {
+    keptGuest = state.kind === 'guest' ? state.userId : null;
+    return keptGuest !== null;
+  });
+  const forgetGuestKey = jest.fn<() => void>(() => {
+    keptGuest = null;
+  });
+  /** As the real one: only the kept guest, never the account or the user signed in now. */
+  const deleteKeptGuest = jest.fn<(guestId: string, accountId: string) => Promise<GuestDeletion>>(
+    async (guestId, accountId) => {
+      const kept = keptGuest;
+      keptGuest = null;
+      const current = state.kind === 'guest' || state.kind === 'email' ? state.userId : null;
+      if (kept === null || kept !== guestId || kept === accountId || kept === current) {
+        return 'not_called';
+      }
+      return 'deleted';
+    },
+  );
   const signOut = jest.fn<() => Promise<boolean>>(async () => true);
   const requestDeletion = jest.fn<() => Promise<DeletionRequest>>(async () => 'stored');
   const deleteAccount = jest.fn<() => Promise<boolean>>(async () => true);
@@ -125,6 +148,10 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     checkSignInCode,
     adoptSignIn,
     dropSignIn,
+    checkedPort,
+    keepGuestKey,
+    forgetGuestKey,
+    deleteKeptGuest,
     signOut,
     requestDeletion,
     deleteAccount,
@@ -154,6 +181,10 @@ export function fakeAccount(initial: AccountState = { kind: 'off', reason: 'not_
     checkSignInCode,
     adoptSignIn,
     dropSignIn,
+    checkedPort,
+    keepGuestKey,
+    forgetGuestKey,
+    deleteKeptGuest,
     signOut,
     requestDeletion,
     deleteAccount,
