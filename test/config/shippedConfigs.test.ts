@@ -65,6 +65,55 @@ describe('shipped exam configs', () => {
     expect(ptceExamConfig.minutes).toBe(110);
   });
 
+  /** The short names every screen shows, by outline area (owner, PROMPT 026.1). */
+  const SHORT_NAMES: Record<string, string> = {
+    '1.1': 'Brand and generic names',
+    '1.2': 'Therapeutic duplication',
+    '1.3': 'Interactions',
+    '1.4': 'Doses and dosage forms',
+    '1.5': 'Side effects and allergies',
+    '1.6': 'What medications are used for',
+    '1.7': 'Drug stability',
+    '1.8': 'Drug storage',
+    '2.1': 'Handling and disposal',
+    '2.2': 'Controlled substance prescriptions',
+    '2.3': 'Handling controlled substances',
+    '2.4': 'Restricted programs (REMS)',
+    '2.5': 'FDA recalls',
+    '2.6': 'Drug tracing (DSCSA)',
+    '3.1': 'High-alert and look-alike drugs',
+    '3.2': 'Preventing errors',
+    '3.3': 'When to call the pharmacist',
+    '3.4': 'Reporting errors and events',
+    '3.5': 'Types of prescription errors',
+    '3.6': 'Infection control',
+    '4.1': 'Calculations and sig codes',
+    '4.2': 'Supplies and equipment',
+    '4.3': 'Lot numbers, expiration and NDC',
+    '4.4': 'Returns and expired stock',
+  };
+  const ptceSubtopics = ptceExamConfig.domains.flatMap((d) => d.subtopics);
+
+  it('PTCE: every subtopic has its approved short name, by outline area', () => {
+    expect(Object.fromEntries(ptceSubtopics.map((s) => [s.outlineArea, s.name] as const))).toEqual(
+      SHORT_NAMES,
+    );
+  });
+
+  it('PTCE: no short name is over 40 characters', () => {
+    const tooLong = ptceSubtopics.filter((s) => s.name.length > 40).map((s) => s.name);
+    expect(tooLong).toEqual([]);
+  });
+
+  it('PTCE: every subtopic keeps a longer description for writers and reviewers', () => {
+    for (const s of ptceSubtopics) {
+      expect(s.description?.trim().length ?? 0).toBeGreaterThan(0);
+    }
+    // Where the approved long name was already short, the description repeats it (1.2 and 2.5).
+    const same = ptceSubtopics.filter((s) => s.description === s.name).map((s) => s.outlineArea);
+    expect(same).toEqual(['1.2', '2.5']);
+  });
+
   it("PTCE: every former subtopic id is read as one of its own domain's subtopics", () => {
     const former = ptceExamConfig.domains.flatMap((d) =>
       (d.formerSubtopics ?? []).map((f) => [f.id, d.id, [...f.becameOneOf]] as const),

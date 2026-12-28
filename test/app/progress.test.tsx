@@ -249,6 +249,10 @@ describe('subtopics (3, 2c)', () => {
       expect(screen.getByTestId(`progress-topic-${subtopic.id}`).props.accessibilityLabel).toMatch(
         new RegExp(`^${subtopic.name}: `),
       );
+      // The short name is shown; the long description is for writers only (PROMPT 026.1).
+      if (subtopic.description !== subtopic.name) {
+        expect(screen.queryByText(subtopic.description!)).toBeNull();
+      }
     }
     await fireEvent.press(screen.getByTestId('progress-topics-back'));
     await waitFor(() => expect(app.getPathname()).toBe('/progress'));

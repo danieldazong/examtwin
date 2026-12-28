@@ -2,6 +2,7 @@ import { describe, expect, it, jest } from '@jest/globals';
 import { ptceExamConfig } from '@exams/ptce/exam.config';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
+import { StyleSheet } from 'react-native';
 
 import type { Question } from '@/config/schemas/question';
 import { createAppData } from '@/data/appData';
@@ -129,6 +130,11 @@ describe('Practice tab (2a)', () => {
     const domain = ptceExamConfig.domains.find((d) => d.id === 'medications')!;
     for (const topic of domain.subtopics) {
       expect(screen.getByTestId(`practice-topic-subtopic-${topic.id}`)).toBeTruthy();
+      // The short name is shown; the long description is for writers only (PROMPT 026.1).
+      expect(screen.getByText(topic.name)).toBeTruthy();
+      if (topic.description !== topic.name) {
+        expect(screen.queryByText(topic.description!)).toBeNull();
+      }
     }
     // A subtopic set holds only that subtopic's questions.
     const topic = domain.subtopics.find((t) =>
@@ -439,6 +445,23 @@ describe('entry points (step 5)', () => {
     await act(() => router.push(`/results/${id}`));
     expect(await screen.findByTestId('results-content')).toBeTruthy();
     expect(screen.queryByTestId('results-retake-wrong')).toBeNull();
+  });
+});
+
+describe('the "Practice by Domain" heading (PROMPT 026.1)', () => {
+  it('lets its two labels wrap instead of overlapping on a narrow screen with large text', async () => {
+    await openApp('/practice');
+    const row = StyleSheet.flatten(
+      (await screen.findByTestId('practice-domains-heading')).props.style,
+    );
+    expect(row).toMatchObject({ flexDirection: 'row', flexWrap: 'wrap' });
+    for (const id of ['practice-domains-title', 'practice-accuracy-title']) {
+      expect(StyleSheet.flatten(screen.getByTestId(id).props.style)).toMatchObject({
+        flexShrink: 1,
+      });
+    }
+    expect(screen.getByTestId('practice-domains-title').props.children).toBe(p.domainsTitle);
+    expect(screen.getByTestId('practice-accuracy-title').props.children).toBe(p.accuracyTitle);
   });
 });
 

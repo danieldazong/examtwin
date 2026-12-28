@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import type { ReactElement } from 'react';
 import { AccessibilityInfo } from 'react-native';
 
+import devForm from '@exams/ptce/dev/dev-form-1.json';
 import { ptceExamConfig } from '@exams/ptce/exam.config';
 import type { OptionButtonProps } from '@/components/OptionButton';
 import { appStrings } from '@/strings';
@@ -126,6 +127,81 @@ describe('answering (2c, 4a)', () => {
       expect(screen.queryByTestId(`exam-option-${i}-incorrect-icon`, HIDDEN)).toBeNull();
     }
     expect(screen.queryByText(/correct|explanation|unscored/i)).toBeNull();
+  });
+});
+
+describe('unscored questions are not identified (PTCB guidebook, PROMPT 026.1)', () => {
+  /**
+   * Every testID and every text of the exam screen, with numbers blanked so positions compare equal.
+   * Only the exam screen: the Exam Intro under it states the general rule, which names no question.
+   */
+  function visible(): { ids: string[]; words: string[] } {
+    const ids: string[] = [];
+    const words: string[] = [];
+    const walk = (node: unknown): void => {
+      if (node === null || node === undefined) return;
+      if (typeof node === 'string') {
+        words.push(node);
+        return;
+      }
+      if (Array.isArray(node)) {
+        node.forEach(walk);
+        return;
+      }
+      const el = node as { props?: Record<string, unknown>; children?: unknown; type?: unknown };
+      const props = el.props ?? {};
+      if (typeof props.testID === 'string') ids.push(props.testID.replace(/[0-9]+/g, '#'));
+      for (const key of ['accessibilityLabel', 'accessibilityHint']) {
+        if (typeof props[key] === 'string') words.push(props[key]);
+      }
+      walk(el.children);
+    };
+    const root = screen.getByTestId('exam-screen');
+    const toTree = (n: typeof root): unknown => ({
+      props: n.props,
+      children: n.children.map((c) => (typeof c === 'string' ? c : toTree(c))),
+    });
+    walk(toTree(root));
+    return { ids: ids.sort(), words };
+  }
+  // In PTCE-DEV-1, position 10 is unscored and position 9 is scored.
+  const PRETEST = 10;
+  const SCORED = 9;
+  const isPretest = (position: number) =>
+    devForm.items.find((item) => item.position === position)!.isPretest;
+
+  it('uses one unscored and one scored position of the development form', () => {
+    expect([isPretest(PRETEST), isPretest(SCORED)]).toEqual([true, false]);
+  });
+  const TELLS = /pretest|unscored|not scored|not counted|experimental/i;
+
+  it('a pretest question looks like a scored one: same parts, no word that tells', async () => {
+    await startExam();
+    const seen: Record<number, string[]> = {};
+    for (const position of [SCORED, PRETEST]) {
+      await fireEvent.press(screen.getByTestId('exam-review'));
+      await fireEvent.press(screen.getByTestId(`grid-cell-${position}`));
+      expect(questionOf()).toBe(e.questionOf(position, 90));
+      const { ids, words } = visible();
+      expect(ids).toEqual(expect.arrayContaining(['exam-stem', 'exam-option-#', 'exam-flag']));
+      expect(words.filter((w) => TELLS.test(w))).toEqual([]);
+      seen[position] = ids;
+    }
+    expect(seen[PRETEST]).toEqual(seen[SCORED]);
+  });
+
+  it('the review grid shows pretest and scored cells the same way', async () => {
+    await startExam();
+    await fireEvent.press(screen.getByTestId('exam-review'));
+    const label = (position: number) =>
+      String(screen.getByTestId(`grid-cell-${position}`).props.accessibilityLabel).replace(
+        /[0-9]+/g,
+        '#',
+      );
+    expect(label(PRETEST)).toBe(label(SCORED));
+    const grid = visible();
+    expect(grid.ids).toContain('grid-cell-#');
+    expect(grid.words.filter((w) => TELLS.test(w))).toEqual([]);
   });
 });
 

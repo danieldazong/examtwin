@@ -353,13 +353,33 @@ export function PracticeHomeView({
         </Card>
       )}
       <View style={{ gap: theme.spacing.sm }}>
+        {/* The two labels wrap instead of overlapping on a narrow screen with large text (PROMPT 026.1). */}
         <View
-          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
+          testID="practice-domains-heading"
+          style={{
+            flexDirection: 'row',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            columnGap: theme.spacing.md,
+            rowGap: theme.spacing.xs,
+          }}
         >
-          <Text variant="titleMd" color="primary" accessibilityRole="header">
+          <Text
+            variant="titleMd"
+            color="primary"
+            accessibilityRole="header"
+            style={{ flexShrink: 1 }}
+            testID="practice-domains-title"
+          >
             {p.domainsTitle}
           </Text>
-          <Text variant="labelSm" color="onSurfaceVariant">
+          <Text
+            variant="labelSm"
+            color="onSurfaceVariant"
+            style={{ flexShrink: 1 }}
+            testID="practice-accuracy-title"
+          >
             {p.accuracyTitle}
           </Text>
         </View>

@@ -5,11 +5,14 @@
  * the four domains and their weights (35%, 18.75%, 23.75%, 22.5% of 80 scored questions), 90
  * questions with 80 scored, 110 minutes, and the 24 knowledge areas. Each subtopic is one area,
  * named in our own words (owner approved, 2026-12-28) and stored with its area number.
+ * name: the short name every screen shows (at most 40 characters, PROMPT 026.1). description: the
+ * longer wording of the area, for question writers and reviewers; never shown in the app.
  *
  * Domains stay in the app's order (not the outline's), which the screens already use.
  * formerSubtopics: the subtopic ids used before PROMPT 026, so data saved with them is still read.
- * Not checked against PTCB: see D14 (the calculator, options per question, pretest handling, the
- * readiness bands and simulation counts are the app's own).
+ * PTCB's guidebook (checked 2026-12-28, D14): four answers per question; unscored questions are not
+ * identified and are spread through the exam. Not checked against PTCB: see D14 (the calculator, the
+ * readiness bands, simulation counts and navigation are the app's own).
  */
 import type { ExamConfig } from '@/config/schemas/examConfig';
 
@@ -41,30 +44,50 @@ export const ptceExamConfig = {
       subtopics: [
         {
           id: 'brand-generic',
-          name: 'Brand and generic names and drug classes',
+          name: 'Brand and generic names',
+          description: 'Brand and generic names and drug classes',
           outlineArea: '1.1',
         },
-        { id: 'duplication', name: 'Therapeutic duplication', outlineArea: '1.2' },
-        { id: 'interactions', name: 'Interactions and contraindications', outlineArea: '1.3' },
+        {
+          id: 'duplication',
+          name: 'Therapeutic duplication',
+          description: 'Therapeutic duplication',
+          outlineArea: '1.2',
+        },
+        {
+          id: 'interactions',
+          name: 'Interactions',
+          description: 'Interactions and contraindications',
+          outlineArea: '1.3',
+        },
         {
           id: 'doses-forms',
-          name: 'Strengths, doses, dosage forms, routes and length of therapy',
+          name: 'Doses and dosage forms',
+          description: 'Strengths, doses, dosage forms, routes and length of therapy',
           outlineArea: '1.4',
         },
         {
           id: 'side-effects',
-          name: 'Side effects, adverse effects and allergies',
+          name: 'Side effects and allergies',
+          description: 'Side effects, adverse effects and allergies',
           outlineArea: '1.5',
         },
-        { id: 'indications', name: 'What each medication is used for', outlineArea: '1.6' },
+        {
+          id: 'indications',
+          name: 'What medications are used for',
+          description: 'What each medication is used for',
+          outlineArea: '1.6',
+        },
         {
           id: 'stability',
-          name: 'Stability: suspensions, insulins, reconstituted drugs, vaccines',
+          name: 'Drug stability',
+          description: 'Stability: suspensions, insulins, reconstituted drugs, vaccines',
           outlineArea: '1.7',
         },
         {
           id: 'storage',
-          name: 'Storage: temperature, light, restricted access',
+          name: 'Drug storage',
+          description: 'Storage: temperature, light, restricted access',
           outlineArea: '1.8',
         },
       ],
@@ -88,30 +111,41 @@ export const ptceExamConfig = {
       subtopics: [
         {
           id: 'high-alert-lasa',
-          name: 'High-alert and look-alike/sound-alike drugs',
+          name: 'High-alert and look-alike drugs',
+          description: 'High-alert and look-alike/sound-alike drugs',
           outlineArea: '3.1',
         },
         {
           id: 'error-prevention',
-          name: 'Preventing errors: Tall Man, zeros, bar codes, abbreviations',
+          name: 'Preventing errors',
+          description: 'Preventing errors: Tall Man, zeros, bar codes, abbreviations',
           outlineArea: '3.2',
         },
         {
           id: 'pharmacist-referral',
-          name: 'When the pharmacist must step in: DUR, adverse events, OTC advice, adherence',
+          name: 'When to call the pharmacist',
+          description:
+            'When the pharmacist must step in: DUR, adverse events, OTC advice, adherence',
           outlineArea: '3.3',
         },
         {
           id: 'event-reporting',
-          name: 'Reporting errors and events: MedWatch, VAERS, root-cause analysis',
+          name: 'Reporting errors and events',
+          description: 'Reporting errors and events: MedWatch, VAERS, root-cause analysis',
           outlineArea: '3.4',
         },
         {
           id: 'rx-error-types',
-          name: 'Kinds of prescription errors: dose, quantity, patient, drug, route',
+          name: 'Types of prescription errors',
+          description: 'Kinds of prescription errors: dose, quantity, patient, drug, route',
           outlineArea: '3.5',
         },
-        { id: 'infection-control', name: 'Infection prevention and cleaning', outlineArea: '3.6' },
+        {
+          id: 'infection-control',
+          name: 'Infection control',
+          description: 'Infection prevention and cleaning',
+          outlineArea: '3.6',
+        },
       ],
     },
     {
@@ -121,22 +155,26 @@ export const ptceExamConfig = {
       subtopics: [
         {
           id: 'calculations',
-          name: 'Calculations, conversions, sig codes, abbreviations and days supply',
+          name: 'Calculations and sig codes',
+          description: 'Calculations, conversions, sig codes, abbreviations and days supply',
           outlineArea: '4.1',
         },
         {
           id: 'admin-supplies',
-          name: 'Equipment and supplies for giving medications',
+          name: 'Supplies and equipment',
+          description: 'Equipment and supplies for giving medications',
           outlineArea: '4.2',
         },
         {
           id: 'lot-exp-ndc',
-          name: 'Lot numbers, expiration dates and NDC numbers',
+          name: 'Lot numbers, expiration and NDC',
+          description: 'Lot numbers, expiration dates and NDC numbers',
           outlineArea: '4.3',
         },
         {
           id: 'returns',
-          name: 'Returning dispensable, non-dispensable and expired stock',
+          name: 'Returns and expired stock',
+          description: 'Returning dispensable, non-dispensable and expired stock',
           outlineArea: '4.4',
         },
       ],
@@ -155,26 +193,36 @@ export const ptceExamConfig = {
       subtopics: [
         {
           id: 'hazardous-waste',
-          name: 'Storing, handling and disposing of hazardous and other waste',
+          name: 'Handling and disposal',
+          description: 'Storing, handling and disposing of hazardous and other waste',
           outlineArea: '2.1',
         },
         {
           id: 'cs-prescriptions',
-          name: 'Controlled substance prescriptions and DEA schedules',
+          name: 'Controlled substance prescriptions',
+          description: 'Controlled substance prescriptions and DEA schedules',
           outlineArea: '2.2',
         },
         {
           id: 'cs-handling',
-          name: 'Ordering, receiving, storing, dispensing, returning and destroying controlled substances, and their loss or theft',
+          name: 'Handling controlled substances',
+          description:
+            'Ordering, receiving, storing, dispensing, returning and destroying controlled substances, and their loss or theft',
           outlineArea: '2.3',
         },
         {
           id: 'restricted-programs',
-          name: 'Restricted programs: REMS, pseudoephedrine',
+          name: 'Restricted programs (REMS)',
+          description: 'Restricted programs: REMS, pseudoephedrine',
           outlineArea: '2.4',
         },
-        { id: 'recalls', name: 'FDA recalls', outlineArea: '2.5' },
-        { id: 'dscsa', name: 'DSCSA: serial numbers, tracing, quarantine', outlineArea: '2.6' },
+        { id: 'recalls', name: 'FDA recalls', description: 'FDA recalls', outlineArea: '2.5' },
+        {
+          id: 'dscsa',
+          name: 'Drug tracing (DSCSA)',
+          description: 'DSCSA: serial numbers, tracing, quarantine',
+          outlineArea: '2.6',
+        },
       ],
       formerSubtopics: [
         {

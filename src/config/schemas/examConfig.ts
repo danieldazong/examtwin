@@ -20,7 +20,10 @@ export const OUTLINE_AREA_PATTERN = /^[1-9][0-9]*\.[1-9][0-9]*$/;
 
 const subtopicSchema = z.strictObject({
   id: slugSchema,
+  /** The short name shown on every screen. */
   name: nonEmptyText(),
+  /** What the subtopic covers, in full, for question writers and reviewers; not shown in the app (PROMPT 026.1). */
+  description: nonEmptyText().optional(),
   /** The outline knowledge area this subtopic covers (PROMPT 026). Required once blueprintVerified. */
   outlineArea: z
     .string()
