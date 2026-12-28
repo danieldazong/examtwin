@@ -166,7 +166,7 @@ async function phoneOnVersion(version: number) {
     isDev: true,
     bundle: REAL_BUNDLE,
   }).load();
-  expect(loaded).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 0 });
+  expect(loaded).toEqual({ questionCount: devQuestions.length, formCount: 1, flashcardCount: 0 });
 
   // Attempts and their outbox entries, made by today's session service on a scratch database
   // (today's attempt insert names current_position), then copied with the 0001 columns.
@@ -226,7 +226,8 @@ describe('migration data safety: 0001 to latest with real data (PROMPT 012.2)', 
       { status: 'in_progress' },
     ]);
     expect(Number(rows(raw, 'SELECT COUNT(*) AS n FROM outbox')[0]!.n)).toBeGreaterThanOrEqual(2);
-    expect(Number(rows(raw, 'SELECT COUNT(*) AS n FROM questions')[0]!.n)).toBe(90);
+    // 90 drafts and 2 retired drafts (PROMPT 026).
+    expect(Number(rows(raw, 'SELECT COUNT(*) AS n FROM questions')[0]!.n)).toBe(92);
     expect(rows(raw, 'SELECT COUNT(*) AS n FROM __drizzle_migrations')).toEqual([{ n: 2 }]);
   });
 
@@ -572,7 +573,7 @@ describe('migration data safety: 0004 to latest with real data (PROMPT 016)', ()
       isDev: true,
       bundle: { ptce: { ...REAL_BUNDLE.ptce, flashcards: devFlashcards } },
     }).load();
-    expect(loaded.flashcardCount).toBe(90);
+    expect(loaded.flashcardCount).toBe(89); // the HIPAA card was removed (PROMPT 026)
     const sessions = createExamSessionService({
       db,
       clock: () => now,

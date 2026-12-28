@@ -1,7 +1,7 @@
 import { slugSchema } from '@/config/schemas/common';
 import { examConfigSchema, type ExamConfig } from '@/config/schemas/examConfig';
 import type { Question } from '@/config/schemas/question';
-import { orderPracticeQuestions, pickQuestionOfTheDay } from '@/engine';
+import { currentSubtopicOf, orderPracticeQuestions, pickQuestionOfTheDay } from '@/engine';
 import { deviceCalendar, type LocalCalendar } from '@/lib/dates';
 
 import type { AppDatabase } from '../db/database';
@@ -275,7 +275,16 @@ export function createPracticeService(deps: PracticeServiceDeps): PracticeServic
     if (!index.ok) return fail('invalid_stored_data', index.error.message);
     const accessible: QuestionIndexEntry[] = [];
     const free = new Set<string>();
-    for (const entry of index.questions) {
+    for (const stored of index.questions) {
+      // A retired question is never offered again (D43, PROMPT 026).
+      if (stored.retired) continue;
+      // A question installed before PROMPT 026 may carry a former subtopic id: read it as today's
+      // when that is known; otherwise it stays in its domain only.
+      const entry = {
+        ...stored,
+        subtopicId:
+          currentSubtopicOf(exam, stored.domainId, stored.subtopicId) ?? stored.subtopicId,
+      };
       const inForms = entry.formIds.length > 0;
       const ok = inForms ? entry.formIds.every((id) => allowed.has(id)) : freeTier;
       if (!ok) continue;

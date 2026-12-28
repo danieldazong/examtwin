@@ -97,7 +97,8 @@ describe('decks', () => {
       [50, 10, 50],
       [10, 0, 10],
       [10, 0, 10],
-      [10, 0, 10],
+      // The HIPAA card was removed from the development cards (owner, PROMPT 026).
+      [9, 0, 9],
       [0, 0, 0],
     ]);
   });

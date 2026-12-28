@@ -36,7 +36,10 @@ const p = appStrings.practice;
 const HIDDEN = { includeHiddenElements: true } as const;
 const q = appStrings.qotd;
 const LIMIT = ptceExamConfig.freeTier.dailyPracticeQuestions;
-const ALL_IDS = PTCE_BANK.questions.map((question) => question.id);
+/** Every question practice can offer: the 2 retired ones never are (PROMPT 026). */
+const ALL_IDS = PTCE_BANK.questions
+  .filter((question) => question.status !== 'retired')
+  .map((question) => question.id);
 
 type App = Awaited<ReturnType<typeof renderApp>>;
 
@@ -103,7 +106,9 @@ describe('Practice tab (2a)', () => {
       checked: true,
     });
     for (const domain of ptceExamConfig.domains) {
-      const count = PTCE_BANK.questions.filter((question) => question.domain === domain.id).length;
+      const count = PTCE_BANK.questions.filter(
+        (question) => question.domain === domain.id && question.status !== 'retired',
+      ).length;
       const row = screen.getByTestId(`practice-domain-${domain.id}`);
       expect(row.props.accessibilityLabel).toContain(`${count} questions`);
       expect(screen.getByTestId(`practice-domain-${domain.id}-accuracy`).props.children).toBe(
@@ -114,12 +119,13 @@ describe('Practice tab (2a)', () => {
     expect(screen.queryByText(p.focus)).toBeNull();
   });
 
-  it('opens a domain with its subtopics, labelled "Provisional topics"', async () => {
+  it('opens a domain with its subtopics; the PTCE outline is verified, so no "Provisional topics"', async () => {
     await openApp('/practice');
     await fireEvent.press(await screen.findByTestId('practice-domain-medications'));
     expect(await screen.findByTestId('practice-topic-content')).toBeTruthy();
-    expect(screen.getByTestId('practice-topic-provisional')).toBeTruthy();
-    expect(screen.getByText(p.provisional)).toBeTruthy();
+    // The label still shows for an unverified exam: test/app/provisionalTopics.test.tsx.
+    expect(screen.queryByTestId('practice-topic-provisional')).toBeNull();
+    expect(screen.queryByText(p.provisional)).toBeNull();
     const domain = ptceExamConfig.domains.find((d) => d.id === 'medications')!;
     for (const topic of domain.subtopics) {
       expect(screen.getByTestId(`practice-topic-subtopic-${topic.id}`)).toBeTruthy();
@@ -433,5 +439,37 @@ describe('entry points (step 5)', () => {
     await act(() => router.push(`/results/${id}`));
     expect(await screen.findByTestId('results-content')).toBeTruthy();
     expect(screen.queryByTestId('results-retake-wrong')).toBeNull();
+  });
+});
+
+describe('a topic with no questions yet (PROMPT 026, item 4)', () => {
+  const medications = ptceExamConfig.domains.find((d) => d.id === 'medications')!;
+  const empty = medications.subtopics.find(
+    (t) => !PTCE_BANK.questions.some((question) => question.subtopic === t.id),
+  )!;
+
+  it('says "No questions yet", shows no score or arrow, and cannot be pressed', async () => {
+    const { app } = await openApp('/practice');
+    await fireEvent.press(await screen.findByTestId('practice-domain-medications'));
+    const row = await screen.findByTestId(`practice-topic-subtopic-${empty.id}`);
+    expect(screen.getByTestId(`practice-topic-subtopic-${empty.id}-line`).props.children).toBe(
+      p.subtopicEmpty,
+    );
+    expect(row.props.accessibilityLabel).toBe(p.subtopicEmptyLabel(empty.name));
+    expect(row.props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.press(row);
+    expect(screen.getByTestId('practice-topic-content')).toBeTruthy();
+    expect(screen.queryByTestId('practice-session-question')).toBeNull();
+    expect(rows(app.raw, 'SELECT COUNT(*) AS n FROM practice_answers')).toEqual([{ n: 0 }]);
+  });
+
+  it('a link straight to its practice set opens the empty state, never a set of 0 questions', async () => {
+    const { app } = await openApp('/practice');
+    await act(() =>
+      router.push(`/practice/session?kind=subtopic&id=${empty.id}&size=10&source=practice`),
+    );
+    expect(await screen.findByTestId('practice-session-empty')).toBeTruthy();
+    expect(screen.queryByTestId('practice-session-question')).toBeNull();
+    expect(rows(app.raw, 'SELECT COUNT(*) AS n FROM practice_answers')).toEqual([{ n: 0 }]);
   });
 });

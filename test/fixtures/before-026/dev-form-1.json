@@ -1,0 +1,458 @@
+{
+  "id": "PTCE-DEV-1",
+  "exam": "ptce",
+  "number": 1,
+  "isFree": true,
+  "items": [
+    {
+      "position": 1,
+      "questionId": "PTCE-MED-D001",
+      "isPretest": false
+    },
+    {
+      "position": 2,
+      "questionId": "PTCE-SAF-D001",
+      "isPretest": false
+    },
+    {
+      "position": 3,
+      "questionId": "PTCE-ORD-D001",
+      "isPretest": false
+    },
+    {
+      "position": 4,
+      "questionId": "PTCE-FED-D001",
+      "isPretest": false
+    },
+    {
+      "position": 5,
+      "questionId": "PTCE-MED-D002",
+      "isPretest": false
+    },
+    {
+      "position": 6,
+      "questionId": "PTCE-SAF-D002",
+      "isPretest": false
+    },
+    {
+      "position": 7,
+      "questionId": "PTCE-MED-D003",
+      "isPretest": false
+    },
+    {
+      "position": 8,
+      "questionId": "PTCE-ORD-D002",
+      "isPretest": false
+    },
+    {
+      "position": 9,
+      "questionId": "PTCE-FED-D002",
+      "isPretest": false
+    },
+    {
+      "position": 10,
+      "questionId": "PTCE-MED-D004",
+      "isPretest": true
+    },
+    {
+      "position": 11,
+      "questionId": "PTCE-SAF-D003",
+      "isPretest": true
+    },
+    {
+      "position": 12,
+      "questionId": "PTCE-ORD-D003",
+      "isPretest": false
+    },
+    {
+      "position": 13,
+      "questionId": "PTCE-MED-D005",
+      "isPretest": false
+    },
+    {
+      "position": 14,
+      "questionId": "PTCE-FED-D003",
+      "isPretest": false
+    },
+    {
+      "position": 15,
+      "questionId": "PTCE-SAF-D004",
+      "isPretest": false
+    },
+    {
+      "position": 16,
+      "questionId": "PTCE-MED-D006",
+      "isPretest": false
+    },
+    {
+      "position": 17,
+      "questionId": "PTCE-ORD-D004",
+      "isPretest": false
+    },
+    {
+      "position": 18,
+      "questionId": "PTCE-MED-D007",
+      "isPretest": false
+    },
+    {
+      "position": 19,
+      "questionId": "PTCE-SAF-D005",
+      "isPretest": false
+    },
+    {
+      "position": 20,
+      "questionId": "PTCE-FED-D004",
+      "isPretest": false
+    },
+    {
+      "position": 21,
+      "questionId": "PTCE-ORD-D005",
+      "isPretest": false
+    },
+    {
+      "position": 22,
+      "questionId": "PTCE-MED-D008",
+      "isPretest": false
+    },
+    {
+      "position": 23,
+      "questionId": "PTCE-SAF-D006",
+      "isPretest": false
+    },
+    {
+      "position": 24,
+      "questionId": "PTCE-MED-D009",
+      "isPretest": false
+    },
+    {
+      "position": 25,
+      "questionId": "PTCE-FED-D005",
+      "isPretest": true
+    },
+    {
+      "position": 26,
+      "questionId": "PTCE-ORD-D006",
+      "isPretest": true
+    },
+    {
+      "position": 27,
+      "questionId": "PTCE-SAF-D007",
+      "isPretest": false
+    },
+    {
+      "position": 28,
+      "questionId": "PTCE-MED-D010",
+      "isPretest": false
+    },
+    {
+      "position": 29,
+      "questionId": "PTCE-ORD-D007",
+      "isPretest": false
+    },
+    {
+      "position": 30,
+      "questionId": "PTCE-FED-D006",
+      "isPretest": false
+    },
+    {
+      "position": 31,
+      "questionId": "PTCE-MED-D011",
+      "isPretest": false
+    },
+    {
+      "position": 32,
+      "questionId": "PTCE-SAF-D008",
+      "isPretest": false
+    },
+    {
+      "position": 33,
+      "questionId": "PTCE-MED-D012",
+      "isPretest": false
+    },
+    {
+      "position": 34,
+      "questionId": "PTCE-ORD-D008",
+      "isPretest": false
+    },
+    {
+      "position": 35,
+      "questionId": "PTCE-SAF-D009",
+      "isPretest": false
+    },
+    {
+      "position": 36,
+      "questionId": "PTCE-FED-D007",
+      "isPretest": false
+    },
+    {
+      "position": 37,
+      "questionId": "PTCE-MED-D013",
+      "isPretest": false
+    },
+    {
+      "position": 38,
+      "questionId": "PTCE-ORD-D009",
+      "isPretest": false
+    },
+    {
+      "position": 39,
+      "questionId": "PTCE-MED-D014",
+      "isPretest": false
+    },
+    {
+      "position": 40,
+      "questionId": "PTCE-SAF-D010",
+      "isPretest": false
+    },
+    {
+      "position": 41,
+      "questionId": "PTCE-FED-D008",
+      "isPretest": false
+    },
+    {
+      "position": 42,
+      "questionId": "PTCE-MED-D015",
+      "isPretest": false
+    },
+    {
+      "position": 43,
+      "questionId": "PTCE-SAF-D011",
+      "isPretest": false
+    },
+    {
+      "position": 44,
+      "questionId": "PTCE-ORD-D010",
+      "isPretest": false
+    },
+    {
+      "position": 45,
+      "questionId": "PTCE-MED-D016",
+      "isPretest": true
+    },
+    {
+      "position": 46,
+      "questionId": "PTCE-FED-D009",
+      "isPretest": false
+    },
+    {
+      "position": 47,
+      "questionId": "PTCE-SAF-D012",
+      "isPretest": true
+    },
+    {
+      "position": 48,
+      "questionId": "PTCE-MED-D017",
+      "isPretest": false
+    },
+    {
+      "position": 49,
+      "questionId": "PTCE-ORD-D011",
+      "isPretest": false
+    },
+    {
+      "position": 50,
+      "questionId": "PTCE-MED-D018",
+      "isPretest": false
+    },
+    {
+      "position": 51,
+      "questionId": "PTCE-FED-D010",
+      "isPretest": false
+    },
+    {
+      "position": 52,
+      "questionId": "PTCE-SAF-D013",
+      "isPretest": false
+    },
+    {
+      "position": 53,
+      "questionId": "PTCE-ORD-D012",
+      "isPretest": false
+    },
+    {
+      "position": 54,
+      "questionId": "PTCE-MED-D019",
+      "isPretest": false
+    },
+    {
+      "position": 55,
+      "questionId": "PTCE-SAF-D014",
+      "isPretest": false
+    },
+    {
+      "position": 56,
+      "questionId": "PTCE-MED-D020",
+      "isPretest": false
+    },
+    {
+      "position": 57,
+      "questionId": "PTCE-FED-D011",
+      "isPretest": false
+    },
+    {
+      "position": 58,
+      "questionId": "PTCE-ORD-D013",
+      "isPretest": false
+    },
+    {
+      "position": 59,
+      "questionId": "PTCE-MED-D021",
+      "isPretest": false
+    },
+    {
+      "position": 60,
+      "questionId": "PTCE-SAF-D015",
+      "isPretest": false
+    },
+    {
+      "position": 61,
+      "questionId": "PTCE-ORD-D014",
+      "isPretest": false
+    },
+    {
+      "position": 62,
+      "questionId": "PTCE-FED-D012",
+      "isPretest": false
+    },
+    {
+      "position": 63,
+      "questionId": "PTCE-MED-D022",
+      "isPretest": false
+    },
+    {
+      "position": 64,
+      "questionId": "PTCE-SAF-D016",
+      "isPretest": false
+    },
+    {
+      "position": 65,
+      "questionId": "PTCE-MED-D023",
+      "isPretest": false
+    },
+    {
+      "position": 66,
+      "questionId": "PTCE-ORD-D015",
+      "isPretest": true
+    },
+    {
+      "position": 67,
+      "questionId": "PTCE-FED-D013",
+      "isPretest": true
+    },
+    {
+      "position": 68,
+      "questionId": "PTCE-SAF-D017",
+      "isPretest": false
+    },
+    {
+      "position": 69,
+      "questionId": "PTCE-MED-D024",
+      "isPretest": false
+    },
+    {
+      "position": 70,
+      "questionId": "PTCE-ORD-D016",
+      "isPretest": false
+    },
+    {
+      "position": 71,
+      "questionId": "PTCE-MED-D025",
+      "isPretest": false
+    },
+    {
+      "position": 72,
+      "questionId": "PTCE-SAF-D018",
+      "isPretest": false
+    },
+    {
+      "position": 73,
+      "questionId": "PTCE-FED-D014",
+      "isPretest": false
+    },
+    {
+      "position": 74,
+      "questionId": "PTCE-MED-D026",
+      "isPretest": false
+    },
+    {
+      "position": 75,
+      "questionId": "PTCE-ORD-D017",
+      "isPretest": false
+    },
+    {
+      "position": 76,
+      "questionId": "PTCE-SAF-D019",
+      "isPretest": false
+    },
+    {
+      "position": 77,
+      "questionId": "PTCE-MED-D027",
+      "isPretest": true
+    },
+    {
+      "position": 78,
+      "questionId": "PTCE-FED-D015",
+      "isPretest": false
+    },
+    {
+      "position": 79,
+      "questionId": "PTCE-ORD-D018",
+      "isPretest": false
+    },
+    {
+      "position": 80,
+      "questionId": "PTCE-MED-D028",
+      "isPretest": false
+    },
+    {
+      "position": 81,
+      "questionId": "PTCE-SAF-D020",
+      "isPretest": true
+    },
+    {
+      "position": 82,
+      "questionId": "PTCE-MED-D029",
+      "isPretest": false
+    },
+    {
+      "position": 83,
+      "questionId": "PTCE-FED-D016",
+      "isPretest": false
+    },
+    {
+      "position": 84,
+      "questionId": "PTCE-ORD-D019",
+      "isPretest": false
+    },
+    {
+      "position": 85,
+      "questionId": "PTCE-SAF-D021",
+      "isPretest": false
+    },
+    {
+      "position": 86,
+      "questionId": "PTCE-MED-D030",
+      "isPretest": false
+    },
+    {
+      "position": 87,
+      "questionId": "PTCE-MED-D031",
+      "isPretest": false
+    },
+    {
+      "position": 88,
+      "questionId": "PTCE-SAF-D022",
+      "isPretest": false
+    },
+    {
+      "position": 89,
+      "questionId": "PTCE-ORD-D020",
+      "isPretest": false
+    },
+    {
+      "position": 90,
+      "questionId": "PTCE-FED-D017",
+      "isPretest": false
+    }
+  ]
+}

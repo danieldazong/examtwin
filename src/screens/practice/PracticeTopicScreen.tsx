@@ -168,14 +168,17 @@ export function PracticeTopicScreen({
             )}
           </View>
           {rows.map((row) => {
-            const line = p.subtopicLine(row.questionCount);
+            const empty = row.questionCount === 0;
+            const line = empty ? p.subtopicEmpty : p.subtopicLine(row.questionCount);
             const accuracy = accuracyText(row.accuracyTenths);
             const disabled = atLimit || row.openCount === 0;
             return (
               <Pressable
                 key={row.id}
                 accessibilityRole="button"
-                accessibilityLabel={p.subtopicLabel(row.name, line, accuracy)}
+                accessibilityLabel={
+                  empty ? p.subtopicEmptyLabel(row.name) : p.subtopicLabel(row.name, line, accuracy)
+                }
                 accessibilityState={{ disabled }}
                 disabled={disabled}
                 onPress={() => start('subtopic', row.id)}
@@ -200,16 +203,26 @@ export function PracticeTopicScreen({
                   <Text variant="titleMd" color="onSurface">
                     {row.name}
                   </Text>
-                  <Text variant="bodySm" color="onSurfaceVariant" tabular>
+                  <Text
+                    variant="bodySm"
+                    color="onSurfaceVariant"
+                    tabular
+                    testID={`practice-topic-subtopic-${row.id}-line`}
+                  >
                     {line}
                   </Text>
                 </View>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}>
-                  <Text variant="monoMd" color="primary" tabular>
-                    {accuracy ?? p.noAccuracy}
-                  </Text>
-                  <Icon name="chevron-right" size={24} color="onSurfaceVariant" />
-                </View>
+                {/* Nothing to practise yet: no score and no arrow that suggests it opens. */}
+                {empty ? null : (
+                  <View
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.sm }}
+                  >
+                    <Text variant="monoMd" color="primary" tabular>
+                      {accuracy ?? p.noAccuracy}
+                    </Text>
+                    <Icon name="chevron-right" size={24} color="onSurfaceVariant" />
+                  </View>
+                )}
               </Pressable>
             );
           })}

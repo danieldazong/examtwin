@@ -2,6 +2,7 @@ import type { Services } from '@/bootstrap/services';
 import type { ExamConfig } from '@/config/schemas/examConfig';
 import type { AttemptSummary } from '@/data/repositories/attemptRepository';
 import type { AttemptResult } from '@/data/services/attemptResult';
+import { currentSubtopicOf, isCurrentSubtopic, resolveSubtopic, subtopicNameOf } from '@/engine';
 
 /*
  * What the results, subtopic and answer review screens show for one attempt (PROMPT 013), read
@@ -25,9 +26,21 @@ export type ResultsState =
       readonly exam: ExamConfig;
       readonly attempt: AttemptSummary;
       readonly result: AttemptResult;
+      /**
+       * The result's subtopic tallies as today's subtopics (PROMPT 026). The stored ones, unless the
+       * result was saved with a subtopic id the config no longer has.
+       */
+      readonly subtopics: readonly SubtopicTally[];
       /** The simulation number, or null if its form is no longer installed. */
       readonly number: number | null;
     };
+
+export interface SubtopicTally {
+  readonly subtopicId: string;
+  readonly domainId: string;
+  readonly correct: number;
+  readonly total: number;
+}
 
 export type ResultsServices = Pick<Services, 'sessions' | 'attempts' | 'content' | 'getExamConfig'>;
 
@@ -35,6 +48,122 @@ function simulationNumber(services: ResultsServices, formId: string | null): num
   if (formId === null) return null;
   const found = services.content.getFormById(formId);
   return found.ok && found.form !== null ? found.form.number : null;
+}
+
+/** What regrouping an old result reads from the installed content, only when it is needed. */
+export interface InstalledContent {
+  /** The installed domain and subtopic of a question, if it is installed. */
+  readonly questionTopic: (
+    questionId: string,
+  ) => { readonly domainId: string; readonly subtopicId: string } | undefined;
+  /** The unscored positions of the attempt's form as installed now, or null without the form. */
+  readonly pretestPositions: () => ReadonlySet<number> | null;
+}
+
+/**
+ * The subtopic tallies of a result in today's subtopics (PROMPT 026). A result whose subtopics are
+ * all current is returned as stored (D42). In an older one, a former subtopic that became one
+ * subtopic is renamed. A split one is moved whole when all its questions are now in one subtopic,
+ * and question by question when the installed form tells exactly which were scored: its scored
+ * items must match the stored total and correct count (the form may have changed since). Otherwise,
+ * or when a question's topic cannot be known, it stays under its former id and is shown with its
+ * former name. Scored totals never change: every scored answer stays counted once.
+ */
+export function resultSubtopics(
+  exam: ExamConfig,
+  result: Pick<AttemptResult, 'subtopics' | 'items'>,
+  installed: InstalledContent,
+): readonly SubtopicTally[] {
+  if (result.subtopics.every((t) => isCurrentSubtopic(exam, t.domainId, t.subtopicId))) {
+    return result.subtopics;
+  }
+  const tallies = new Map<
+    string,
+    { subtopicId: string; domainId: string; correct: number; total: number }
+  >();
+  const add = (domainId: string, subtopicId: string, correct: number, total: number) => {
+    const key = `${domainId}/${subtopicId}`;
+    const tally = tallies.get(key) ?? { subtopicId, domainId, correct: 0, total: 0 };
+    tally.correct += correct;
+    tally.total += total;
+    tallies.set(key, tally);
+  };
+  for (const t of result.subtopics) {
+    const renamed = currentSubtopicOf(exam, t.domainId, t.subtopicId);
+    if (renamed !== null) {
+      add(t.domainId, renamed, t.correct, t.total);
+      continue;
+    }
+    const items = result.items.filter(
+      (i) => i.domainId === t.domainId && i.subtopicId === t.subtopicId,
+    );
+    const targetOf = (item: (typeof items)[number]) => {
+      const now = installed.questionTopic(item.questionId);
+      return resolveSubtopic(
+        exam,
+        item.domainId,
+        item.subtopicId,
+        now?.domainId === item.domainId ? now.subtopicId : undefined,
+      );
+    };
+    const targets = items.map(targetOf);
+    if (targets.length > 0 && targets.every((x) => x !== null && x === targets[0])) {
+      add(t.domainId, targets[0]!, t.correct, t.total);
+      continue;
+    }
+    const pretest = installed.pretestPositions();
+    const scored = pretest === null ? null : items.filter((item) => !pretest.has(item.position));
+    const scoredTargets = scored?.map(targetOf) ?? [];
+    const exact =
+      scored !== null &&
+      scored.length === t.total &&
+      scored.filter((item) => item.isCorrect).length === t.correct &&
+      scoredTargets.every((x) => x !== null);
+    if (exact) {
+      scored.forEach((item, i) => add(t.domainId, scoredTargets[i]!, item.isCorrect ? 1 : 0, 1));
+    } else {
+      add(t.domainId, t.subtopicId, t.correct, t.total);
+    }
+  }
+  // Config order: today's subtopics first, then any former ones, domain by domain.
+  const ordered: SubtopicTally[] = [];
+  const domainIds = [
+    ...exam.domains.map((d) => d.id),
+    ...[...tallies.values()].map((t) => t.domainId),
+  ].filter((id, i, all) => all.indexOf(id) === i);
+  for (const domainId of domainIds) {
+    const current = exam.domains.find((d) => d.id === domainId)?.subtopics.map((s) => s.id) ?? [];
+    const inDomain = [...tallies.values()].filter((t) => t.domainId === domainId && t.total > 0);
+    for (const id of current) {
+      const found = inDomain.find((t) => t.subtopicId === id);
+      if (found !== undefined) ordered.push(found);
+    }
+    ordered.push(...inDomain.filter((t) => !current.includes(t.subtopicId)));
+  }
+  return ordered;
+}
+
+function installedContent(
+  services: ResultsServices,
+  examId: string,
+  formId: string | null,
+): InstalledContent {
+  let index: Map<string, { domainId: string; subtopicId: string }> | undefined;
+  return {
+    questionTopic: (questionId) => {
+      if (index === undefined) {
+        const read = services.content.listQuestionIndex(examId);
+        index = new Map(read.ok ? read.questions.map((q) => [q.id, q] as const) : []);
+      }
+      return index.get(questionId);
+    },
+    pretestPositions: () => {
+      if (formId === null) return null;
+      const found = services.content.getFormById(formId);
+      if (!found.ok || found.form === null) return null;
+      return new Set(found.form.items.filter((i) => i.isPretest).map((i) => i.position));
+    },
+  };
 }
 
 /**
@@ -69,6 +198,11 @@ export function loadResults(services: ResultsServices, raw: unknown): ResultsSta
       exam,
       attempt: read.attempt,
       result: read.result,
+      subtopics: resultSubtopics(
+        exam,
+        read.result,
+        installedContent(services, read.attempt.examId, read.attempt.formId),
+      ),
       number: simulationNumber(services, read.attempt.formId),
     };
   } catch {
@@ -95,7 +229,7 @@ export function weakestDomainId(result: AttemptResult): string | null {
  * The same Weakest rule over the subtopics of the result (PROMPT 015, 5b): the one subtopic with
  * the lowest score among at least two scored ones, or null on a tie.
  */
-export function weakestSubtopicId(result: AttemptResult): string | null {
+export function weakestSubtopicId(result: Pick<AttemptResult, 'subtopics'>): string | null {
   return weakestOf(result.subtopics.map((t) => ({ ...t, id: t.subtopicId })));
 }
 
@@ -120,9 +254,6 @@ export function domainName(exam: ExamConfig, domainId: string): string {
 }
 
 export function subtopicName(exam: ExamConfig, subtopicId: string): string {
-  for (const domain of exam.domains) {
-    const found = domain.subtopics.find((s) => s.id === subtopicId);
-    if (found !== undefined) return found.name;
-  }
-  return subtopicId;
+  // A former subtopic (PROMPT 026) keeps its old name rather than showing its id.
+  return subtopicNameOf(exam, subtopicId);
 }

@@ -105,7 +105,7 @@ describe('development content guard (D33)', () => {
       isDev: true,
       devContentBundle: REAL_BUNDLE,
     });
-    expect(dev.devContent?.load()).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 90 });
+    expect(dev.devContent?.load()).toEqual({ questionCount: 92, formCount: 1, flashcardCount: 89 });
   });
 
   it('in a development build with the stub (the default in Jest), loading is refused', async () => {
@@ -122,11 +122,21 @@ describe('development content guard (D33)', () => {
 });
 
 describe('loading development content', () => {
-  it('writes 90 questions and 1 form, every question a draft, form PTCE-DEV-1 as simulation 1', async () => {
+  it('writes 92 questions and 1 form: 90 drafts in PTCE-DEV-1 and 2 retired drafts in no form', async () => {
     const { service, raw } = await setup();
-    expect(service.load()).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 90 });
-    expect(count(raw, 'questions')).toBe(90);
+    expect(service.load()).toEqual({ questionCount: 92, formCount: 1, flashcardCount: 89 });
+    expect(count(raw, 'questions')).toBe(92);
     expect(count(raw, 'questions', "WHERE status = 'draft' AND reviewed_by = ''")).toBe(90);
+    // Replaced under new ids (owner, PROMPT 026, D43): kept so old answers still read, in no form.
+    expect(
+      rows(
+        raw,
+        "SELECT id FROM questions WHERE status = 'retired' AND reviewed_by = '' ORDER BY id",
+      ),
+    ).toEqual([{ id: 'PTCE-ORD-D015' }, { id: 'PTCE-ORD-D019' }]);
+    expect(
+      count(raw, 'exam_form_items', "WHERE question_id IN ('PTCE-ORD-D015', 'PTCE-ORD-D019')"),
+    ).toBe(0);
     expect(rows(raw, 'SELECT id, exam_id, number, is_free FROM exam_forms')).toEqual([
       { id: 'PTCE-DEV-1', exam_id: 'ptce', number: 1, is_free: 1 },
     ]);
@@ -139,7 +149,7 @@ describe('loading development content', () => {
     const { service, raw } = await setup();
     service.load();
     const first = contentRows(raw);
-    expect(service.load()).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 90 });
+    expect(service.load()).toEqual({ questionCount: 92, formCount: 1, flashcardCount: 89 });
     expect(contentRows(raw)).toEqual(first);
   });
 
@@ -177,7 +187,24 @@ describe('loading development content', () => {
     const error = caught(() => service.load());
     expect(error.code).toBe('invalid_content');
     expect(error.problems).toEqual([
-      'question "PTCE-MED-D001" is "live"; development content must be "draft" (D18)',
+      'question "PTCE-MED-D001" is "live"; development content must be "draft" or a retired draft (D18)',
+    ]);
+    expect(count(raw, 'questions')).toBe(0);
+  });
+
+  it('refuses a draft that uses a former subtopic: only a retired question keeps one (PROMPT 026)', async () => {
+    const old = devQuestions.map((q) =>
+      q.id === 'PTCE-ORD-D012' ? { ...q, subtopic: 'rx-intake' } : q,
+    );
+    const { service, raw } = await setup({
+      bundle: { ptce: { questions: old, forms: [devForm] } },
+    });
+    const error = caught(() => service.load());
+    expect(error.code).toBe('invalid_content');
+    expect(error.problems).toEqual([
+      'question "PTCE-ORD-D012" uses former subtopic "rx-intake": only a retired question may keep one',
+      // The refused question is then missing from the form, which is reported too.
+      'form #1: position 53 (question "PTCE-ORD-D012"): question not found',
     ]);
     expect(count(raw, 'questions')).toBe(0);
   });
@@ -244,12 +271,13 @@ describe('removing development content', () => {
     const { service, raw, realAttempt } = await loadedWithAttempts();
     const fakeContent = rows(raw, "SELECT * FROM questions WHERE exam_id = 'fake' ORDER BY id");
     expect(service.remove()).toEqual({
-      questionCount: 90,
+      questionCount: 92,
       formCount: 1,
       attemptCount: 1,
-      flashcardCount: 90,
+      flashcardCount: 89,
     });
     expect(count(raw, 'questions', "WHERE status = 'draft'")).toBe(0);
+    expect(count(raw, 'questions', "WHERE status = 'retired' AND exam_id = 'ptce'")).toBe(0);
     expect(count(raw, 'exam_forms', "WHERE exam_id = 'ptce'")).toBe(0);
     expect(count(raw, 'exam_form_items', "WHERE form_id = 'PTCE-DEV-1'")).toBe(0);
     // The non-draft content and its attempt and outbox event are untouched.
@@ -293,23 +321,24 @@ describe('removing development content', () => {
     const { service, raw } = await setup();
     service.load();
     service.remove();
-    expect(service.load()).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 90 });
-    expect(count(raw, 'questions')).toBe(90);
+    expect(service.load()).toEqual({ questionCount: 92, formCount: 1, flashcardCount: 89 });
+    expect(count(raw, 'questions')).toBe(92);
   });
 });
 
 describe('development flashcards (PROMPT 016, D51)', () => {
-  it('writes the 90 draft cards in content order, ids only prefixed for PTCE', async () => {
+  it('writes the 89 draft cards in content order, ids only prefixed for PTCE', async () => {
     const { service, raw } = await setup();
     service.load();
-    expect(count(raw, 'flashcards', "WHERE status = 'draft' AND exam_id = 'ptce'")).toBe(90);
+    expect(count(raw, 'flashcards', "WHERE status = 'draft' AND exam_id = 'ptce'")).toBe(89);
     const ordered = rows(raw, 'SELECT id, position FROM flashcards ORDER BY position');
     expect(ordered.map((r) => r.id)).toEqual(devFlashcards.map((c) => c.id));
     expect(ordered.map((r) => r.position)).toEqual(devFlashcards.map((_, i) => i));
     expect(
       rows(raw, 'SELECT domain, COUNT(*) AS n FROM flashcards GROUP BY domain ORDER BY domain'),
     ).toEqual([
-      { domain: 'federal_requirements', n: 10 },
+      // The HIPAA card was removed (owner, PROMPT 026).
+      { domain: 'federal_requirements', n: 9 },
       { domain: 'medications', n: 60 },
       { domain: 'order_entry', n: 10 },
       { domain: 'patient_safety', n: 10 },
@@ -347,7 +376,7 @@ describe('development flashcards (PROMPT 016, D51)', () => {
     const { service, raw } = await setup({
       bundle: { ptce: { questions: devQuestions, forms: [devForm] } },
     });
-    expect(service.load()).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 0 });
+    expect(service.load()).toEqual({ questionCount: 92, formCount: 1, flashcardCount: 0 });
     expect(count(raw, 'flashcards')).toBe(0);
   });
 
@@ -357,7 +386,7 @@ describe('development flashcards (PROMPT 016, D51)', () => {
     raw.run(
       "INSERT INTO flashcards (id, exam_id, domain, front, back, status, position) VALUES ('FAKE-FC-1', 'fake', 'alpha', 'F', 'B', 'approved', 0)",
     );
-    expect(service.remove().flashcardCount).toBe(90);
+    expect(service.remove().flashcardCount).toBe(89);
     expect(rows(raw, 'SELECT id FROM flashcards')).toEqual([{ id: 'FAKE-FC-1' }]);
   });
 });

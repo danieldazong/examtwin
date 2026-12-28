@@ -5,7 +5,11 @@ import { AppState, type AppStateStatus } from 'react-native';
 import { countdownText } from '@/screens/HomeScreen';
 import { appStrings, devStrings } from '@/strings';
 
-import { rows } from '../data/testDb';
+import { createAppData } from '@/data/appData';
+import { freeFormsOnlyPolicy } from '@/data/services/accessPolicy';
+
+import { getExamConfig, sequentialUuids } from '../data/fixtures';
+import { createTestDatabase, rows } from '../data/testDb';
 import { fakeDevContent, localTime, testClock } from '../helpers/appServices';
 import { chooseDate } from './datePickerMock';
 import { renderApp } from './renderApp';
@@ -283,6 +287,40 @@ describe('Settings > Developer: development content (PROMPT 011, D33)', () => {
     await fireEvent.press(screen.getByRole('button', { name: st.loadDevContent }));
     expect(result().props.children).toBe(st.devContentErrors.invalid_content);
     expect(rows(app.raw, 'SELECT COUNT(*) AS n FROM questions')).toEqual([{ n: 0 }]);
+  });
+
+  it('refuses content that changes the form of a simulation in progress, and says why (PROMPT 026)', async () => {
+    const database = await createTestDatabase();
+    const content = fakeDevContent();
+    const clock = testClock().read;
+    const before = createAppData(database.db, {
+      clock,
+      newId: sequentialUuids(90),
+      getExamConfig,
+      accessPolicy: freeFormsOnlyPolicy,
+      isDev: true,
+      devContentBundle: content,
+    });
+    before.devContent!.load();
+    expect(before.sessions.startSimulation('fake', 1).ok).toBe(true);
+    // The next content swaps two questions of that form.
+    const form = content.fake.forms[0]!;
+    const [first, second, ...rest] = form.items;
+    const swapped = [
+      { ...first!, questionId: second!.questionId },
+      { ...second!, questionId: first!.questionId },
+      ...rest,
+    ];
+    content.fake.forms = [{ ...form, items: swapped }];
+    const itemsBefore = rows(database.raw, 'SELECT * FROM exam_form_items ORDER BY position');
+
+    await openSettings({ seed: { examId: 'fake' }, devContent: content, database });
+    await fireEvent.press(screen.getByRole('button', { name: st.loadDevContent }));
+    expect(result().props.children).toBe(st.devContentErrors.simulation_in_progress);
+    expect(result().props.accessibilityRole).toBe('alert');
+    expect(rows(database.raw, 'SELECT * FROM exam_form_items ORDER BY position')).toEqual(
+      itemsBefore,
+    );
   });
 
   it('asks before removing; Cancel keeps the content, Remove deletes it', async () => {

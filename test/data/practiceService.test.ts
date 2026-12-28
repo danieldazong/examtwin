@@ -19,7 +19,8 @@ import { createTestDatabase, rows, type TestDatabase } from './testDb';
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-const PTCE_QUESTIONS = devQuestions as Question[];
+/** The questions practice can offer: every development question except the 2 retired ones (PROMPT 026). */
+const PTCE_QUESTIONS = (devQuestions as Question[]).filter((q) => q.status !== 'retired');
 const PTCE_BY_ID = new Map(PTCE_QUESTIONS.map((q) => [q.id, q]));
 const REAL_BUNDLE = { ptce: { questions: devQuestions, forms: [devForm] } };
 
@@ -53,7 +54,7 @@ async function setup(
       isDev: true,
       bundle: REAL_BUNDLE,
     }).load();
-    expect(loaded).toEqual({ questionCount: 90, formCount: 1, flashcardCount: 0 });
+    expect(loaded).toEqual({ questionCount: devQuestions.length, formCount: 1, flashcardCount: 0 });
   }
   const app = createAppData(test.db, {
     clock: () => clock.now,
@@ -142,6 +143,29 @@ describe('practice eligibility (PROMPT 015, 2b)', () => {
     expect(
       ok(freeTier.app.practice.eligibleQuestions('fake')).questions.map((q) => q.id),
     ).toContain('FAKE-ORPHAN-0001');
+  });
+
+  it('never offers a retired question, even one free content would offer (PROMPT 026, D43)', async () => {
+    const t = await setup({ ptce: false, policy: allowAll });
+    const one = buildValidForm(fakeExamConfig, 1);
+    const retired: Question = { ...one.questions[1]!, id: 'FAKE-RETIRED-0001', status: 'retired' };
+    const kept: Question = { ...one.questions[1]!, id: 'FAKE-ORPHAN-0001' };
+    expect(
+      contentRepo(t.db).replaceExamContent(
+        'fake',
+        { questions: [...one.questions, retired, kept], forms: [one.form] },
+        1,
+        'free',
+      ).ok,
+    ).toBe(true);
+    const ids = ok(t.app.practice.eligibleQuestions('fake')).questions.map((q) => q.id);
+    expect(ids).toContain('FAKE-ORPHAN-0001');
+    expect(ids).not.toContain('FAKE-RETIRED-0001');
+    expect(t.app.practice.checkAnswer('fake', 'FAKE-RETIRED-0001', 0, 'practice')).toMatchObject({
+      ok: false,
+      error: { code: 'not_eligible' },
+    });
+    expect(count(t.raw, 'practice_answers')).toBe(0);
   });
 
   it('refuses to check a question the user may not access', async () => {

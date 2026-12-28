@@ -19,8 +19,64 @@ describe('shipped exam configs', () => {
     expect(result.success ? [] : formatZodIssues(result.error)).toEqual([]);
   });
 
-  it('PTCE blueprint is not marked verified while subtopics are provisional', () => {
-    expect(ptceExamConfig.blueprintVerified).toBe(false);
+  /**
+   * PTCB's PTCE Content Outline v1.4, effective 2026-01-06 (checked 2026-12-28, D14): the knowledge
+   * areas of each outline domain, and the outline domain of each config domain.
+   */
+  const OUTLINE_AREAS = [
+    ...['1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8'],
+    ...['2.1', '2.2', '2.3', '2.4', '2.5', '2.6'],
+    ...['3.1', '3.2', '3.3', '3.4', '3.5', '3.6'],
+    ...['4.1', '4.2', '4.3', '4.4'],
+  ];
+  const OUTLINE_DOMAIN: Record<string, string> = {
+    medications: '1',
+    federal_requirements: '2',
+    patient_safety: '3',
+    order_entry: '4',
+  };
+  /** The outline's weights, as scored questions out of 80. */
+  const OUTLINE_SCORED: Record<string, number> = {
+    medications: 28, // 35%
+    federal_requirements: 15, // 18.75%
+    patient_safety: 19, // 23.75%
+    order_entry: 18, // 22.5%
+  };
+
+  it('PTCE: each of the 24 outline areas is covered by exactly one subtopic, in its own domain', () => {
+    expect(OUTLINE_AREAS).toHaveLength(24);
+    const subtopics = ptceExamConfig.domains.flatMap((d) =>
+      d.subtopics.map((s) => ({ domain: d.id, area: s.outlineArea })),
+    );
+    expect(subtopics).toHaveLength(24);
+    expect(subtopics.map((s) => s.area).sort()).toEqual([...OUTLINE_AREAS].sort());
+    for (const { domain, area } of subtopics) {
+      expect(area?.split('.')[0]).toBe(OUTLINE_DOMAIN[domain]);
+    }
+  });
+
+  it('PTCE: the outline is verified, with its domains, weights, counts and time', () => {
+    expect(ptceExamConfig.blueprintVerified).toBe(true);
+    expect(Object.fromEntries(ptceExamConfig.domains.map((d) => [d.id, d.scored]))).toEqual(
+      OUTLINE_SCORED,
+    );
+    expect(ptceExamConfig.totalQuestions).toBe(90);
+    expect(ptceExamConfig.totalQuestions - ptceExamConfig.unscoredQuestions).toBe(80);
+    expect(ptceExamConfig.minutes).toBe(110);
+  });
+
+  it("PTCE: every former subtopic id is read as one of its own domain's subtopics", () => {
+    const former = ptceExamConfig.domains.flatMap((d) =>
+      (d.formerSubtopics ?? []).map((f) => [f.id, d.id, [...f.becameOneOf]] as const),
+    );
+    expect(former).toEqual([
+      ['dosage-forms', 'medications', ['doses-forms', 'storage']],
+      ['strengths-dosage', 'medications', ['doses-forms']],
+      ['rx-intake', 'order_entry', ['calculations', 'lot-exp-ndc']],
+      ['controlled-substances', 'federal_requirements', ['cs-prescriptions', 'cs-handling']],
+      ['recordkeeping', 'federal_requirements', ['cs-prescriptions', 'cs-handling']],
+      ['rems', 'federal_requirements', ['restricted-programs']],
+    ]);
   });
 
   it('every exam in the registry passes validation and matches its key', () => {

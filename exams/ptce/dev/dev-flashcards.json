@@ -633,7 +633,7 @@
     "id": "PTCE-FC-ORD-D001",
     "exam": "ptce",
     "domain": "order_entry",
-    "subtopic": "rx-intake",
+    "subtopic": "calculations",
     "front": "What does \"bid\" mean on a prescription?",
     "back": "Twice a day",
     "status": "draft"
@@ -642,7 +642,7 @@
     "id": "PTCE-FC-ORD-D002",
     "exam": "ptce",
     "domain": "order_entry",
-    "subtopic": "rx-intake",
+    "subtopic": "calculations",
     "front": "What does \"tid\" mean on a prescription?",
     "back": "Three times a day",
     "status": "draft"
@@ -651,7 +651,7 @@
     "id": "PTCE-FC-ORD-D003",
     "exam": "ptce",
     "domain": "order_entry",
-    "subtopic": "rx-intake",
+    "subtopic": "calculations",
     "front": "What does \"qid\" mean on a prescription?",
     "back": "Four times a day",
     "status": "draft"
@@ -660,7 +660,7 @@
     "id": "PTCE-FC-ORD-D004",
     "exam": "ptce",
     "domain": "order_entry",
-    "subtopic": "rx-intake",
+    "subtopic": "calculations",
     "front": "What does \"prn\" mean on a prescription?",
     "back": "As needed",
     "status": "draft"
@@ -669,7 +669,7 @@
     "id": "PTCE-FC-ORD-D005",
     "exam": "ptce",
     "domain": "order_entry",
-    "subtopic": "rx-intake",
+    "subtopic": "calculations",
     "front": "What does \"po\" mean on a prescription?",
     "back": "By mouth",
     "status": "draft"
@@ -678,7 +678,7 @@
     "id": "PTCE-FC-ORD-D006",
     "exam": "ptce",
     "domain": "order_entry",
-    "subtopic": "rx-intake",
+    "subtopic": "calculations",
     "front": "What does \"ac\" mean on a prescription?",
     "back": "Before meals",
     "status": "draft"
@@ -687,7 +687,7 @@
     "id": "PTCE-FC-ORD-D007",
     "exam": "ptce",
     "domain": "order_entry",
-    "subtopic": "rx-intake",
+    "subtopic": "calculations",
     "front": "What does \"hs\" mean on a prescription?",
     "back": "At bedtime",
     "status": "draft"
@@ -696,7 +696,7 @@
     "id": "PTCE-FC-ORD-D008",
     "exam": "ptce",
     "domain": "order_entry",
-    "subtopic": "rx-intake",
+    "subtopic": "calculations",
     "front": "What does \"DAW\" mean on a prescription?",
     "back": "Dispense as written",
     "status": "draft"
@@ -705,7 +705,7 @@
     "id": "PTCE-FC-ORD-D009",
     "exam": "ptce",
     "domain": "order_entry",
-    "subtopic": "rx-intake",
+    "subtopic": "lot-exp-ndc",
     "front": "What is an NDC?",
     "back": "National Drug Code: a 10-digit, 3-segment number that identifies the labeler, the product and the package size.",
     "status": "draft"
@@ -723,7 +723,7 @@
     "id": "PTCE-FC-FED-D001",
     "exam": "ptce",
     "domain": "federal_requirements",
-    "subtopic": "controlled-substances",
+    "subtopic": "cs-prescriptions",
     "front": "What DEA schedule is oxycodone?",
     "back": "Schedule II",
     "status": "draft"
@@ -732,7 +732,7 @@
     "id": "PTCE-FC-FED-D002",
     "exam": "ptce",
     "domain": "federal_requirements",
-    "subtopic": "controlled-substances",
+    "subtopic": "cs-prescriptions",
     "front": "What DEA schedule are hydrocodone combination products?",
     "back": "Schedule II (since October 2014)",
     "status": "draft"
@@ -741,7 +741,7 @@
     "id": "PTCE-FC-FED-D003",
     "exam": "ptce",
     "domain": "federal_requirements",
-    "subtopic": "controlled-substances",
+    "subtopic": "cs-prescriptions",
     "front": "What DEA schedule is acetaminophen with codeine tablets?",
     "back": "Schedule III",
     "status": "draft"
@@ -750,7 +750,7 @@
     "id": "PTCE-FC-FED-D004",
     "exam": "ptce",
     "domain": "federal_requirements",
-    "subtopic": "controlled-substances",
+    "subtopic": "cs-prescriptions",
     "front": "What DEA schedule is alprazolam?",
     "back": "Schedule IV",
     "status": "draft"
@@ -759,7 +759,7 @@
     "id": "PTCE-FC-FED-D005",
     "exam": "ptce",
     "domain": "federal_requirements",
-    "subtopic": "controlled-substances",
+    "subtopic": "cs-prescriptions",
     "front": "What DEA schedule is tramadol?",
     "back": "Schedule IV (since August 2014)",
     "status": "draft"
@@ -768,7 +768,7 @@
     "id": "PTCE-FC-FED-D006",
     "exam": "ptce",
     "domain": "federal_requirements",
-    "subtopic": "controlled-substances",
+    "subtopic": "cs-prescriptions",
     "front": "What DEA schedule is heroin?",
     "back": "Schedule I",
     "status": "draft"
@@ -777,7 +777,7 @@
     "id": "PTCE-FC-FED-D007",
     "exam": "ptce",
     "domain": "federal_requirements",
-    "subtopic": "controlled-substances",
+    "subtopic": "cs-handling",
     "front": "Which DEA form is used to order Schedule I and II controlled substances?",
     "back": "DEA Form 222",
     "status": "draft"
@@ -786,25 +786,16 @@
     "id": "PTCE-FC-FED-D008",
     "exam": "ptce",
     "domain": "federal_requirements",
-    "subtopic": "controlled-substances",
+    "subtopic": "cs-handling",
     "front": "Which DEA form reports the theft or significant loss of controlled substances?",
     "back": "DEA Form 106",
-    "status": "draft"
-  },
-  {
-    "id": "PTCE-FC-FED-D009",
-    "exam": "ptce",
-    "domain": "federal_requirements",
-    "subtopic": "recordkeeping",
-    "front": "What does HIPAA protect in a pharmacy?",
-    "back": "The privacy and security of patients’ protected health information (PHI).",
     "status": "draft"
   },
   {
     "id": "PTCE-FC-FED-D010",
     "exam": "ptce",
     "domain": "federal_requirements",
-    "subtopic": "rems",
+    "subtopic": "restricted-programs",
     "front": "What does REMS stand for?",
     "back": "Risk Evaluation and Mitigation Strategy",
     "status": "draft"

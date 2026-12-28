@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, ne, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import {
@@ -65,6 +65,11 @@ export interface QuestionIndexEntry {
   readonly subtopicId: string;
   /** The ids of the forms the question is in (empty if it is in none). */
   readonly formIds: readonly string[];
+  /**
+   * Retired (replaced under a new id, D43): kept so old answers and results still read it, never
+   * offered again (PROMPT 026).
+   */
+  readonly retired: boolean;
 }
 
 export interface InvalidStoredQuestion {
@@ -98,7 +103,8 @@ export interface ContentRepository {
     | ContentFailure;
   /**
    * Development content only (D18, D33): validates the questions and forms exactly as
-   * replaceExamContent does, requires every question to be a draft, then inserts or updates them
+   * replaceExamContent does, requires every question to be a draft (or a retired draft in no form,
+   * PROMPT 026), then inserts or updates them
    * by id in one transaction. Other questions and forms of the exam, and the content version, are
    * left alone. Loading the same content twice gives the same rows.
    */
@@ -109,7 +115,8 @@ export interface ContentRepository {
     | { readonly ok: true; readonly questionCount: number; readonly formCount: number }
     | ContentFailure;
   /**
-   * Development content only: deletes every draft question (any exam) and every form that uses one,
+   * Development content only: deletes every draft question and retired draft (any exam, PROMPT 026)
+   * and every form that uses one,
    * in one transaction. Returns the deleted form ids so their attempts can be deleted too.
    */
   deleteDraftContent():
@@ -222,6 +229,17 @@ function questionLabel(raw: unknown, index: number): string {
   return id.success ? `question "${id.data}"` : `question #${index + 1}`;
 }
 
+/**
+ * New content uses today's subtopics: only a retired question keeps a former one (PROMPT 026).
+ * Reading accepts a former subtopic, so content installed before the change still opens.
+ */
+function formerSubtopicProblem(question: Question, exam: ExamConfig): string | null {
+  if (question.status === 'retired') return null;
+  const domain = exam.domains.find((d) => d.id === question.domain);
+  if (domain === undefined || domain.subtopics.some((s) => s.id === question.subtopic)) return null;
+  return `question "${question.id}" uses former subtopic "${question.subtopic}": only a retired question may keep one`;
+}
+
 function validateQuestions(
   raw: readonly unknown[],
   exam: ExamConfig,
@@ -238,6 +256,11 @@ function validateQuestions(
     const fit = validateQuestionForExam(parsed.data, exam);
     if (!fit.ok) {
       problems.push(...fit.errors.map((e) => e.message));
+      return;
+    }
+    const former = formerSubtopicProblem(parsed.data, exam);
+    if (former !== null) {
+      problems.push(former);
       return;
     }
     valid.push(parsed.data);
@@ -329,7 +352,19 @@ const draftArgsSchema = z.object({
   }),
 });
 
-/** Validates development content: the full bank checks, and every question must be a draft. */
+/**
+ * Development content: a question no one reviewed. A draft, or a retired draft (replaced under a new
+ * id, D43, PROMPT 026): never reviewed or live, and never with a reviewer.
+ */
+const DEVELOPMENT_QUESTION = or(
+  eq(questions.status, 'draft'),
+  and(eq(questions.status, 'retired'), sql`trim(${questions.reviewedBy}) = ''`),
+);
+
+/**
+ * Validates development content: the full bank checks, every question a draft or a retired draft
+ * with no reviewer, and no retired question in a form.
+ */
 function validateDraft(
   deps: ContentRepositoryDeps,
   args: unknown,
@@ -345,9 +380,16 @@ function validateDraft(
   const { examId, content } = parsedArgs.data;
   const checked = validateBank(deps, examId, content);
   if (!checked.ok) return checked;
-  const notDrafts = checked.bank.questions
-    .filter((q) => q.status !== 'draft')
-    .map((q) => `question "${q.id}" is "${q.status}"; development content must be "draft" (D18)`);
+  const inForms = new Set(checked.bank.forms.flatMap((f) => f.items.map((i) => i.questionId)));
+  const notDrafts = checked.bank.questions.flatMap((q) => {
+    if (q.status === 'draft') return [];
+    if (q.status === 'retired' && q.reviewed_by.trim() === '') {
+      return inForms.has(q.id) ? [`question "${q.id}" is retired but is in a form`] : [];
+    }
+    return [
+      `question "${q.id}" is "${q.status}"; development content must be "draft" or a retired draft (D18)`,
+    ];
+  });
   if (notDrafts.length > 0) {
     return failure(
       'invalid_content',
@@ -541,7 +583,7 @@ export function createContentRepository(deps: ContentRepositoryDeps): ContentRep
           const draftIds = tx
             .select({ id: questions.id })
             .from(questions)
-            .where(eq(questions.status, 'draft'))
+            .where(DEVELOPMENT_QUESTION)
             .all()
             .map((row) => row.id);
           const formIds = [
@@ -559,7 +601,7 @@ export function createContentRepository(deps: ContentRepositoryDeps): ContentRep
           for (const part of chunk(formIds)) {
             tx.delete(examForms).where(inArray(examForms.id, part)).run(); // items cascade
           }
-          tx.delete(questions).where(eq(questions.status, 'draft')).run();
+          tx.delete(questions).where(DEVELOPMENT_QUESTION).run();
           return { ok: true, questionCount: draftIds.length, formIds } as const;
         });
       } catch {
@@ -647,7 +689,12 @@ export function createContentRepository(deps: ContentRepositoryDeps): ContentRep
 
     listQuestionIndex(examId) {
       const rows = db
-        .select({ id: questions.id, domainId: questions.domain, subtopicId: questions.subtopic })
+        .select({
+          id: questions.id,
+          domainId: questions.domain,
+          subtopicId: questions.subtopic,
+          status: questions.status,
+        })
         .from(questions)
         .where(eq(questions.examId, examId))
         .orderBy(asc(questions.id))
@@ -667,7 +714,11 @@ export function createContentRepository(deps: ContentRepositoryDeps): ContentRep
       const entry = z.object({ id: contentIdSchema, domainId: slugSchema, subtopicId: slugSchema });
       const result: QuestionIndexEntry[] = [];
       for (const row of rows) {
-        const parsed = entry.safeParse(row);
+        const parsed = entry.safeParse({
+          id: row.id,
+          domainId: row.domainId,
+          subtopicId: row.subtopicId,
+        });
         if (!parsed.success) {
           return failure(
             'invalid_stored_data',
@@ -675,7 +726,11 @@ export function createContentRepository(deps: ContentRepositoryDeps): ContentRep
             formatZodIssues(parsed.error),
           );
         }
-        result.push({ ...parsed.data, formIds: (formsOf.get(row.id) ?? []).sort() });
+        result.push({
+          ...parsed.data,
+          formIds: (formsOf.get(row.id) ?? []).sort(),
+          retired: row.status === 'retired',
+        });
       }
       return { ok: true, questions: result };
     },

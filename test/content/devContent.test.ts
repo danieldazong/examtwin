@@ -54,9 +54,19 @@ function lookup(): ReadonlyMap<string, unknown> {
   return new Map(parsedQuestions().map((q) => [q.id, q] as const));
 }
 
+/** Replaced under new ids (owner, PROMPT 026, D43): kept as retired drafts, in no form. */
+const RETIRED = ['PTCE-ORD-D015', 'PTCE-ORD-D019'];
+/** Moved to another domain by the owner (PROMPT 026): the id keeps its first domain's name. */
+const MOVED_DOMAIN: Record<string, string> = { 'PTCE-ORD-D013': 'patient_safety' };
+
 describe('PTCE development questions', () => {
-  it('has exactly 90 questions', () => {
-    expect(devQuestions).toHaveLength(90);
+  it('has exactly 92 questions: 90 drafts and the 2 retired ones', () => {
+    expect(devQuestions).toHaveLength(92);
+    expect(
+      parsedQuestions()
+        .filter((q) => q.status === 'retired')
+        .map((q) => q.id),
+    ).toEqual(RETIRED);
   });
 
   it('every question passes questionSchema', () => {
@@ -74,9 +84,9 @@ describe('PTCE development questions', () => {
     expect(problems).toEqual([]);
   });
 
-  it('every question is a draft with no reviewer (never "reviewed" or "live")', () => {
+  it('every question is a draft, or one of the 2 retired drafts, with no reviewer (never "reviewed" or "live")', () => {
     for (const q of parsedQuestions()) {
-      expect(q.status).toBe('draft');
+      expect(q.status).toBe(RETIRED.includes(q.id) ? 'retired' : 'draft');
       expect(q.status).not.toBe('reviewed');
       expect(q.status).not.toBe('live');
       expect(q.reviewed_by).toBe('');
@@ -87,7 +97,11 @@ describe('PTCE development questions', () => {
     const questions = parsedQuestions();
     expect(new Set(questions.map((q) => q.id)).size).toBe(questions.length);
     for (const q of questions) {
-      expect(q.id).toMatch(new RegExp(`^PTCE-${ID_PREFIX_BY_DOMAIN[q.domain]}-D\\d{3}$`));
+      const named = q.id in MOVED_DOMAIN ? 'order_entry' : q.domain;
+      expect(q.id).toMatch(new RegExp(`^PTCE-${ID_PREFIX_BY_DOMAIN[named]}-D\\d{3}$`));
+    }
+    for (const [id, domain] of Object.entries(MOVED_DOMAIN)) {
+      expect(questions.find((q) => q.id === id)?.domain).toBe(domain);
     }
   });
 
@@ -96,10 +110,32 @@ describe('PTCE development questions', () => {
     expect(new Set(stems).size).toBe(stems.length);
   });
 
-  it('covers every provisional PTCE subtopic', () => {
-    const used = new Set(parsedQuestions().map((q) => `${q.domain}/${q.subtopic}`));
+  it('covers 16 of the 24 PTCE subtopics; the other 8 have no development question yet', () => {
+    const used = new Set(
+      parsedQuestions()
+        .filter((q) => q.status !== 'retired')
+        .map((q) => `${q.domain}/${q.subtopic}`),
+    );
     const all = ptceExamConfig.domains.flatMap((d) => d.subtopics.map((s) => `${d.id}/${s.id}`));
-    expect(all.filter((key) => !used.has(key))).toEqual([]);
+    // Shown as "No questions yet" in Practice (PROMPT 026, item 4).
+    expect(all.filter((key) => !used.has(key))).toEqual([
+      'medications/duplication',
+      'medications/indications',
+      'medications/stability',
+      'patient_safety/event-reporting',
+      'patient_safety/rx-error-types',
+      'patient_safety/infection-control',
+      'federal_requirements/hazardous-waste',
+      'federal_requirements/recalls',
+    ]);
+  });
+
+  it('no question uses a former subtopic, except a retired one (PROMPT 026)', () => {
+    for (const q of parsedQuestions()) {
+      const domain = ptceExamConfig.domains.find((d) => d.id === q.domain)!;
+      const current = domain.subtopics.some((s) => s.id === q.subtopic);
+      expect(current || q.status === 'retired').toBe(true);
+    }
   });
 
   it('has enough questions in each domain for the scored mix of one form', () => {
@@ -122,13 +158,15 @@ describe('PTCE development flashcards (PROMPT 016, D51)', () => {
   const rawCards: unknown[] = devFlashcardsJson;
   const cards = (): Flashcard[] => rawCards.map((raw) => flashcardSchema.parse(raw));
 
-  it('has 90 cards: 60 Medications and 10 in each other domain', () => {
-    expect(rawCards).toHaveLength(90);
+  it('has 89 cards: 60 Medications, 10 Patient Safety, 10 Order Entry and 9 Federal (HIPAA card removed)', () => {
+    expect(rawCards).toHaveLength(89);
     const byDomain = (id: string) => cards().filter((c) => c.domain === id).length;
     expect(byDomain('medications')).toBe(60);
     expect(byDomain('patient_safety')).toBe(10);
     expect(byDomain('order_entry')).toBe(10);
-    expect(byDomain('federal_requirements')).toBe(10);
+    expect(byDomain('federal_requirements')).toBe(9);
+    expect(cards().some((c) => c.id === 'PTCE-FC-FED-D009')).toBe(false);
+    expect(cards().some((c) => /HIPAA/i.test(`${c.front} ${c.back}`))).toBe(false);
   });
 
   it('every card passes flashcardSchema and fits the PTCE config', () => {
@@ -171,13 +209,26 @@ describe('PTCE development form PTCE-DEV-1', () => {
     expect(result.ok ? [] : result.errors).toEqual([]);
   });
 
-  it('is form 1, free, uses all 90 questions once and has exactly 10 pretest items', () => {
+  it('is form 1, free, uses all 90 draft questions once, no retired one, and has exactly 10 pretest items', () => {
     expect(devForm.id).toBe('PTCE-DEV-1');
     expect(devForm.number).toBe(1);
     expect(devForm.isFree).toBe(true);
     const ids = devForm.items.map((item) => item.questionId);
-    expect(new Set(ids)).toEqual(new Set(parsedQuestions().map((q) => q.id)));
+    expect(ids).toHaveLength(90);
+    expect(new Set(ids)).toEqual(
+      new Set(
+        parsedQuestions()
+          .filter((q) => q.status === 'draft')
+          .map((q) => q.id),
+      ),
+    );
     expect(devForm.items.filter((item) => item.isPretest)).toHaveLength(10);
+  });
+
+  it("the two new questions take the retired ones' places and roles (owner, PROMPT 026)", () => {
+    const at = (position: number) => devForm.items.find((item) => item.position === position);
+    expect(at(66)).toEqual({ position: 66, questionId: 'PTCE-ORD-D021', isPretest: true });
+    expect(at(84)).toEqual({ position: 84, questionId: 'PTCE-ORD-D022', isPretest: false });
   });
 });
 

@@ -1,0 +1,812 @@
+[
+  {
+    "id": "PTCE-FC-MED-D001",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Lipitor?",
+    "back": "Atorvastatin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D002",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Zocor?",
+    "back": "Simvastatin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D003",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Crestor?",
+    "back": "Rosuvastatin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D004",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Pravachol?",
+    "back": "Pravastatin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D005",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Norvasc?",
+    "back": "Amlodipine",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D006",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Zestril?",
+    "back": "Lisinopril",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D007",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Vasotec?",
+    "back": "Enalapril",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D008",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Cozaar?",
+    "back": "Losartan",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D009",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Diovan?",
+    "back": "Valsartan",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D010",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Lopressor?",
+    "back": "Metoprolol tartrate",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D011",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Toprol-XL?",
+    "back": "Metoprolol succinate",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D012",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Tenormin?",
+    "back": "Atenolol",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D013",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Coreg?",
+    "back": "Carvedilol",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D014",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Lasix?",
+    "back": "Furosemide",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D015",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Microzide?",
+    "back": "Hydrochlorothiazide",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D016",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Aldactone?",
+    "back": "Spironolactone",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D017",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Coumadin?",
+    "back": "Warfarin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D018",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Eliquis?",
+    "back": "Apixaban",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D019",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Xarelto?",
+    "back": "Rivaroxaban",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D020",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Plavix?",
+    "back": "Clopidogrel",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D021",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Glucophage?",
+    "back": "Metformin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D022",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Lantus?",
+    "back": "Insulin glargine",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D023",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Januvia?",
+    "back": "Sitagliptin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D024",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Synthroid?",
+    "back": "Levothyroxine",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D025",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Prilosec?",
+    "back": "Omeprazole",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D026",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Nexium?",
+    "back": "Esomeprazole",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D027",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Protonix?",
+    "back": "Pantoprazole",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D028",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Pepcid?",
+    "back": "Famotidine",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D029",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Zoloft?",
+    "back": "Sertraline",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D030",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Prozac?",
+    "back": "Fluoxetine",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D031",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Lexapro?",
+    "back": "Escitalopram",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D032",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Celexa?",
+    "back": "Citalopram",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D033",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Paxil?",
+    "back": "Paroxetine",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D034",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Wellbutrin?",
+    "back": "Bupropion",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D035",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Effexor?",
+    "back": "Venlafaxine",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D036",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Cymbalta?",
+    "back": "Duloxetine",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D037",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Abilify?",
+    "back": "Aripiprazole",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D038",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Seroquel?",
+    "back": "Quetiapine",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D039",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Risperdal?",
+    "back": "Risperidone",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D040",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Xanax?",
+    "back": "Alprazolam",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D041",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Ativan?",
+    "back": "Lorazepam",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D042",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Valium?",
+    "back": "Diazepam",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D043",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Klonopin?",
+    "back": "Clonazepam",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D044",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Ambien?",
+    "back": "Zolpidem",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D045",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Neurontin?",
+    "back": "Gabapentin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D046",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Lyrica?",
+    "back": "Pregabalin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D047",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Ultram?",
+    "back": "Tramadol",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D048",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Flexeril?",
+    "back": "Cyclobenzaprine",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D049",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Mobic?",
+    "back": "Meloxicam",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D050",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Celebrex?",
+    "back": "Celecoxib",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D051",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Zithromax?",
+    "back": "Azithromycin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D052",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Augmentin?",
+    "back": "Amoxicillin and clavulanate",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D053",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Cipro?",
+    "back": "Ciprofloxacin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D054",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Levaquin?",
+    "back": "Levofloxacin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D055",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Keflex?",
+    "back": "Cephalexin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D056",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Bactrim?",
+    "back": "Sulfamethoxazole and trimethoprim",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D057",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Valtrex?",
+    "back": "Valacyclovir",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D058",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Singulair?",
+    "back": "Montelukast",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D059",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Zyrtec?",
+    "back": "Cetirizine",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-MED-D060",
+    "exam": "ptce",
+    "domain": "medications",
+    "subtopic": "brand-generic",
+    "front": "What is the generic name of Flomax?",
+    "back": "Tamsulosin",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-SAF-D001",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "front": "What does LASA stand for?",
+    "back": "Look-alike, sound-alike: drug names that are easily confused.",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-SAF-D002",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "front": "What is Tall Man lettering?",
+    "back": "Capital letters that highlight the different parts of similar drug names, such as hydrOXYzine and hydrALAZINE.",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-SAF-D003",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "high-alert-lasa",
+    "front": "Give one example of a high-alert medication.",
+    "back": "Insulin. Others include heparin, opioids and concentrated potassium chloride.",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-SAF-D004",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "front": "Why is a trailing zero never written after a decimal point (5.0 mg)?",
+    "back": "The decimal point can be missed and the dose read as ten times too large (50 mg).",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-SAF-D005",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "front": "Why is a leading zero always written before a decimal dose (0.5 mg)?",
+    "back": "Without it (.5 mg) the decimal point can be missed and the dose read as 5 mg.",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-SAF-D006",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "front": "Why should \"U\" not be written for units?",
+    "back": "It can be misread as 0 or 4. Write \"units\".",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-SAF-D007",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "front": "Why should \"IU\" not be written for international units?",
+    "back": "It can be misread as IV or 10. Write \"international units\".",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-SAF-D008",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "front": "Why should \"QD\" not be written for daily?",
+    "back": "It can be misread as QID (four times a day). Write \"daily\".",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-SAF-D009",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "front": "What is a Medication Guide?",
+    "back": "An FDA-approved handout for patients that must be given out with certain prescription drugs that have serious risks.",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-SAF-D010",
+    "exam": "ptce",
+    "domain": "patient_safety",
+    "subtopic": "error-prevention",
+    "front": "What is MedWatch?",
+    "back": "The FDA program for reporting serious adverse events and problems with medical products.",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-ORD-D001",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "front": "What does \"bid\" mean on a prescription?",
+    "back": "Twice a day",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-ORD-D002",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "front": "What does \"tid\" mean on a prescription?",
+    "back": "Three times a day",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-ORD-D003",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "front": "What does \"qid\" mean on a prescription?",
+    "back": "Four times a day",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-ORD-D004",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "front": "What does \"prn\" mean on a prescription?",
+    "back": "As needed",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-ORD-D005",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "front": "What does \"po\" mean on a prescription?",
+    "back": "By mouth",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-ORD-D006",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "front": "What does \"ac\" mean on a prescription?",
+    "back": "Before meals",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-ORD-D007",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "front": "What does \"hs\" mean on a prescription?",
+    "back": "At bedtime",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-ORD-D008",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "front": "What does \"DAW\" mean on a prescription?",
+    "back": "Dispense as written",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-ORD-D009",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "rx-intake",
+    "front": "What is an NDC?",
+    "back": "National Drug Code: a 10-digit, 3-segment number that identifies the labeler, the product and the package size.",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-ORD-D010",
+    "exam": "ptce",
+    "domain": "order_entry",
+    "subtopic": "calculations",
+    "front": "How many milliliters are in one teaspoon?",
+    "back": "5 mL",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-FED-D001",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "front": "What DEA schedule is oxycodone?",
+    "back": "Schedule II",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-FED-D002",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "front": "What DEA schedule are hydrocodone combination products?",
+    "back": "Schedule II (since October 2014)",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-FED-D003",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "front": "What DEA schedule is acetaminophen with codeine tablets?",
+    "back": "Schedule III",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-FED-D004",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "front": "What DEA schedule is alprazolam?",
+    "back": "Schedule IV",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-FED-D005",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "front": "What DEA schedule is tramadol?",
+    "back": "Schedule IV (since August 2014)",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-FED-D006",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "front": "What DEA schedule is heroin?",
+    "back": "Schedule I",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-FED-D007",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "front": "Which DEA form is used to order Schedule I and II controlled substances?",
+    "back": "DEA Form 222",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-FED-D008",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "controlled-substances",
+    "front": "Which DEA form reports the theft or significant loss of controlled substances?",
+    "back": "DEA Form 106",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-FED-D009",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "recordkeeping",
+    "front": "What does HIPAA protect in a pharmacy?",
+    "back": "The privacy and security of patients’ protected health information (PHI).",
+    "status": "draft"
+  },
+  {
+    "id": "PTCE-FC-FED-D010",
+    "exam": "ptce",
+    "domain": "federal_requirements",
+    "subtopic": "rems",
+    "front": "What does REMS stand for?",
+    "back": "Risk Evaluation and Mitigation Strategy",
+    "status": "draft"
+  }
+]

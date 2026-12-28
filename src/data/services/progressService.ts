@@ -3,10 +3,12 @@ import { examConfigSchema, type ExamConfig } from '@/config/schemas/examConfig';
 import {
   ACTIVITY_DAYS,
   averagePaceSeconds,
+  currentSubtopicOf,
   examPaceSeconds,
   lastDays,
   masteryOf,
   masteryWindowStart,
+  resolveSubtopic,
   streakDays,
   TREND_SIMULATIONS,
   type Mastery,
@@ -263,34 +265,49 @@ export function createProgressService(deps: ProgressServiceDeps): ProgressServic
     const inWindow = (day: string) => day >= from && day <= today;
     const byDomain = new Map<string, Tally>();
     const bySubtopic = new Map<string, Tally>();
-    const count = (domainId: string, subtopicId: string, isCorrect: boolean) => {
+    /** A null subtopic counts for the domain only (a former, split topic: PROMPT 026). */
+    const count = (domainId: string, subtopicId: string | null, isCorrect: boolean) => {
+      const keys = subtopicId === null ? [] : [`${domainId}/${subtopicId}`];
       for (const [map, key] of [
-        [byDomain, domainId],
-        [bySubtopic, `${domainId}/${subtopicId}`],
-      ] as const) {
+        [byDomain, domainId] as const,
+        ...keys.map((k) => [bySubtopic, k] as const),
+      ]) {
         let tally = map.get(key);
         if (tally === undefined) map.set(key, (tally = new Tally()));
         tally.add(isCorrect);
       }
     };
 
+    const index = content.listQuestionIndex(exam.id);
+    if (!index.ok) return fail('invalid_stored_data', index.error.message);
+    const where = new Map(index.questions.map((q) => [q.id, q] as const));
+
     for (const sim of facts.simulations) {
       // Without its form nobody can tell which questions were unscored, so it waits for its content.
       if (!inWindow(sim.day) || sim.unscoredPositions === null) continue;
       for (const item of sim.result.items) {
         if (item.selectedIndex === null || sim.unscoredPositions.has(item.position)) continue;
-        count(item.domainId, item.subtopicId, item.isCorrect);
+        // The domain stays as saved (D42); a subtopic saved before PROMPT 026 is read as today's.
+        const installed = item.questionId === undefined ? undefined : where.get(item.questionId);
+        const subtopic = resolveSubtopic(
+          exam,
+          item.domainId,
+          item.subtopicId,
+          installed?.domainId === item.domainId ? installed.subtopicId : undefined,
+        );
+        count(item.domainId, subtopic, item.isCorrect);
       }
     }
 
-    const index = content.listQuestionIndex(exam.id);
-    if (!index.ok) return fail('invalid_stored_data', index.error.message);
-    const where = new Map(index.questions.map((q) => [q.id, q] as const));
     for (const answer of facts.answers) {
       if (!inWindow(answer.day)) continue;
       const question = where.get(answer.questionId);
       if (question === undefined) continue; // A question no longer installed has no domain.
-      count(question.domainId, question.subtopicId, answer.isCorrect);
+      count(
+        question.domainId,
+        currentSubtopicOf(exam, question.domainId, question.subtopicId),
+        answer.isCorrect,
+      );
     }
 
     const of = (tally: Tally | undefined) => masteryOf(tally?.correct ?? 0, tally?.answered ?? 0);

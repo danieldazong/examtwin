@@ -197,6 +197,8 @@ export interface ProgressResult {
   readonly timeUsedMs: number;
   readonly items: readonly {
     readonly position: number;
+    /** The question answered, so a subtopic saved before PROMPT 026 can be read as today's. */
+    readonly questionId?: string;
     readonly domainId: string;
     readonly subtopicId: string;
     readonly selectedIndex: number | null;
@@ -211,7 +213,7 @@ const isCount = (value: unknown): value is number =>
 function progressItem(value: unknown): ProgressResult['items'][number] | null {
   if (typeof value !== 'object' || value === null) return null;
   const item = value as Record<string, unknown>;
-  const { position, domainId, subtopicId, selectedIndex, isCorrect } = item;
+  const { position, questionId, domainId, subtopicId, selectedIndex, isCorrect } = item;
   const valid =
     isCount(position) &&
     position > 0 &&
@@ -219,7 +221,10 @@ function progressItem(value: unknown): ProgressResult['items'][number] | null {
     typeof subtopicId === 'string' &&
     (selectedIndex === null || isCount(selectedIndex)) &&
     typeof isCorrect === 'boolean';
-  return valid ? { position, domainId, subtopicId, selectedIndex, isCorrect } : null;
+  if (!valid) return null;
+  return typeof questionId === 'string'
+    ? { position, questionId, domainId, subtopicId, selectedIndex, isCorrect }
+    : { position, domainId, subtopicId, selectedIndex, isCorrect };
 }
 
 /**

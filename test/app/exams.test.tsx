@@ -216,11 +216,13 @@ describe('Exams tab after the real Settings > Developer button (PROMPT 011 revie
     );
     await waitFor(() =>
       expect(screen.getByTestId('settings-dev-result').props.children).toBe(
-        'Loaded 90 questions, 1 form and 90 flashcards',
+        'Loaded 92 questions, 1 form and 89 flashcards',
       ),
     );
     expect(rows(app.raw, 'SELECT status, count(*) AS n FROM questions GROUP BY status')).toEqual([
       { status: 'draft', n: 90 },
+      // PTCE-ORD-D015 and D019, replaced under new ids (PROMPT 026, D43): kept for old answers.
+      { status: 'retired', n: 2 },
     ]);
     expect(rows(app.raw, 'SELECT id, number FROM exam_forms')).toEqual([
       { id: 'PTCE-DEV-1', number: 1 },

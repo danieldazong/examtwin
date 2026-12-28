@@ -132,7 +132,7 @@
     {
       "position": 26,
       "questionId": "PTCE-ORD-D006",
-      "isPretest": true
+      "isPretest": false
     },
     {
       "position": 27,
@@ -331,7 +331,7 @@
     },
     {
       "position": 66,
-      "questionId": "PTCE-ORD-D015",
+      "questionId": "PTCE-ORD-D021",
       "isPretest": true
     },
     {
@@ -421,7 +421,7 @@
     },
     {
       "position": 84,
-      "questionId": "PTCE-ORD-D019",
+      "questionId": "PTCE-ORD-D022",
       "isPretest": false
     },
     {
@@ -442,7 +442,7 @@
     {
       "position": 88,
       "questionId": "PTCE-SAF-D022",
-      "isPretest": false
+      "isPretest": true
     },
     {
       "position": 89,

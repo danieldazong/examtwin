@@ -478,6 +478,9 @@ export const appStrings = {
     provisionalNote:
       'These topics are provisional: they have not been checked against the official exam outline yet.',
     subtopicLine: (count: number) => plural(count, '1 question', `${count} questions`),
+    /** A topic of the outline with no questions on this device yet (PROMPT 026): shown, not offered. */
+    subtopicEmpty: 'No questions yet',
+    subtopicEmptyLabel: (name: string) => `${name}, no questions yet`,
     subtopicLabel: (name: string, line: string, accuracy: string | null) =>
       `${name}, ${line}${accuracy === null ? ', not practised yet' : `, accuracy ${accuracy}`}. Practise`,
     // Free daily limit
@@ -918,6 +921,8 @@ export const appStrings = {
         'This build does not include development content. Set EXPO_PUBLIC_DEV_CONTENT=1 and restart Metro with a cleared cache (npx expo start -c).',
       invalid_bundle: 'The development content in this build is not valid. Nothing was loaded.',
       invalid_content: 'The development content did not pass validation. Nothing was loaded.',
+      simulation_in_progress:
+        'A simulation in progress uses questions this content changes. Finish that simulation first. Nothing was loaded.',
       storage_error: 'The database rejected the change. Nothing was changed.',
     },
   },

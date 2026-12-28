@@ -26,7 +26,10 @@ jest.useFakeTimers();
 captureHardwareBack();
 
 const r = appStrings.report;
-const ALL_IDS = PTCE_BANK.questions.map((question) => question.id);
+/** Every question practice can offer: the 2 retired ones never are (PROMPT 026). */
+const ALL_IDS = PTCE_BANK.questions
+  .filter((question) => question.status !== 'retired')
+  .map((question) => question.id);
 const GUEST = { kind: 'guest', userId: '11111111-1111-4111-8111-111111111111' } as const;
 
 async function openApp(initialUrl: string, options: { offline?: boolean } = {}) {

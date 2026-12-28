@@ -14,7 +14,7 @@ import {
   LoadingState,
   Text,
 } from '@/components';
-import { pctTenths } from '@/engine';
+import { isCurrentSubtopic, pctTenths } from '@/engine';
 import { appStrings } from '@/strings';
 import { useTheme } from '@/theme/ThemeProvider';
 
@@ -62,7 +62,7 @@ function DomainCard({
   const theme = useTheme();
   const name = domainName(state.exam, domain.domainId);
   const percent = percentOf(domain.correct, domain.total);
-  const subtopics = state.result.subtopics.filter((t) => t.domainId === domain.domainId);
+  const subtopics = state.subtopics.filter((t) => t.domainId === domain.domainId);
   return (
     <Card testID={`subtopics-domain-${domain.domainId}`}>
       <View
@@ -165,7 +165,15 @@ export function SubtopicsScreen({
     [router],
   );
   const ready = state.kind === 'ready' ? state : null;
-  const weakestTopic = ready === null ? null : weakestSubtopicId(ready.result);
+  // Only today's subtopics can be practised, so a former one is never "weakest" (PROMPT 026).
+  const weakestTopic =
+    ready === null
+      ? null
+      : weakestSubtopicId({
+          subtopics: ready.subtopics.filter((t) =>
+            isCurrentSubtopic(ready.exam, t.domainId, t.subtopicId),
+          ),
+        });
   const practise = (
     scope: { kind: 'domain'; domainId: string } | { kind: 'subtopic'; subtopicId: string },
   ) => router.push(sessionHref({ scope, size: DEFAULT_SET_SIZE, source: 'domain' }));

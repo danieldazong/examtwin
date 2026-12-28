@@ -21,7 +21,12 @@ import type { Clock } from './repositories/shared';
  */
 
 export type DevContentErrorCode =
-  'not_development_build' | 'not_bundled' | 'invalid_bundle' | 'invalid_content' | 'storage_error';
+  | 'not_development_build'
+  | 'not_bundled'
+  | 'invalid_bundle'
+  | 'invalid_content'
+  | 'simulation_in_progress'
+  | 'storage_error';
 
 /** Why development content could not be loaded or removed. Never contains question text. */
 export class DevContentError extends Error {
@@ -84,6 +89,51 @@ const bundleSchema = z.record(
     flashcards: z.array(z.unknown()).optional(),
   }),
 );
+
+/** Just enough of a bundled form to compare it with the installed one. Full checks come later. */
+const formItemsSchema = z.object({
+  id: z.string(),
+  items: z.array(
+    z.object({ position: z.number(), questionId: z.string(), isPretest: z.boolean() }),
+  ),
+});
+
+type FormItem = z.infer<typeof formItemsSchema>['items'][number];
+
+const itemKey = (items: readonly FormItem[]) =>
+  [...items]
+    .sort((a, b) => a.position - b.position)
+    .map((i) => `${i.position}:${i.questionId}:${i.isPretest ? 1 : 0}`)
+    .join('|');
+
+/**
+ * A simulation in progress is restored against its form's installed items, so a load that changes
+ * them would leave it impossible to resume or submit (PROMPT 026). Such a load is refused: the
+ * simulation is finished first, and nothing is lost.
+ */
+function refuseIfActiveFormChanges(tx: AppDatabase, examId: string, forms: readonly unknown[]) {
+  const active = createAttemptRepository({ db: tx }).getActiveSummary(examId);
+  if (!active.ok) throw new RollBack(new DevContentError('storage_error', active.error.message));
+  const formId = active.attempt?.formId ?? null;
+  if (formId === null) return;
+  const installed = createContentRepository({
+    db: tx,
+    clock: () => 0, // never used: this instance only reads
+    getExamConfig: () => undefined,
+  }).getFormById(formId);
+  if (!installed.ok || installed.form === null) return;
+  const incoming = forms
+    .map((raw) => formItemsSchema.safeParse(raw))
+    .find((parsed) => parsed.success && parsed.data.id === formId);
+  if (incoming?.data === undefined) return;
+  if (itemKey(incoming.data.items) === itemKey(installed.form.items)) return;
+  throw new RollBack(
+    new DevContentError(
+      'simulation_in_progress',
+      `${examId}: a simulation in progress uses form "${formId}", which this content changes`,
+    ),
+  );
+}
 
 /** Carries a typed failure out of a transaction, rolling it back. */
 class RollBack extends Error {
@@ -150,6 +200,7 @@ export function createDevContentService(deps: DevContentDeps): DevContentService
         let formCount = 0;
         let flashcardCount = 0;
         for (const [examId, bank] of exams) {
+          refuseIfActiveFormChanges(tx, examId, bank.forms);
           const written = content.upsertDraftContent(examId, {
             questions: bank.questions,
             forms: bank.forms,

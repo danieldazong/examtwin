@@ -16,7 +16,13 @@ import { rows } from '../data/testDb';
 import { testClock } from '../helpers/appServices';
 import { captureHardwareBack, pressBack } from './examHelpers';
 import { openExams } from './examsFlow';
-import { SCORED_ITEMS, seedingService, seedSimulation, PTCE_QUESTIONS } from './resultsFlow';
+import {
+  PTCE_FORM,
+  PTCE_QUESTIONS,
+  SCORED_ITEMS,
+  seedingService,
+  seedSimulation,
+} from './resultsFlow';
 
 /* The results screen (PROMPT 013, step 2) and the subtopic breakdown it opens. */
 
@@ -126,10 +132,11 @@ describe('results screen (2a to 2e)', () => {
     },
   );
 
-  it('shows every domain with correct of total, a bar with its value, and the provisional label', async () => {
+  it('shows every domain with correct of total and a bar with its value; no provisional label once verified', async () => {
     const { app, id } = await appWith({ correct: 40 });
     await openResults(id);
-    expect(screen.getByTestId('results-provisional').props.accessibilityLabel).toBe(s.provisional);
+    // The PTCE outline is verified (PROMPT 026); an unverified exam: provisionalTopics.test.tsx.
+    expect(screen.queryByTestId('results-provisional')).toBeNull();
     const result = storedResult(app.raw, id);
     const weakest = weakestDomainId(result);
     for (const domain of result.domains) {
@@ -150,16 +157,14 @@ describe('results screen (2a to 2e)', () => {
     expect(screen.getAllByText(/^\d+ of \d+$/).length).toBeGreaterThanOrEqual(PTCE.domains.length);
   });
 
-  it('opens the subtopic breakdown from a domain, with the provisional label', async () => {
+  it('opens the subtopic breakdown from a domain, with no provisional label once verified', async () => {
     const { app, id } = await appWith({ correct: 40 });
     await openResults(id);
     const domain = PTCE.domains[2]!;
     await fireEvent.press(screen.getByTestId(`results-domain-${domain.id}`));
     await waitFor(() => expect(app.getPathname()).toBe(`/subtopics/${id}`));
     expect(await screen.findByTestId('subtopics-list')).toBeTruthy();
-    expect(screen.getByTestId('subtopics-provisional').props.accessibilityLabel).toContain(
-      s.provisional,
-    );
+    expect(screen.queryByTestId('subtopics-provisional')).toBeNull();
     // The tapped domain comes first, then the others in config order.
     const cards = screen.getAllByTestId(/^subtopics-domain-/).map((c) => c.props.testID);
     expect(cards).toEqual([
@@ -334,6 +339,8 @@ describe('results helpers', () => {
       'Estimated score from 20 scored questions. This is not your official Fake Exam Board score.',
     );
     expect(SCORED_ITEMS).toHaveLength(SCORED);
-    expect(PTCE_QUESTIONS.size).toBe(PTCE.totalQuestions);
+    // The bank also holds 2 retired questions in no form (PROMPT 026): the form has a full exam.
+    expect(new Set(PTCE_FORM.items.map((item) => item.questionId)).size).toBe(PTCE.totalQuestions);
+    expect([...PTCE_QUESTIONS.values()].filter((q) => q.status === 'retired')).toHaveLength(2);
   });
 });

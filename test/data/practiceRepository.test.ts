@@ -194,6 +194,7 @@ describe('content and attempt reads for practice (PROMPT 015)', () => {
       domainId: first.domain,
       subtopicId: first.subtopic,
       formIds: ['FAKE-FORM-1', 'FAKE-FORM-2'],
+      retired: false,
     });
     expect(contentRepo(db).listQuestionIndex('ptce')).toEqual({ ok: true, questions: [] });
   });
