@@ -85,9 +85,11 @@ describe('Settings > Account', () => {
     const fake = fakeAccount(GUEST);
     await openSettings(fake);
     await act(async () => fake.setState(SAVED));
+    // This fake has no connection, so the exam choice waits: no "backed up" claim (PROMPT 025).
     expect(screen.getByTestId('settings-account-state')).toHaveTextContent(
-      'Signed in as d***@gmail.com: your progress is backed up',
+      'Signed in as d***@gmail.com',
     );
+    expect(screen.getByTestId('settings-backup')).toHaveTextContent('Backup paused: no connection');
     expect(screen.queryByTestId('settings-save-progress')).toBeNull();
   });
 });
@@ -128,7 +130,9 @@ describe('Save your progress with email', () => {
     await fireEvent.press(screen.getByTestId('save-progress-verify'));
 
     expect(fake.verifyEmailCode).toHaveBeenCalledWith('Dana@gmail.com', '123456');
-    expect(await screen.findByText(st.signedIn('d***@gmail.com'))).toBeTruthy();
+    // No connection in this fake, so only the email shows, with the paused line (PROMPT 025).
+    expect(await screen.findByText(st.signedInOnly('d***@gmail.com'))).toBeTruthy();
+    expect(screen.getByTestId('settings-backup')).toHaveTextContent('Backup paused: no connection');
     expect(screen.queryByTestId('save-progress')).toBeNull();
   });
 

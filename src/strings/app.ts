@@ -734,7 +734,10 @@ export const appStrings = {
         "You're using a guest account. Add your email to keep your progress if you change or lose your phone.",
       /** A build without a backend: there is no account and nothing is backed up. */
       noBackend: 'Guest: your progress is saved on this phone only',
+      /** Only when nothing is waiting or failed (PROMPT 025). */
       signedIn: (maskedEmail: string) => `Signed in as ${maskedEmail}: your progress is backed up`,
+      /** While changes wait or failed: the backup line below says how it stands. */
+      signedInOnly: (maskedEmail: string) => `Signed in as ${maskedEmail}`,
       /** D77: the server refused the session of an email account. Nothing on the phone changed. */
       ended: {
         text: 'You were signed out. Sign in to keep backing up your progress.',

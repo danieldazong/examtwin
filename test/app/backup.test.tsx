@@ -4,6 +4,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { ServerAnswer, ServerPort } from '@/data/backend/serverPort';
 import type { BackupStatus, SyncService } from '@/data/sync/syncService';
 import { localClockTime, localTimeText, shortLocalDate } from '@/lib/dates';
+import { accountText } from '@/screens/settings/AccountStateText';
 import { BackupLine, backupText } from '@/screens/settings/BackupLine';
 import { devStrings } from '@/strings';
 
@@ -56,8 +57,12 @@ function workingPort(overrides: Partial<ServerPort> = {}): ServerPort {
   };
 }
 
-async function open(serverPort: () => Promise<ServerPort | null>, initialUrl = '/settings') {
-  const fake = fakeAccount(GUEST);
+async function open(
+  serverPort: () => Promise<ServerPort | null>,
+  initialUrl = '/settings',
+  state: Parameters<typeof fakeAccount>[0] = GUEST,
+) {
+  const fake = fakeAccount(state);
   fake.serverPort.mockImplementation(serverPort);
   // The exam chosen on an earlier run is one change waiting to be sent.
   const app = await renderApp({
@@ -178,6 +183,63 @@ describe('Settings > Account: the backup line', () => {
       'Guest: your progress is saved on this phone only',
     );
     expect(screen.queryByTestId('settings-backup')).toBeNull();
+  });
+});
+
+describe('Settings > Account: "your progress is backed up" only when it is (PROMPT 025)', () => {
+  const EMAIL = { kind: 'email', userId: USER, maskedEmail: 'd***@gmail.com' } as const;
+  const FULL = 'Signed in as d***@gmail.com: your progress is backed up';
+  const SHORT = 'Signed in as d***@gmail.com';
+  const stateText = () => screen.getByTestId('settings-account-state');
+
+  it('says it once everything was sent', async () => {
+    await open(async () => workingPort(), '/settings', EMAIL);
+    expect(await screen.findByText('Backed up just now')).toBeTruthy();
+    expect(stateText()).toHaveTextContent(FULL);
+  });
+
+  it('not while a change waits', async () => {
+    await open(() => new Promise(() => undefined), '/settings', EMAIL);
+    expect(await screen.findByText('1 change waiting to back up')).toBeTruthy();
+    expect(stateText()).toHaveTextContent(SHORT);
+  });
+
+  it('not while the backup is paused', async () => {
+    await open(async () => null, '/settings', EMAIL);
+    expect(await screen.findByText('Backup paused: no connection')).toBeTruthy();
+    expect(stateText()).toHaveTextContent(SHORT);
+  });
+
+  it('not while a change failed, and again once Try again sent it', async () => {
+    const { app, fake } = await open(async () => workingPort(), '/settings', EMAIL);
+    expect(await screen.findByText('Backed up just now')).toBeTruthy();
+    app.raw.run(
+      `UPDATE outbox SET status = 'failed', last_error = 'code_23514', failed_rounds = 1,
+         failed_version = '9.8.7', next_attempt_at = ${NOW + 60 * MINUTE}`,
+    );
+    await app.unmount();
+    await renderApp({
+      account: fake.account,
+      clock: () => NOW,
+      database: { db: app.db, raw: app.raw },
+      initialUrl: '/settings',
+    });
+    expect(await screen.findByText('Some changes could not be backed up (1)')).toBeTruthy();
+    expect(stateText()).toHaveTextContent(SHORT);
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Backed up just now')).toBeTruthy();
+    expect(stateText()).toHaveTextContent(FULL);
+  });
+
+  it('follows the status as it changes, and a guest never gets the email text', () => {
+    const at = { kind: 'backed_up', at: NOW } as const;
+    expect(accountText(EMAIL, at)).toBe(FULL);
+    expect(accountText(EMAIL, { kind: 'none' })).toBe(FULL);
+    expect(accountText(EMAIL, { kind: 'waiting', count: 2 })).toBe(SHORT);
+    expect(accountText(EMAIL, { kind: 'paused' })).toBe(SHORT);
+    expect(accountText(EMAIL, { kind: 'failed', count: 1 })).toBe(SHORT);
+    expect(accountText(GUEST, at)).toBe(GUEST_TEXT);
+    expect(accountText({ kind: 'signed_out' }, at)).toBe(GUEST_TEXT);
   });
 });
 

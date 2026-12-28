@@ -10,6 +10,7 @@ import { useTheme } from '@/theme/ThemeProvider';
 import { DevContentError } from '@/data/devContent';
 
 import { ExamDateField } from './ExamDateField';
+import { AccountStateText } from './settings/AccountStateText';
 import { BackupLine } from './settings/BackupLine';
 import { DeleteAccount } from './settings/DeleteAccount';
 import { SaveProgress } from './settings/SaveProgress';
@@ -319,17 +320,7 @@ export function SettingsScreen() {
 
           <Section title={st.account.section}>
             <Card testID="settings-account">
-              <Text variant="bodyMd" testID="settings-account-state">
-                {accountState.kind === 'email'
-                  ? st.account.signedIn(accountState.maskedEmail)
-                  : accountState.kind === 'off'
-                    ? st.account.noBackend
-                    : accountState.kind === 'session_ended'
-                      ? st.account.ended.text
-                      : accountState.kind === 'account_deleted'
-                        ? st.account.deletedNotice
-                        : st.account.guest}
-              </Text>
+              <AccountStateText state={accountState} backup={backup} />
               <BackupLine backup={backup} clock={clock} />
               {/* Without a backend in this build there is nowhere to save to. */}
               {accountState.kind === 'session_ended' ? (
