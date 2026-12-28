@@ -138,3 +138,4 @@ export {
   type PlanInput,
   type PlanItem,
 } from './todayPlan';
+export { currentSubtopicOf, isCurrentSubtopic, resolveSubtopic, subtopicNameOf } from './subtopics';

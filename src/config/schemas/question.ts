@@ -173,7 +173,12 @@ export function validateQuestionForExam(question: Question, exam: ExamConfig): Q
 
   const subtopicPool =
     domain === undefined ? exam.domains.flatMap((d) => d.subtopics) : domain.subtopics;
-  if (!subtopicPool.some((s) => s.id === question.subtopic)) {
+  // Content saved before a subtopic was split or renamed still reads: a former subtopic of its own
+  // domain is accepted here (PROMPT 026). New content may not use one unless it is retired: that is
+  // checked where content is written (the content repository).
+  const formerOk =
+    domain !== undefined && (domain.formerSubtopics ?? []).some((s) => s.id === question.subtopic);
+  if (!formerOk && !subtopicPool.some((s) => s.id === question.subtopic)) {
     const where = domain === undefined ? `exam "${exam.id}"` : `domain "${domain.id}"`;
     errors.push({
       code: 'unknown_subtopic',

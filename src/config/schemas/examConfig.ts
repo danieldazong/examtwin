@@ -15,9 +15,28 @@ const percentSchema = z
   .min(0, 'must be between 0 and 100')
   .max(100, 'must be between 0 and 100');
 
+/** A knowledge area number of the exam body's content outline, for example "1.3". */
+export const OUTLINE_AREA_PATTERN = /^[1-9][0-9]*\.[1-9][0-9]*$/;
+
 const subtopicSchema = z.strictObject({
   id: slugSchema,
   name: nonEmptyText(),
+  /** The outline knowledge area this subtopic covers (PROMPT 026). Required once blueprintVerified. */
+  outlineArea: z
+    .string()
+    .regex(OUTLINE_AREA_PATTERN, 'outlineArea must look like "1.3"')
+    .optional(),
+});
+
+/**
+ * A subtopic id this domain used before (PROMPT 026). Data saved earlier may still carry it: it is
+ * read as one of `becameOneOf`, never shown as a topic of its own when that can be avoided.
+ */
+const formerSubtopicSchema = z.strictObject({
+  id: slugSchema,
+  /** Its old name, shown only where an old result cannot be split into today's topics. */
+  name: nonEmptyText(),
+  becameOneOf: z.array(slugSchema).min(1, 'a former subtopic must name what it became'),
 });
 
 const domainSchema = z.strictObject({
@@ -25,6 +44,7 @@ const domainSchema = z.strictObject({
   name: nonEmptyText(),
   scored: positiveInt,
   subtopics: z.array(subtopicSchema).min(1, 'each domain needs at least one subtopic'),
+  formerSubtopics: z.array(formerSubtopicSchema).optional(),
 });
 
 const examConfigObjectSchema = z.strictObject({
@@ -119,12 +139,88 @@ function checkUniqueIds(config: ExamConfigShape, ctx: z.RefinementCtx): void {
   }
 }
 
+/**
+ * Outline areas (PROMPT 026): unique across the exam, one leading number per domain, and present on
+ * every subtopic once the blueprint is verified.
+ */
+function checkOutlineAreas(config: ExamConfigShape, ctx: z.RefinementCtx): void {
+  const areas: string[] = [];
+  config.domains.forEach((domain, d) => {
+    const leading = new Set<string>();
+    domain.subtopics.forEach((subtopic, s) => {
+      if (subtopic.outlineArea === undefined) {
+        if (config.blueprintVerified) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['domains', d, 'subtopics', s, 'outlineArea'],
+            message: `subtopic "${subtopic.id}" needs an outlineArea when blueprintVerified is true`,
+          });
+        }
+        return;
+      }
+      areas.push(subtopic.outlineArea);
+      leading.add(subtopic.outlineArea.split('.')[0]!);
+    });
+    if (leading.size > 1) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['domains', d, 'subtopics'],
+        message: `domain "${domain.id}" mixes outline areas of more than one outline domain`,
+      });
+    }
+  });
+  for (const duplicate of findDuplicates(areas)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['domains'],
+      message: `outline area "${duplicate}" is used by more than one subtopic`,
+    });
+  }
+}
+
+/** Former subtopic ids (PROMPT 026): never a current id, unique, and pointing at this domain's subtopics. */
+function checkFormerSubtopics(config: ExamConfigShape, ctx: z.RefinementCtx): void {
+  const current = new Set(config.domains.flatMap((d) => d.subtopics.map((s) => s.id)));
+  const former: string[] = [];
+  config.domains.forEach((domain, d) => {
+    const own = new Set(domain.subtopics.map((s) => s.id));
+    (domain.formerSubtopics ?? []).forEach((entry, f) => {
+      former.push(entry.id);
+      if (current.has(entry.id)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['domains', d, 'formerSubtopics', f, 'id'],
+          message: `former subtopic "${entry.id}" is still a subtopic`,
+        });
+      }
+      for (const target of entry.becameOneOf) {
+        if (!own.has(target)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['domains', d, 'formerSubtopics', f, 'becameOneOf'],
+            message: `former subtopic "${entry.id}" points to "${target}", which is not a subtopic of domain "${domain.id}"`,
+          });
+        }
+      }
+    });
+  });
+  for (const duplicate of findDuplicates(former)) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['domains'],
+      message: `former subtopic "${duplicate}" is listed more than once`,
+    });
+  }
+}
+
 /** Validates one exam config (D6). Cross-field rules run after every field is valid. */
 export const examConfigSchema = examConfigObjectSchema.superRefine((config, ctx) => {
   checkScoredTotal(config, ctx);
   checkReadinessBands(config, ctx);
   checkFreeSimulations(config, ctx);
   checkUniqueIds(config, ctx);
+  checkOutlineAreas(config, ctx);
+  checkFormerSubtopics(config, ctx);
 });
 
 export type ExamConfig = z.infer<typeof examConfigSchema>;

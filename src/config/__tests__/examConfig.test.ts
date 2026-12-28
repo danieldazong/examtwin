@@ -156,3 +156,84 @@ describe('examConfigSchema', () => {
     expect(problemsOf(exam)).toHaveLength(2);
   });
 });
+
+describe('outline areas (PROMPT 026)', () => {
+  it('needs an outline area on every subtopic when the blueprint is verified', () => {
+    const exam = validExam();
+    delete (exam.domains[0]!.subtopics[1] as { outlineArea?: string }).outlineArea;
+    expect(problemsOf(exam)).toEqual([
+      'domains.0.subtopics.1.outlineArea: subtopic "alpha-two" needs an outlineArea when blueprintVerified is true',
+    ]);
+  });
+
+  it('does not need one while the blueprint is not verified', () => {
+    const exam = validExam();
+    exam.blueprintVerified = false;
+    for (const domain of exam.domains)
+      for (const subtopic of domain.subtopics)
+        delete (subtopic as { outlineArea?: string }).outlineArea;
+    expect(problemsOf(exam)).toEqual([]);
+  });
+
+  it('rejects an area used twice', () => {
+    const exam = validExam();
+    exam.domains[0]!.subtopics[1]!.outlineArea = '1.1';
+    expect(problemsOf(exam)).toEqual([
+      'domains: outline area "1.1" is used by more than one subtopic',
+    ]);
+  });
+
+  it('rejects a domain mixing areas of two outline domains', () => {
+    const exam = validExam();
+    exam.domains[0]!.subtopics[1]!.outlineArea = '3.1';
+    expect(problemsOf(exam)).toEqual([
+      'domains.0.subtopics: domain "alpha" mixes outline areas of more than one outline domain',
+    ]);
+  });
+
+  it.each(['1', '1.0', '0.1', 'a.b', '1.2.3', ' 1.1'])('rejects the area "%s"', (area) => {
+    const exam = validExam();
+    exam.domains[0]!.subtopics[0]!.outlineArea = area;
+    // A malformed area may also read as another outline domain: the format message must be there.
+    expect(problemsOf(exam)).toContain(
+      'domains.0.subtopics.0.outlineArea: outlineArea must look like "1.3"',
+    );
+  });
+});
+
+describe('former subtopics (PROMPT 026)', () => {
+  const former = (id: string, becameOneOf: string[]) => ({ id, name: 'Old topic', becameOneOf });
+
+  it('accepts a former id that became subtopics of its own domain', () => {
+    const exam = validExam();
+    exam.domains[0]!.formerSubtopics = [former('alpha-old', ['alpha-one', 'alpha-two'])];
+    expect(problemsOf(exam)).toEqual([]);
+  });
+
+  it('rejects a former id that is still a subtopic', () => {
+    const exam = validExam();
+    exam.domains[0]!.formerSubtopics = [former('beta-one', ['alpha-one'])];
+    expect(problemsOf(exam)).toEqual([
+      'domains.0.formerSubtopics.0.id: former subtopic "beta-one" is still a subtopic',
+    ]);
+  });
+
+  it('rejects a former id pointing to another domain', () => {
+    const exam = validExam();
+    exam.domains[0]!.formerSubtopics = [former('alpha-old', ['beta-one'])];
+    expect(problemsOf(exam)).toEqual([
+      'domains.0.formerSubtopics.0.becameOneOf: former subtopic "alpha-old" points to "beta-one", which is not a subtopic of domain "alpha"',
+    ]);
+  });
+
+  it('rejects a former id listed twice, and one that became nothing', () => {
+    const exam = validExam();
+    exam.domains[0]!.formerSubtopics = [former('old', ['alpha-one'])];
+    exam.domains[1]!.formerSubtopics = [former('old', ['beta-one'])];
+    expect(problemsOf(exam)).toEqual(['domains: former subtopic "old" is listed more than once']);
+    exam.domains[1]!.formerSubtopics = [former('old-two', [])];
+    expect(problemsOf(exam)).toEqual([
+      expect.stringMatching(/^domains\.1\.formerSubtopics\.0\.becameOneOf: /),
+    ]);
+  });
+});

@@ -29,8 +29,8 @@ export const fakeExamConfig = {
       name: 'Alpha',
       scored: 12,
       subtopics: [
-        { id: 'alpha-one', name: 'Alpha one' },
-        { id: 'alpha-two', name: 'Alpha two' },
+        { id: 'alpha-one', name: 'Alpha one', outlineArea: '1.1' },
+        { id: 'alpha-two', name: 'Alpha two', outlineArea: '1.2' },
       ],
     },
     {
@@ -38,8 +38,8 @@ export const fakeExamConfig = {
       name: 'Beta',
       scored: 8,
       subtopics: [
-        { id: 'beta-one', name: 'Beta one' },
-        { id: 'beta-two', name: 'Beta two' },
+        { id: 'beta-one', name: 'Beta one', outlineArea: '2.1' },
+        { id: 'beta-two', name: 'Beta two', outlineArea: '2.2' },
       ],
     },
   ],

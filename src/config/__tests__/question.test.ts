@@ -289,6 +289,41 @@ describe('validateQuestionForExam', () => {
     expect(result.errors.map((e) => e.code)).toEqual(['unknown_subtopic']);
   });
 
+  describe('a former subtopic (PROMPT 026)', () => {
+    const withFormer = {
+      ...fakeExamConfig,
+      domains: fakeExamConfig.domains.map((d) =>
+        d.id === 'alpha'
+          ? {
+              ...d,
+              formerSubtopics: [{ id: 'alpha-old', name: 'Old', becameOneOf: ['alpha-one'] }],
+            }
+          : d,
+      ),
+    };
+
+    it('reads a question saved under a former subtopic of its own domain, whatever its status', () => {
+      for (const status of ['draft', 'reviewed', 'live', 'retired'] as const) {
+        const q = { ...validQuestion(), subtopic: 'alpha-old', status };
+        expect(validateQuestionForExam(q, withFormer).ok).toBe(true);
+      }
+    });
+
+    it('still reports a former subtopic of another domain', () => {
+      const q = { ...validQuestion(), domain: 'beta', subtopic: 'alpha-old' };
+      expect(validateQuestionForExam(q, withFormer).errors.map((e) => e.code)).toEqual([
+        'unknown_subtopic',
+      ]);
+    });
+
+    it('reports it when the config has no former subtopics', () => {
+      const q = { ...validQuestion(), subtopic: 'alpha-old' };
+      expect(validateQuestionForExam(q, fakeExamConfig).errors.map((e) => e.code)).toEqual([
+        'unknown_subtopic',
+      ]);
+    });
+  });
+
   it('reports the wrong number of options', () => {
     const result = validateQuestionForExam(
       { ...validQuestion(), options: ['Option A', 'Option B', 'Option C'] },
