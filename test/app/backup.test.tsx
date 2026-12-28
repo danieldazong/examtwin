@@ -4,7 +4,7 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { ServerAnswer, ServerPort } from '@/data/backend/serverPort';
 import type { BackupStatus, SyncService } from '@/data/sync/syncService';
 import { localClockTime, localTimeText, shortLocalDate } from '@/lib/dates';
-import { accountText } from '@/screens/settings/AccountStateText';
+import { AccountStateText, accountText } from '@/screens/settings/AccountStateText';
 import { BackupLine, backupText } from '@/screens/settings/BackupLine';
 import { devStrings } from '@/strings';
 
@@ -231,10 +231,37 @@ describe('Settings > Account: "your progress is backed up" only when it is (PROM
     expect(stateText()).toHaveTextContent(FULL);
   });
 
+  it('claims nothing while there is nothing to say yet, and says it once a send succeeded', async () => {
+    let status: BackupStatus = { kind: 'none' };
+    const listeners = new Set<() => void>();
+    const backup = {
+      getStatus: () => status,
+      subscribe(listener: () => void) {
+        listeners.add(listener);
+        return () => {
+          listeners.delete(listener);
+        };
+      },
+    } as unknown as SyncService; // Only these two members are read by the component.
+    await renderWithTheme(<AccountStateText state={EMAIL} backup={backup} />);
+    expect(stateText()).toHaveTextContent(SHORT);
+    await act(async () => {
+      status = { kind: 'backed_up', at: NOW };
+      for (const listener of listeners) listener();
+    });
+    expect(stateText()).toHaveTextContent(FULL);
+    await act(async () => {
+      status = { kind: 'none' };
+      for (const listener of listeners) listener();
+    });
+    expect(stateText()).toHaveTextContent(SHORT);
+  });
+
   it('follows the status as it changes, and a guest never gets the email text', () => {
     const at = { kind: 'backed_up', at: NOW } as const;
     expect(accountText(EMAIL, at)).toBe(FULL);
-    expect(accountText(EMAIL, { kind: 'none' })).toBe(FULL);
+    // Nothing to say yet: the app does not know, so it claims nothing (PROMPT 025.1).
+    expect(accountText(EMAIL, { kind: 'none' })).toBe(SHORT);
     expect(accountText(EMAIL, { kind: 'waiting', count: 2 })).toBe(SHORT);
     expect(accountText(EMAIL, { kind: 'paused' })).toBe(SHORT);
     expect(accountText(EMAIL, { kind: 'failed', count: 1 })).toBe(SHORT);

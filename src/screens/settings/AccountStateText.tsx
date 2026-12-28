@@ -8,11 +8,13 @@ import { appStrings } from '@/strings';
 const st = appStrings.settings.account;
 
 /**
- * "Your progress is backed up" is said only when nothing is waiting or failed (PROMPT 025). While
- * changes wait, are paused or failed, the backup line below says so instead.
+ * "Your progress is backed up" is said only when the app knows it: a send succeeded and nothing is
+ * waiting or failed (PROMPT 025, 025.1). While changes wait, are paused or failed, the backup line
+ * below says so. With nothing to say yet (nothing sent since this phone signed in, or the database
+ * could not be read) nothing is claimed.
  */
 export function isBackedUp(status: BackupStatus): boolean {
-  return status.kind === 'backed_up' || status.kind === 'none';
+  return status.kind === 'backed_up';
 }
 
 /** The account's first line in Settings > Account. */
