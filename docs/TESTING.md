@@ -1282,6 +1282,21 @@ own message: yes"; (f) 200. If (f) is not 200, delete the printed user in Authen
   total check (1) or the correct check (1) (after new tests: the first run was not caught). Logs:
   `.logs/mutation-026-*.log`.
 
+### Short names, the Practice heading and unscored questions (PROMPT 026.1)
+
+| Test file                            | What it proves                                                                                                                                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/config/shippedConfigs.test.ts` | Each subtopic has the approved short name for its outline area; no short name is over 40 characters; each keeps a description (the same as its name only for 1.2 and 2.5)                       |
+| `test/app/practice.test.tsx`         | Practice shows the short names, never the descriptions. The "Practice by Domain" / "Current accuracy" row wraps and both labels can shrink                                                      |
+| `test/app/progress.test.tsx`         | Progress topics show the short names, never the descriptions                                                                                                                                    |
+| `test/app/examScreen.test.tsx`       | During a simulation an unscored question has the same parts as a scored one and no word that tells (pretest, unscored, not scored, not counted); the review grid labels both cells the same way |
+
+- Layout cannot be measured in Jest: the heading row is tested by its style (wrap and shrink), and checked on a
+  phone in the M7 check (step 5).
+- Mutation checks, each caught (tests failed): an "Unscored" word on pretest questions (1); an extra part on
+  pretest questions (1); the heading row without wrapping (1); a short name over 40 characters (2). Logs:
+  `.logs/mutation-0261-*.log`.
+
 ### Live check of a deleted user (PROMPT 023.2, the owner runs it)
 
 What the real sign-in server says about a deleted user. Only against examtwin-dev. From the ExamTwin folder:
@@ -1320,9 +1335,14 @@ PROMPT 026 (the 24 PTCE topics), in a development build with development content
 4. Open an old result: every domain's subtopics add up to the domain's score. "Prescription intake and verification" may still
    show under Order Entry (its former name). In answer review, question 84 shows its own question and answer.
 5. On a phone 320 pt wide (iPhone SE 1st gen, or Android display size largest) with the largest text: Practice
-   setup, a domain's topic list with long names (Federal Requirements > "Ordering, receiving, storing, dispensing, returning and destroying controlled substances, and their loss or theft"), and
-   the "Practice by Domain" / "Current accuracy" line. Report anything cut off or overlapping.
+   setup, a domain's topic list (Federal Requirements > "Controlled substance prescriptions"), and
+   the "Practice by Domain" / "Current accuracy" line: the two labels wrap and never overlap (PROMPT 026.1).
+   Report anything cut off or overlapping.
 6. VoiceOver or TalkBack on a "No questions yet" row: it reads the topic name, "No questions yet" and dimmed.
+7. Every topic shows its short name (for example "Doses and dosage forms", "When to call the pharmacist") on
+   Practice, Progress and the result's subtopic breakdown (PROMPT 026.1).
+8. In a simulation, go to questions 9 and 10 (10 is unscored in PTCE-DEV-1): nothing on screen or in the
+   review grid tells them apart (PROMPT 026.1).
 
 ## M6 phone check (PROMPTs 019 to 024)
 

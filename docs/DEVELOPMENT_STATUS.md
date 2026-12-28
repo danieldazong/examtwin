@@ -2,6 +2,14 @@
 
 - Current milestone: M7 Content pipeline and gated premium delivery. PROMPT 026 (the 24 PTCE topics) is the
   first M7 prompt. M6 Backend and accounts (PROMPT 019 to 024) closed on 2026-12-28.
+- PROMPT 026.1 (short names and one layout fix), on `prompt-026-ptce-topics` from 10fba55. Not merged. D83 (a), (b)
+  and (c) approved; the CI retry accepted (owner).
+  - Every screen shows the topics' short names; the longer wording stays in the config as `description`.
+  - The "Practice by Domain" / "Current accuracy" row wraps (tested by style; not verified on a phone).
+  - Recorded: content that installs by itself (PROMPT 030) waits quietly for a simulation in progress (D83); PTCB's
+    guidebook facts (D14). The app never shows which questions are unscored during a simulation (tested).
+  - Commits: the names, the heading and the unscored tests (3c2c7bb); these records. `npm run check`: exit 0,
+    2,250 tests in 125 suites (`.logs/check-0261-commit1.log`). Not verified on a phone (M7 check, steps 5, 7, 8).
 - PROMPT 026 (the 24 PTCE topics, D83), on `prompt-026-ptce-topics` from 46cbc8c (the head of
   `prompt-025-m7-plan`, not merged). Not merged. No new package, no app or server migration, nothing run against
   examtwin-dev.

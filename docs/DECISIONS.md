@@ -32,7 +32,7 @@ them; if one looks wrong, raise it and ask.
 | D72, D73     | 2026-12-21 | Approved, details included (PROMPT 022)       |
 | D81          | 2026-12-27 | Approved (owner, PROMPT 024.1); amends D70    |
 | D82          | 2026-12-28 | Approved (owner, PROMPT 024.2)                |
-| D83          | 2026-12-28 | Approved in part (owner, PROMPT 026)          |
+| D83          | 2026-12-28 | Approved (owner, PROMPT 026 and 026.1)        |
 
 ## D1. Only free content ships in the app
 
@@ -202,15 +202,23 @@ them; if one looks wrong, raise it and ask.
   area, and each stores its area number (`outlineArea`). The PTCE is now `blueprintVerified: true` for the
   domains, weights, scored counts, question count, time and the 24 areas. A test proves each area is
   covered exactly once, in its own domain (test/config/shippedConfigs.test.ts). See D83.
-- Not checked against PTCB by this flag (still provisional; listed in exams/ptce/exam.config.ts): the
-  on-screen calculator and what it may do; 4 options per question; how the 10 pretest questions are placed
-  and shown; the readiness bands; the number of simulations (free and premium); and navigation rules
-  (going back, flags, review screen).
+- PTCB's candidate guidebook, checked by the reviewer on 2026-12-28 (PROMPT 026.1): each question has four
+  answers (the config's `optionsPerQuestion: 4`); the unscored questions are not identified and are spread
+  randomly through the exam.
+  - The app never shows which questions are unscored during a simulation: the question screen and the review
+    grid show a pretest question exactly like a scored one (`test/app/examScreen.test.tsx`). The Exam Intro
+    says only the general rule, "Some questions are unscored and are not identified."
+  - Our forms are fixed (D3): each form's unscored positions are chosen when the form is built, not shuffled
+    for each sitting. The release builder (PROMPT 028) must spread them through the form, never in a block.
+    PTCE-DEV-1 has them at 10, 11, 25, 45, 47, 66, 67, 77, 81 and 88.
+- Still not checked against PTCB (provisional; listed in exams/ptce/exam.config.ts): the on-screen
+  calculator and what it may do; the readiness bands; the number of simulations (free and premium); and
+  navigation rules (going back, flags, review screen).
 
 ## D83. The 24 PTCE subtopics, and old subtopic ids on a phone
 
-- Date: 2026-12-28. Status: Approved in part (owner, PROMPT 026). Points marked "(proposed)" were chosen
-  while building and await the PROMPT 026 review.
+- Date: 2026-12-28. Status: Approved (owner, PROMPT 026; the points chosen while building, (a) to (c), approved
+  with PROMPT 026.1).
 - **Approved (owner):** the 24 subtopics and their names, one per PTCB outline area (D14). HIPAA is left out
   of the bank. Medication Guides stay only under 2.4, as part of a REMS. Practice setup may list all the
   topics. Each subtopic stores its outline area number.
@@ -228,15 +236,21 @@ them; if one looks wrong, raise it and ask.
   question's subtopic as installed now (same domain), or, in a result, question by question only when
   today's form matches the stored totals exactly. Otherwise the answer counts for its domain only (Progress)
   or the tally keeps its former name (Results). No answer is lost or counted twice.
-- **(proposed) Reading accepts a former subtopic.** A question installed before the change still reads, so a
+- **(a) Reading accepts a former subtopic.** A question installed before the change still reads, so a
   phone that has not loaded the content again can resume, start and submit simulations. Writing content is
   stricter: only a retired question may keep a former subtopic.
-- **(proposed) A simulation in progress blocks a content load that changes its form.** Loading development
+- **(b) A simulation in progress blocks a content load that changes its form.** Loading development
   content is refused, with nothing written, when a simulation in progress uses a form whose items the load
   would change ("Finish that simulation first"). Loading the same content again is still allowed.
-- **(proposed) A topic with no questions yet** stays listed (owner: practice setup may list all topics), says
+  - For content that installs by itself (PROMPT 030, owner, PROMPT 026.1): it waits quietly until the
+    simulation is finished, then installs. It never shows an error, and never blocks or interrupts the
+    simulation. Only the developer's manual load says "Finish that simulation first".
+- **(c) A topic with no questions yet** stays listed (owner: practice setup may list all topics), says
   "No questions yet", shows no score or arrow, and cannot be pressed. A direct link to it opens the empty
   state; a practice set of 0 questions is never started.
+- **Short names (PROMPT 026.1, owner):** every screen shows the subtopic's short name (`name`, at most 40
+  characters, tested). The longer wording approved in PROMPT 026 is kept as `description`, for question
+  writers and reviewers, and is never shown in the app. For 1.2 and 2.5 the two are the same.
 - **Retired questions** stay installed so old answers and results show the question they answered. They are
   never offered in practice, retakes or the Question of the Day.
 

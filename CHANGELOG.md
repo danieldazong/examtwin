@@ -8,6 +8,12 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Changed (PROMPT 026.1)
+
+- Topics have short names on every screen (at most 40 characters); the longer wording is kept for writers.
+- Practice: "Practice by Domain" and "Current accuracy" wrap instead of overlapping on a narrow screen with
+  large text.
+
 ### Changed (PROMPT 026)
 
 - The PTCE has PTCB's 24 outline topics (Content Outline v1.4), each with its outline area, and is marked
