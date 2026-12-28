@@ -53,6 +53,10 @@ open nothing else.
   quote the row.
 - Requests go through the signed-in user's session and the publishable key, so Row Level Security applies.
 - Settings and Diagnostics show counts, times, rounds, event types and codes, never a payload.
+- The one exception to "no free text" (PROMPT 024.2, D82): the comment of a question report, up to 500
+  characters, which the user writes and is asked not to fill with personal information. It is sent only to
+  `question_reports`, which no user can read, and never shown in Diagnostics, logs or crash reports. A report
+  never holds the option the user chose.
 
 ## Signing in, signing out and what is downloaded (PROMPT 022, D72, D73)
 
@@ -99,6 +103,11 @@ open nothing else.
   `delete-account` (PROMPT 023, D74). A user can only add their own user id there; the server fills in the
   rest.
 - A row's `user_id` can never be changed, not even by the server key (a trigger refuses it).
+- `question_reports` (PROMPT 024.2, D82): a user may only add a report, through a column grant that leaves out
+  `user_id`, `created_at` and `resolved_at`. No read, change or delete. The server sets the owner from the
+  token and the time itself, and refuses more than 20 reports in 24 hours per user (`PT400`), under a per-user
+  lock. Only `resolved_at` can change, for the owner. A duplicate id is refused with `23505` whoever sent the
+  first one, which says only that the id exists, and only to someone who already has that random id.
 - Users read and write only their own rows. The app can read `entitlements` but never write it (D2).
 - Book challenge answers never leave the server; checking happens in an edge function with rate
   limits (5 wrong answers per hour per account, one redemption per account).
@@ -163,6 +172,10 @@ open nothing else.
 - Account deletion: one server function deletes all user rows and the auth user, completed within 30 days
   of the request. From the app since PROMPT 023; the website follows.
 - Sent outbox events, which hold copies of study data, are deleted from the phone after 30 days (D76).
+- Question reports are deleted with the account. Resolved ones are kept 12 months, then deleted (an M10 job).
+  `scripts/live-report-check.cjs` (development only, the owner runs it) works like the deletion check: the
+  publishable key only, one throwaway anonymous user that it deletes again, and only statuses and codes
+  printed.
 
 ## Development content (D18, D33)
 

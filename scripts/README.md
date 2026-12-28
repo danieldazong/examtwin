@@ -27,6 +27,22 @@ reason and the expiry every run.
 node scripts/audit-check.cjs
 ```
 
+## live-report-check.cjs
+
+Development only (PROMPT 024.2, D82). Checks the real `question_reports` table of examtwin-dev once its
+migration is applied. The owner runs it from the ExamTwin folder; nothing else runs it.
+
+```
+node scripts/live-report-check.cjs
+```
+
+It reads only the two `EXPO_PUBLIC_` settings from `.env` and refuses to go on unless the key is a
+publishable key and the URL's project ref is the one typed in. With one throwaway anonymous user it sends a
+report, sends it again, tries to read reports, tries to send one with another `user_id`, and passes the limit.
+Then it deletes that user through `delete-account`, which deletes its reports too. It prints only HTTP
+statuses, error codes and whether the limit's own message came back. The reports name a made-up exam,
+`live-check`.
+
 ## live-deletion-check.cjs
 
 Development only (PROMPT 023.2). Asks the real sign-in server of examtwin-dev what it says about a

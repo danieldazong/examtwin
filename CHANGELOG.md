@@ -8,6 +8,16 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Added (PROMPT 024.2)
+
+- "Report a problem" under a question's explanation in answer review, practice and the Question of the Day:
+  a reason, an optional comment, and Send report. Reports are backed up like any other change, at most 20 in
+  24 hours. New server table `question_reports` (migration `20261228120000_question_reports.sql`).
+
+### Fixed (PROMPT 024.2)
+
+- Progress: "Not enough data" is centred above "Avg pace per question", like the other two values.
+
 ### Added (PROMPT 024.1)
 
 - Signing in to an existing account as a guest asks "Add this phone's progress to your account?". "Add my

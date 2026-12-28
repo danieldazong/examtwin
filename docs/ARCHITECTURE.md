@@ -263,6 +263,11 @@ answeredAt }]`. Ids, positions, indexes and times only: no question text, no per
   `delete`: cardId, examId, removedAt), all version 1 with no dedupe key and no card text.
   PROMPT 021 adds `profile.update` version 1 (entity `profile`, operation `update`, dedupe key
   `profile:current`): currentExamId, examDate, revision and changedAt.
+  PROMPT 024.2 adds `question_report.add` version 1 (entity `question_report`, operation `insert`, no
+  dedupe key, D82): reportId, examId, questionId, reason, comment (or null), contentVersion and createdAt.
+  It lives only in the outbox: there is no reports table on the phone. `reportService` saves it, and the
+  sync sends it to `question_reports` with a plain insert. A limit answer makes it wait (`postpone`), and a
+  duplicate counts as sent.
 - `enqueue(event, { dedupeKey, now, id })`: if a PENDING row has the same dedupe key, its payload
   is replaced (coalescing), its revision goes up by one, earlier failures are forgotten and it
   keeps its place in the queue; otherwise a new row is inserted.

@@ -18,6 +18,7 @@
 - After each prompt, return the structured implementation report the prompt asks for.
 - Never fabricate test results, command output or completed work. Say clearly what was not verified.
 - Explain changes in plain language and how the owner can test them on a phone.
+- If the permission check blocks a command, stop: show the owner the command and the reason it gave, and wait. Never simply run it again (owner decision, 2026-12-28, from PROMPT 024.2).
 
 ## Tech stack (approved; do not change without approval)
 Expo (latest stable SDK), React Native, TypeScript strict, Expo Router (src/app), Zustand (UI/session state only), expo-sqlite + Drizzle ORM, zod, Supabase (Postgres, Auth, Storage, Edge Functions), RevenueCat, Sentry, PostHog, Jest + React Native Testing Library, Maestro, EAS Build/Submit/Update, GitHub Actions. Website: Astro on Cloudflare Pages. Package manager: npm.

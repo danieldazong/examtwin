@@ -31,6 +31,7 @@ them; if one looks wrong, raise it and ask.
 | D71          | 2026-12-21 | Approved (owner, PROMPT 022)                  |
 | D72, D73     | 2026-12-21 | Approved, details included (PROMPT 022)       |
 | D81          | 2026-12-27 | Approved (owner, PROMPT 024.1); amends D70    |
+| D82          | 2026-12-28 | Approved (owner, PROMPT 024.2)                |
 
 ## D1. Only free content ships in the app
 
@@ -1515,6 +1516,55 @@ with PASS or FAIL and the version ("SQLite 3.x.y").
   If the warning stays open longer than the access token lasts (an hour), it refreshes the token first, and
   without a connection that refresh retries for up to about 30 s of real time before it fails. Seen in a
   test with 1-second sessions; not checked on a phone.
+
+## D82. Report a problem with a question
+
+- Date: 2026-12-28. Status: Approved (owner, PROMPT 024.2: decisions 11 to 14; the part 1 design and
+  recommendations a to h, with changes A to D). PRD F7. Points marked "(detail)" were chosen while building.
+- **Where (decision 11):** the design's "⚑ Report a problem" link, under the explanation in answer review, in
+  practice after Check answer, and on the Question of the Day once answered. Never during a simulation: the
+  exam screen has no link, and a question in the simulation in progress has none anywhere.
+- **The form (decision b, new UI outside /design):** a full screen. "Report a problem"; "What's wrong with
+  this question?"; the reasons Wrong answer, Unclear, Typo, Other (decision 12), as a radio group; "Add a
+  comment (optional)", up to 500 characters with a counter; "Please don't include personal information.";
+  Send report (off until a reason is chosen) and Cancel. Wording approved (decision c).
+- **After sending:** back on the question, the link reads "Issue flagged — thank you" (the design's) until the
+  user leaves the question; with no connection it adds "It will be sent when you're back online." The same
+  question may be reported again (decision h).
+- **What is sent (decision 12):** the question, its exam, the reason, the comment and the question's version
+  (`content_version`, decision d). Never the option chosen.
+- **The limit (decisions 12 and a):** at most 20 reports in any 24 hours per user. The phone counts its own
+  first: "You've sent 20 reports in the last 24 hours. Please try again later." (change D), and Send stays off.
+  The server counts again, whatever the app says.
+  - (A) The server refuses the 21st with SQLSTATE `PT400` and the fixed message `question_report_limit`, which
+    PostgREST answers with HTTP 400. Only that code with that message is the limit. A report refused for it
+    waits 30 minutes, again and again, until the server takes it (decision g): never counted as a failure, never
+    "failed", and no other change waits for it.
+  - Anything else the server refuses is handled like any other refused change (D69).
+- **The table (`public.question_reports`):**
+  - The app may only add a report: an insert of `id, exam_id, question_id, reason, comment, content_version`.
+    It has no right to read, change or delete one.
+  - (B) Plain inserts that return no row. A report the server already has is refused with `23505`, which the
+    app takes as stored. `ON CONFLICT` would need the read right.
+  - The server sets `user_id` (from the token), `created_at` and `resolved_at`. A per-user lock stops
+    requests sent at once from passing the limit together. Only the owner resolves a report (`resolved_at`),
+    and nothing else of it can change.
+- **Accounts (decisions 13, e, f; change C):**
+  - Deleting an account deletes its reports (`on delete cascade`).
+  - Reports not yet sent move with the data to another account ("Add my progress", D81, and a lost guest,
+    D73), each with a new id: the old one may already be stored under the old guest, which is then deleted.
+    They are not among the merged rows that D81's rule A waits for.
+  - Sign out, Delete account, "Don't add it" and "Sign in and replace" clear them with the phone's other data,
+    and they are counted in the changes not backed up.
+  - A guest's reports already sent are deleted with that guest (accepted, decision e).
+- **Keeping (decision 14):** resolved reports are deleted after 12 months, by an M10 job. Until then the owner
+  reads and resolves them each week (DEPLOYMENT.md).
+- **Privacy:** the comment is the only text a user writes that is sent. It never appears in Diagnostics, logs
+  or crash reports; the phone keeps it in the outbox until sent, and sent events go after 30 days (D76).
+- (detail) Saving is a single local write, so the form shows no spinner.
+- (detail) The link's screen-reader hint: "Opens a form to report a problem with this question".
+- (detail) The limit counts every report made on this phone in the last 24 hours, sent or not.
+- (detail) Only reports not yet sent move to another account, the failed ones too; they wait again from zero.
 
 ## D81. A guest who signs in to an existing account may add this phone's progress to it
 

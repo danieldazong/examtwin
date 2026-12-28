@@ -88,6 +88,37 @@ only"). No data changes, and an app with PROMPT 021 keeps working. If the app of
 finished simulations are refused and stay on the phone. They are sent a day later, after an app update, or
 with "Try again" (D69).
 
+### To apply: 20261228120000_question_reports.sql (PROMPT 024.2, D82)
+
+NOT applied yet. Apply it to `examtwin-dev` once the **Database** job in CI is green on the branch, and
+before starting the app of `prompt-024-2-report-problem`. The project is always named:
+`--remote=<project ref>` (examtwin-dev: `dpfkchmaydisdhyvbhwa`). Before any command, `npx supabase projects
+list` shows the project; if the CLI says you are not logged in, run `npx supabase login`.
+
+1. `npx supabase db push --remote=<project ref> --dry-run`. It must list exactly
+   `20261228120000_question_reports.sql` and nothing else. If it lists anything else, or another project,
+   stop.
+2. `npx supabase db push --remote=<project ref>`, and confirm.
+3. Dashboard > Table Editor: `question_reports` is there, with RLS enabled, and no rows.
+4. `node scripts/live-report-check.cjs` (TESTING.md, "Live check of question reports").
+
+The migration only adds: a table, its grants, one policy, two functions in `private` and two triggers. An
+app before PROMPT 024.2 never uses it. If the app of PROMPT 024.2 runs before the push, a report waits with
+"Backup paused: server update pending" (D68), and so do the changes saved after it, until the push. Nothing is
+lost.
+
+Undo (examtwin-dev only, and only with the owner's approval: it is an exception to "only add", like D71).
+Every report is deleted with the table. A new migration, pushed the same way:
+
+```sql
+drop table public.question_reports;
+drop function private.check_question_report();
+drop function private.keep_question_report();
+```
+
+`test/data/serverSchema.test.ts` allows only the drop approved for D71, so that test changes with it, by the
+same approval. An app of PROMPT 024.2 then keeps its reports waiting ("server update pending"), as above.
+
 Rules:
 
 - **A migration is never edited after it is merged to `main` or applied to a hosted project**, whichever
@@ -154,6 +185,33 @@ order by requested_at;
 For each row: Dashboard > Authentication > Users, search for the `user_id`, and delete that user. Every row of
 the user goes with it, the request too. It must be done within 30 days of `requested_at`. Running the query
 again shows no row for it. Automating this is an M10 item.
+
+### Weekly: question reports (PROMPT 024.2, D82)
+
+Once a week, in Dashboard > SQL Editor. Open reports, by question, without user ids:
+
+```sql
+select question_id, exam_id, count(*) as reports,
+       string_agg(reason, ', ') as reasons,
+       string_agg(comment, ' | ') as comments,
+       string_agg(distinct content_version, ', ') as versions,
+       min(created_at) as first, max(created_at) as last
+from public.question_reports
+where resolved_at is null
+group by question_id, exam_id
+order by reports desc, last desc;
+```
+
+Fix the question in the question spreadsheet (the master source). Then mark its reports resolved:
+
+```sql
+update public.question_reports set resolved_at = now()
+where question_id = '<question id>' and resolved_at is null;
+```
+
+For one report only, use `where id = '<report id>'`. Nothing but `resolved_at` can be changed. Comments are
+written by users: they may hold personal information despite the request, so never copy them out of the
+dashboard. Resolved reports are deleted after 12 months by an M10 job; until then they stay.
 
 ## Sign-in settings of examtwin-dev (owner, dashboard)
 

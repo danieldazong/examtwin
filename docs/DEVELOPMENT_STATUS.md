@@ -1,9 +1,28 @@
 # Development status
 
-- Current milestone: M6 Backend and accounts (PROMPT 019 to 024). PROMPT 024 (keeping guest progress when
-  signing in, and Report a problem) is on `prompt-024-guest-merge`, from main at 5258f2c. Part 1 (d1d1168):
-  records and a design for review. Not merged.
-- PROMPT 024.1 (D81: add guest progress to an account), on `prompt-024-guest-merge` from d1d1168. Not merged.
+- Current milestone: M6 Backend and accounts (PROMPT 019 to 024).
+- PROMPT 024.2 (D82: Report a problem), on `prompt-024-2-report-problem` from main at 884cbe0. Not merged.
+  - Design (part 1) approved with changes A to D: the limit answer is `PT400` with a fixed message (HTTP 400),
+    and it delays no other change; plain inserts, with `23505` taken as stored; reports moved to another account
+    get new ids; the owner's limit text.
+  - Commits: the server migration and its database tests (8d2b2be); the data layer and the live check
+    (e33162b); the screens and the Progress centring fix (191f4e3); these records.
+  - Server migration `20261228120000_question_reports.sql`: NOT applied to examtwin-dev yet (DEPLOYMENT.md).
+    The database tests run only in CI. `scripts/live-report-check.cjs` is NOT VERIFIED until the owner runs it.
+    No app migration, no new package; nothing was run against examtwin-dev.
+  - Not checked on a phone yet: the steps are in TESTING.md (M6 phone check).
+- PROMPT 024.1, 024.1.1 and 024.1.2 (D81) were merged to `main` by fast-forward at 884cbe0 on 2026-12-28, on
+  the line "APPROVED TO MERGE 884cbe0". The reviewer saw the screenshot of CI run #76 on 884cbe0: green.
+  - `npm run check` on main before the push: exit 0, 2,134 tests in 118 suites (`.logs/check-main-884cbe0.log`).
+  - `prompt-024-guest-merge` is kept, locally and on origin, until the owner confirms CI on main.
+- Owner results of 2026-12-27 for PROMPT 024.1 (M6 phone check, TESTING.md): PASSED. Seen in screenshots: the
+  question, "Restored" 4 and "Added from this phone" 3, 7 rows under one user, the account's exam date, and the
+  old guest deleted. As stated by the owner: Cancel, airplane mode, the simulation answers kept, "Don't add
+  it", and the new phone.
+- The working rules now say (CLAUDE.md, owner, PROMPT 024.2): if the permission check blocks a command, stop,
+  show the owner the command and the reason, and wait; never simply run it again.
+- PROMPT 024.1 (D81: add guest progress to an account), on `prompt-024-guest-merge` from d1d1168. Merged at
+  884cbe0 (above).
   - Design decisions (owner): items 1 to 6, 9 and 15 as recommended; 7 and 10 with changes A and B; 8 is an
     M10 item (automated, tested clean-up; no manual clean-up); 11 to 14 are decided with PROMPT 024.2 (Report a
     problem).
@@ -15,7 +34,7 @@
     `sync_account`). No server change, no new package; nothing was run against examtwin-dev.
   - Choices made without a design are marked "(detail)" in D81. Not checked on a phone yet: the steps are in
     TESTING.md (M6 phone check).
-- PROMPT 024.1.1 (a guest with nothing to lose), on `prompt-024-guest-merge` from e5448f5. Not merged.
+- PROMPT 024.1.1 (a guest with nothing to lose), on `prompt-024-guest-merge` from e5448f5. Merged at 884cbe0.
   - A guest who only chose an exam saw D79's "This is a different account" while the choice waited to
     upload. Now a guest with no study rows signs in with no question and no warning; the account's exam wins
     (the guest's only if it has none), and the old guest is deleted under rules A and B. A guest never sees
@@ -43,8 +62,8 @@
   gateway answers 401 "Missing authorization header".
 - `20261222120000_answers_version.sql` is applied to examtwin-dev: the owner's dry run on 2026-12-23 said the
   remote database is up to date.
-- Small layout fix for later: in Progress, "Not enough data" above "Avg pace per question" is not centred like
-  the other two values. Not in any prompt yet.
+- The Progress layout fix ("Not enough data" above "Avg pace per question" not centred) is done in PROMPT
+  024.2.
 - PROMPT 023.5 (the dependency audit, D80), on `prompt-023-3-offline-sync` from 3840e4e, after PROMPT 023.4.
   Merged at 5258f2c (above).
   - Why: CI is RED since run #63. Runs #63 to #70 all fail at the audit step of "Typecheck, lint, format,

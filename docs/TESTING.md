@@ -1180,6 +1180,62 @@ which tests it would run.
 - Jest note: the `.sql` migrations are inlined by Babel, and Jest caches that by the importing file. After
   generating a migration twice under one name, run `npx jest --clearCache`. CI starts with no cache.
 
+### Report a problem (PROMPT 024.2, D82)
+
+| File                                                   | Covers                                                                                                                        |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| `supabase/tests/database/10_question_reports.test.sql` | Rights (no read, change or delete; only the report columns); the owner and time set by the server; field checks               |
+|                                                        | (B) a resend refused with 23505 and stored once; another user's id changes nothing; no row returned                           |
+|                                                        | (A) 20 in 24 hours, the 21st refused with PT400 and its message; a request of 25 refused whole; 23 and 25 hours ago; the lock |
+|                                                        | Only resolved_at changes, not even the server changes the rest; deleting a user deletes their reports; a guest may report     |
+| `supabase/tests/database/01_rights.test.sql`           | The new table in the list of tables, and no rights for `anon` or `authenticated` on the whole table                           |
+| `supabase/tests/database/09_account_deletion.test.sql` | A report for each user, so the test of every table linked to the user covers it                                               |
+| `test/data/questionReports.test.ts`                    | The event and the row (never the option chosen, no user id, no time); saving, the phone's limit, a question in a simulation   |
+|                                                        | Sending as this phone's user; (B) a known report taken as sent, in a request of one and of three                              |
+|                                                        | (A) over the limit: waits 30 minutes again and again, never failed, other changes not held up; only the exact message counts  |
+|                                                        | Offline; other refusals as usual; the comment never in Diagnostics; `serverAnswer` for both answers                           |
+|                                                        | (C) new ids when moved; Add my progress; rule A not held up; nothing to lose; Don't add it; a lost guest; sign out; delete    |
+| `test/data/serverSchema.test.ts`                       | The app and the migration agree: reasons, 20, 24 hours, 500 characters, PT400 and its message, the column grant               |
+| `test/app/reportProblem.test.tsx`                      | The link in practice, review and the Question of the Day after answering, never in a simulation; the form, every state        |
+|                                                        | Screen readers (radio group, labelled field, the counter not read out, alerts); no fixed heights, keyboard insets             |
+| `test/app/progress.test.tsx`                           | The three values above the line are centred (the "Not enough data" fix)                                                       |
+| `test/scripts/liveReportCheck.test.ts`                 | The live check: what it sends, what it prints, its refusals, and that it always deletes its user                              |
+
+- **The database tests run only in CI** (job **Database**): Docker is not installed on the PC. They were not run
+  before the push.
+- Changed tests: `01_rights` and `09_account_deletion` list every table, so the new table was added to them
+  (`01_rights` now plans 22 tests); nothing was taken out. Two screen tests' fake server ports
+  (`backup.test.tsx`, `signIn.test.tsx`) got the new `addReports` method. The fake server knows
+  `question_reports`, with the real table's rules.
+- Not tested in pgTAP: that `ON CONFLICT` needs the read right (B). The app does not use it any more.
+- Two requests at the same moment need two database connections, which pgTAP does not have: the test shows
+  that the lock is taken. The live check below does not test it either.
+- Mutation checks (2026-12-28), each caught by at least one test:
+  - Data: the limit answer handled as a refusal (1 failed); PT400 read as the limit whatever its message (2);
+    the wait counted as a try (1); the limit stopping the whole run (1); a duplicate not taken as sent (2); the
+    insert asking for its row back (12); a moved report keeping its id (4); waiting reports not moved (4); the
+    phone's limit taken out (1); a question in the simulation reportable (1); a user id in the row (14).
+  - Screens: the Question of the Day link before answering (1); the thank-you with no report (9); the phone's
+    limit not shown (1); the form closed on an error (1; its first run had a syntax error and is kept as
+    `-ui-error-closes-SYNTAX.log`); the reasons not radios (3); the counter read out (1); no offline line (1);
+    the Progress value not centred (1).
+  - Logs: `.logs/mutation-0242-*.log`.
+
+### Live check of question reports (PROMPT 024.2, the owner runs it)
+
+After the migration is applied to examtwin-dev (DEPLOYMENT.md). From the ExamTwin folder:
+
+```
+node scripts/live-report-check.cjs
+```
+
+Type the examtwin-dev project ref when asked. Expected, from the migration and PostgREST's rules: (a) 201;
+(b) 409 `23505`; (c) 401 or 403 `42501`; (d) 401 or 403 `42501`; (e) 201, then 400 `PT400` and "the limit's
+own message: yes"; (f) 200. If (f) is not 200, delete the printed user in Authentication > Users.
+
+- **NOT VERIFIED** until the owner runs it. In particular, HTTP 400 for `PT400` (change A) is PostgREST's rule as
+  the owner stated it; the app does not depend on the status, only on the code and the message.
+
 ### Live check of a deleted user (PROMPT 023.2, the owner runs it)
 
 What the real sign-in server says about a deleted user. Only against examtwin-dev. From the ExamTwin folder:
@@ -1299,6 +1355,10 @@ One check closes M6. Each prompt of the milestone adds its steps here.
      there is no connection and the warning stays. Turn airplane mode off and tap it again: the restore runs and
      Progress shows the new account's progress (none). In the dashboard, the new user has no answer rows.
 
+- [x] PROMPT 024.1 (D81): PASSED (owner, 2026-12-27). Seen in screenshots: the question, "Restored" 4 and
+      "Added from this phone" 3, 7 rows under one user, the account's exam date, and the old guest deleted. As
+      stated by the owner: Cancel, airplane mode, the simulation answers kept, "Don't add it", and the new
+      phone.
 - [ ] PROMPT 024.1 (D81): add a guest's progress to an account. One phone; examtwin-dev only; use the owner's
       own email (the test sender reaches no other address). No server change is needed: `delete-account` is
       already deployed. Start Metro with `npx expo start --clear` (the app gets migration 0012).
@@ -1325,6 +1385,32 @@ One check closes M6. Each prompt of the milestone adds its steps here.
   10. (PROMPT 024.1.1) Sign out. As the new guest, choose an exam and a date only, then at once sign in to the
       account: no question and no "This is a different account". Home shows the account's exam and date. In
       Authentication > Users that anonymous user is gone after a minute.
+
+- [ ] PROMPT 024.2 (D82): Report a problem. One phone; examtwin-dev only. First the server migration and the
+      live check (DEPLOYMENT.md, "To apply: 20261228120000_question_reports.sql"), then `npx expo start --clear`.
+  1. Practice: answer a question and tap Check answer. "⚑ Report a problem" shows under the explanation, centred.
+     It does not show before Check answer.
+  2. Tap it. The form shows the four reasons; Send report is off. Choose Typo: Send turns on. Type a comment of
+     a few lines: the counter counts, the keyboard does not cover the field, and Send can be scrolled to. Tap
+     outside the field: the keyboard closes.
+  3. Tap Send report. Back on the question: "Issue flagged — thank you". Tap Next question: the next one has its
+     own link.
+  4. Supabase > Table Editor > `question_reports`: one row, with the question, `typo`, the comment, a
+     `content_version`, your user id and the time. No option letter anywhere.
+  5. Turn on airplane mode, report another question: the thank-you adds "It will be sent when you're back
+     online." Settings shows a change waiting. Turn airplane mode off and return to the app: the row arrives
+     once.
+  6. Answer review of a finished simulation: the link is under the explanation of each question. During a
+     simulation there is no link anywhere.
+  7. Home: the Question of the Day shows the link only once it is answered.
+  8. With VoiceOver (iPhone) or TalkBack (Android): the link reads "Report a problem" with its hint; the reasons
+     read as radio buttons with their state; the comment field reads its label and "Up to 500 characters"; the
+     counter is not read on every key; the thank-you is read once.
+  9. Settings > Display & Brightness > Text Size (or Accessibility > Larger Text) at the largest size: the form
+     scrolls, and no text is cut off.
+  10. Progress before any simulation: "Not enough data" is centred above "Avg pace per question".
+  11. In the SQL Editor, run the weekly query (DEPLOYMENT.md): the reports of steps 3 and 5 are listed. Resolve
+      one with the update; run the query again: it is gone from the list.
 
 ## "A worker process has failed to exit gracefully" (PROMPT 020)
 
