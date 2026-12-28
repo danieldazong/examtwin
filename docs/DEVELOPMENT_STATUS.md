@@ -17,10 +17,15 @@
     (cd6b5b9); these records. `npm run check`: exit 0, 2,243 tests in 125 suites (`.logs/check-026-commit2.log`).
   - Not verified on a phone: everything (the milestone phone check, TESTING.md). Practice setup at 320 pt and
     with large text was reviewed in code only.
-  - Database CI failed once on 46cbc8c and passed on a re-run. The PROMPT 026 report lists what could fail now
-    and then. Nothing was changed.
+  - Database CI failed once on 46cbc8c (run #81, attempt 1, at "Start Supabase": port 54322 already in use)
+    and passed on attempts 2 and 3. Recorded in TESTING.md. In CI only, "Start Supabase" now stops, cleans up
+    and tries once more (d674551, owner); the database tests are never retried.
+- PROMPT 025 and 025.1 were merged to `main` by fast-forward at 46cbc8c on 2026-12-28, on the line "APPROVED TO
+  MERGE 46cbc8c". The reviewer saw the log and the green result of CI run #81 on 46cbc8c (attempts 2 and 3).
+  - `npm run check` on main before the push: exit 0, 2,192 tests in 121 suites (`.logs/check-main-46cbc8c.log`).
+  - `prompt-025-m7-plan` is kept until the owner confirms CI on main.
 - PROMPT 025 and 025.1 (close M6, plan M7, the outline facts), on `prompt-025-m7-plan` from main at d78303b.
-  Not merged.
+  Merged at 46cbc8c (above).
   - Fix: Settings > Account says "Signed in as {email}: your progress is backed up" only when the app knows it: a
     send succeeded and nothing is waiting or failed. While changes wait, are paused or failed, and while there is
     nothing to say yet (nothing sent since this phone signed in, or the database could not be read), it says only
