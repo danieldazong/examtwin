@@ -920,6 +920,14 @@ When the Database job fails, open the red step:
 
 - **Start Supabase**: usually a migration with an SQL error (the log names the file), or a failed
   download. Re-run once for a download problem.
+  - CI run #81 on 46cbc8c, attempt 1 (PROMPT 026, seen by the reviewer): "failed to bind host port
+    0.0.0.0:54322: address already in use". The database tests did not run; attempts 2 and 3 passed.
+    Likely cause: 54322 (the local database port) is inside Linux's default range for outgoing connections,
+    32768 to 60999 (`net.ipv4.ip_local_port_range`), so another connection on the runner can hold it for a
+    moment. Not confirmed: the runner's own range was not seen. The step now prints it.
+  - Since PROMPT 026 the step itself tries once more when starting fails. It shows what holds port 54322,
+    stops Supabase, removes its containers, waits 15 seconds and starts again. A second failure fails the
+    job. Only starting is retried: the lint and the database tests never are, so a failed test stays red.
 - **Lint the database functions**: a mistake inside a trigger function.
 - **Run the database tests**: lines starting with `not ok` name the failed rule.
 
