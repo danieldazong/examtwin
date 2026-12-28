@@ -1233,8 +1233,20 @@ Type the examtwin-dev project ref when asked. Expected, from the migration and P
 (b) 409 `23505`; (c) 401 or 403 `42501`; (d) 401 or 403 `42501`; (e) 201, then 400 `PT400` and "the limit's
 own message: yes"; (f) 200. If (f) is not 200, delete the printed user in Authentication > Users.
 
-- **NOT VERIFIED** until the owner runs it. In particular, HTTP 400 for `PT400` (change A) is PostgREST's rule as
-  the owner stated it; the app does not depend on the status, only on the code and the message.
+- **VERIFIED on examtwin-dev**, run by the owner on 2026-12-28, all as expected: (a) 201; (b) 409 `23505`; (c) 403
+  `42501`; (d) 403 `42501`; (e) the 21st report 400 `PT400` with its own message; (f) 200. HTTP 400 for `PT400`
+  (change A) is shown; the app still depends only on the code and the message.
+
+### "Your progress is backed up" only when it is (PROMPT 025)
+
+| Test file                   | What it proves                                                                                                                                                                                                                                                                                                                       |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `test/app/backup.test.tsx`  | An email account sees "Signed in as {email}: your progress is backed up" once everything was sent, and only "Signed in as {email}" while a change waits, while the backup is paused, and while a change failed; after Try again sends it, the full text is back. The wording for every status, and a guest never gets the email text |
+| `test/app/account.test.tsx` | The two signed-in tests now expect the short text with "Backup paused", since their fake has no connection (the owner's rule, not a weaker test)                                                                                                                                                                                     |
+
+- Mutation checks, each caught by at least one failing test (tests failed): the claim always shown (6); never
+  shown (3); shown while paused (4), while failed (2), while waiting (2); not shown when the status has nothing to
+  say yet (1). Logs: `.logs/mutation-025-*.log`.
 
 ### Live check of a deleted user (PROMPT 023.2, the owner runs it)
 
@@ -1260,6 +1272,24 @@ server's source: (a) `GET /auth/v1/user` HTTP 403 `user_not_found`, (b) refresh 
 ## M6 phone check (PROMPTs 019 to 024)
 
 One check closes M6. Each prompt of the milestone adds its steps here.
+
+**M6 closed by the owner on 2026-12-28 (PROMPT 025).** Results beyond the ticked lines below:
+
+- Seen in screenshots on 2026-12-28: the Report a problem form with the keyboard (PROMPT 024.2, step 2), no
+  report link in a simulation (024.2, step 6), "Backup paused" (021, step 4), the sign-out warning (022, step
+  11), the centred "Not enough data" (024.2, step 10), and Diagnostics > Download with 0 rows left out (022,
+  step 10).
+- Seen on 2026-12-27: "You were signed out" with the answers kept (023.1, step 3), and lowercase "delete"
+  keeping the button off (023, step 3).
+- Owner results, 2026-12-28, PROMPT 024.2: reports from practice, the Question of the Day, answer review and
+  offline all reached the server (steps 1, 3, 4, 5, 6 and 7). The live check passed (all as expected).
+- Moved to M11: "Sign in and replace" (023.4, step 5) and opening the app while offline (PROMPT 023.3; it needs
+  an installed build).
+- Moved to M10: VoiceOver or TalkBack (024.2, step 8), the largest text size (024.2, step 9), and the tab label
+  cut to "Flashcar..." with larger text.
+- No phone result is recorded for: the 12 and 24-hour switch (021, step 7), the guest with only an exam and a
+  date (024.1, step 10), the link being absent before answering (024.2, steps 1 and 7; covered by tests), and the
+  weekly query with a resolved report (024.2, step 11). The owner closed M6 without them.
 
 - [x] PROMPT 020.1: "Open Diagnostics twice (every check passes both times), then answer a practice
       question, close and reopen the app, and confirm the answer was saved." PASSED (owner, 2026-12-21).

@@ -75,9 +75,12 @@ M7 content notes (owner, PROMPT 016 review):
 | 024    | Merging guest progress (D70), Report a problem, M6 phone check                       |
 
 PROMPT 019 (662aa20), PROMPT 020 (a7c726a), PROMPT 020.1 (4c97261), PROMPT 021 with 021.1 (2b0ac34) and
-PROMPT 022 (d4a0e0e) are merged. PROMPT 023 (Edge Functions, account deletion) is waiting for review. Its merge
-waits for the owner's restore test of PROMPT 022. The merge of guest progress (PROMPT 024) will be the second
-Edge Function.
+PROMPT 022 (d4a0e0e) are merged. PROMPT 023 with 023.1 and 023.2 (9dac247), 023.3 to 023.5 (5258f2c), 024.1
+with 024.1.1 and 024.1.2 (884cbe0) and 024.2 (d78303b) are merged. Adding guest progress (D81) needed no second
+Edge Function: the old guest is deleted with `delete-account`.
+
+M6 is complete: the owner closed it on 2026-12-28, after the M6 phone check (TESTING.md). The steps not done on
+the phone moved to M10 and M11 (below).
 
 Sign in with Apple and Google are in M8 (A13). Resend replaces the default auth emails now, not in M11
 (A14, changed on 2026-12-21). M11 needs a real email domain and sender: today's sender reaches only the
@@ -104,6 +107,10 @@ M10 (owner decision, 2026-12-17); M4 closes with a full-journey Jest test.
   more than 12 months ago.
 - M10 (PROMPT 023): finish unfinished account deletions automatically (today the owner checks weekly,
   DEPLOYMENT.md), and move the functions to the new secret keys before `service_role` is retired in 2027.
+- M10 (owner, PROMPT 025, from the M6 phone check): VoiceOver or TalkBack, and the largest text size, on the
+  Report a problem form and link; the tab label cut to "Flashcar..." with larger text.
+- M11 (owner, PROMPT 025, from the M6 phone check): "Sign in and replace" on a phone (D79), and opening the app
+  while offline (PROMPT 023.3), on an installed build.
 - v1.1: average time per question (per-question timing is not recorded).
 
 Deferred to v1.1: Random Exam generator, study reminders, "Notify me", web app, tablet layouts.

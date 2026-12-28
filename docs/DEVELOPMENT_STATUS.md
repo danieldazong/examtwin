@@ -1,20 +1,51 @@
 # Development status
 
-- Current milestone: M6 Backend and accounts (PROMPT 019 to 024).
-- PROMPT 024.2 (D82: Report a problem), on `prompt-024-2-report-problem` from main at 884cbe0. Not merged.
+- Current milestone: M7 Content pipeline and gated premium delivery, planning only (PROMPT 025). M6 Backend and
+  accounts (PROMPT 019 to 024) closed on 2026-12-28.
+- PROMPT 025 (close M6, plan M7), on `prompt-025-m7-plan` from main at d78303b. Not merged.
+  - Fix: Settings > Account says "Signed in as {email}: your progress is backed up" only when nothing is waiting
+    or failed. While changes wait, are paused or failed it says only "Signed in as {email}", and the backup line
+    below says how it stands. Kept as before when the status has nothing to say yet (no backend reply, nothing
+    sent yet): see the PROMPT 025 report.
+  - The M7 plan was given in the PROMPT 025 report, for the owner's decisions. No content was written.
+- M6 closed on 2026-12-28 (owner). The M6 phone check (TESTING.md) is done, with the moves below.
+  - Seen in screenshots on 2026-12-28: the report form with the keyboard, no report link in a simulation,
+    "Backup paused", the sign-out warning, the centred "Not enough data" on Progress, and Diagnostics >
+    Download with 0 rows left out.
+  - Seen on 2026-12-27: "You were signed out" with the answers kept (PROMPT 023.1, step 3), and lowercase
+    "delete" keeping the Delete account button off (PROMPT 023, step 3).
+  - Moved to M11 (owner): "Sign in and replace" on a phone (PROMPT 023.4, step 5), and opening the app while
+    offline (PROMPT 023.3; needs an installed build, since Expo Go loads the app from Metro).
+  - Moved to M10 (owner): VoiceOver and the largest text size (PROMPT 024.2, steps 8 and 9), and the tab label
+    cut to "Flashcar..." with larger text.
+- PROMPT 024.2 was merged to `main` by fast-forward at d78303b on 2026-12-28, on the line "APPROVED TO MERGE
+  d78303b". The reviewer saw the screenshot of CI run #78 on d78303b: green.
+  - `npm run check` on main before the push: exit 0, 2,186 tests in 121 suites (`.logs/check-main-d78303b.log`).
+  - CI run #79 on main (d78303b) was green, seen by the reviewer. `prompt-024-2-report-problem` was then deleted
+    locally (`git branch -d`) and on origin.
+  - `20261228120000_question_reports.sql` was applied to examtwin-dev on 2026-12-28 (owner).
+  - Live check (`scripts/live-report-check.cjs`), run by the owner on 2026-12-28, all as expected: send 201;
+    resend 409 `23505`; read 403 `42501`; another user_id 403 `42501`; the 21st report 400 `PT400` with its
+    own message; the user deleted 200. VERIFIED.
+  - Owner phone results, 2026-12-28: reports from practice, the Question of the Day, answer review and offline
+    all reached the server. The owner sent the Question of the Day report at about 11:06. Not confirmed on the
+    phone: the link being absent before answering and during a simulation (covered by tests; the simulation was
+    later seen in a screenshot, above), VoiceOver and large text (moved to M10).
+- PROMPT 024.2 (D82: Report a problem), on `prompt-024-2-report-problem` from main at 884cbe0. Merged at d78303b
+  (above).
   - Design (part 1) approved with changes A to D: the limit answer is `PT400` with a fixed message (HTTP 400),
     and it delays no other change; plain inserts, with `23505` taken as stored; reports moved to another account
     get new ids; the owner's limit text.
   - Commits: the server migration and its database tests (8d2b2be); the data layer and the live check
     (e33162b); the screens and the Progress centring fix (191f4e3); these records.
-  - Server migration `20261228120000_question_reports.sql`: NOT applied to examtwin-dev yet (DEPLOYMENT.md).
-    The database tests run only in CI. `scripts/live-report-check.cjs` is NOT VERIFIED until the owner runs it.
-    No app migration, no new package; nothing was run against examtwin-dev.
-  - Not checked on a phone yet: the steps are in TESTING.md (M6 phone check).
+  - Server migration `20261228120000_question_reports.sql`: applied to examtwin-dev on 2026-12-28 (above).
+    The database tests run only in CI. The live check is VERIFIED (above). No app migration, no new package.
+  - Phone results: above.
 - PROMPT 024.1, 024.1.1 and 024.1.2 (D81) were merged to `main` by fast-forward at 884cbe0 on 2026-12-28, on
   the line "APPROVED TO MERGE 884cbe0". The reviewer saw the screenshot of CI run #76 on 884cbe0: green.
   - `npm run check` on main before the push: exit 0, 2,134 tests in 118 suites (`.logs/check-main-884cbe0.log`).
-  - `prompt-024-guest-merge` is kept, locally and on origin, until the owner confirms CI on main.
+  - CI run #77 on main (884cbe0) was green, seen by the reviewer. `prompt-024-guest-merge` was then deleted
+    locally (`git branch -d`) and on origin on 2026-12-28.
 - Owner results of 2026-12-27 for PROMPT 024.1 (M6 phone check, TESTING.md): PASSED. Seen in screenshots: the
   question, "Restored" 4 and "Added from this phone" 3, 7 rows under one user, the account's exam date, and the
   old guest deleted. As stated by the owner: Cancel, airplane mode, the simulation answers kept, "Don't add
@@ -134,7 +165,8 @@
   - `delete-account` was deployed by the owner on 2026-12-27 (above). No db push in this prompt.
   - Not verified on this PC: the Deno tests (CI only), the pgTAP tests (CI only), the real function and the
     real deletion (the PROMPT 023 phone steps in TESTING.md).
-- **Pending, the owner is doing these (stated 2026-12-21):** the Resend test sender. The db push of
+- **Done (owner, stated 2026-12-21; corrected in PROMPT 025):** the Resend test sender is set up and reaches only
+  the owner (A14); a real domain and sender are M11. The db push of
   `20261222120000_answers_version.sql` is done (dry run up to date, 2026-12-23). The PROMPT 022 restore test passed (owner,
   PROMPT 023.3).
 - PROMPT 022 was approved by the reviewer and merged to `main` by fast-forward at d4a0e0e on 2026-12-21, after
@@ -644,8 +676,8 @@ From the PROMPT 007 review: PROMPT 007 approved with conditions. Carried into PR
 
 From the PROMPT 008 review: PROMPT 008 approved with conditions. Carried items:
 
-- (a) M6, MANDATORY: outbox rows get a revision number, and `markSent` succeeds only if the
-  revision matches, so an unsent newer snapshot is never marked as sent.
+- (a) M6, MANDATORY, DONE in PROMPT 021 (D61; recorded in PROMPT 025): outbox rows get a revision number, and
+  `markSent` succeeds only if the revision matches, so an unsent newer snapshot is never marked as sent.
 - (b) M4, DONE in PROMPT 011: `startSimulation` auto-submits an expired active session before
   starting, and returns a running one instead of refusing.
 - (c) M10: the engine rejects a `startedAt` in the future when called directly.
