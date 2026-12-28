@@ -1,7 +1,24 @@
 # Development status
 
-- Current milestone: M7 Content pipeline and gated premium delivery, planning only (PROMPT 025). M6 Backend and
-  accounts (PROMPT 019 to 024) closed on 2026-12-28.
+- Current milestone: M7 Content pipeline and gated premium delivery. PROMPT 026 (the 24 PTCE topics) is the
+  first M7 prompt. M6 Backend and accounts (PROMPT 019 to 024) closed on 2026-12-28.
+- PROMPT 026 (the 24 PTCE topics, D83), on `prompt-026-ptce-topics` from 46cbc8c (the head of
+  `prompt-025-m7-plan`, not merged). Not merged. No new package, no app or server migration, nothing run against
+  examtwin-dev.
+  - The PTCE config has the 24 approved subtopics, each with its outline area, and `blueprintVerified: true`
+    (D14). The "Provisional topics" labels no longer show for the PTCE; they still show for an unverified exam.
+  - Development content: 31 questions and 3 REMS questions moved by hand to their areas, still drafts;
+    PTCE-ORD-D013 moved to Patient Safety 3.3; PTCE-ORD-D015 and D019 retired and replaced by new drafts
+    PTCE-ORD-D021 and D022; the HIPAA flashcard removed. Now 92 questions (90 drafts, 2 retired) and 89 cards.
+    8 subtopics have no question yet and show "No questions yet".
+  - Old data: results, Progress and practice read the old subtopic ids (D83). Tested with the real content and
+    config from 46cbc8c (`test/data/oldSubtopics.test.ts`).
+  - Commits: the config schema and subtopic helpers (abdad2a); the topics, content, old data and screens
+    (cd6b5b9); these records. `npm run check`: exit 0, 2,243 tests in 125 suites (`.logs/check-026-commit2.log`).
+  - Not verified on a phone: everything (the milestone phone check, TESTING.md). Practice setup at 320 pt and
+    with large text was reviewed in code only.
+  - Database CI failed once on 46cbc8c and passed on a re-run. The PROMPT 026 report lists what could fail now
+    and then. Nothing was changed.
 - PROMPT 025 and 025.1 (close M6, plan M7, the outline facts), on `prompt-025-m7-plan` from main at d78303b.
   Not merged.
   - Fix: Settings > Account says "Signed in as {email}: your progress is backed up" only when the app knows it: a

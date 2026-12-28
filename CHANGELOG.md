@@ -8,6 +8,16 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
+### Changed (PROMPT 026)
+
+- The PTCE has PTCB's 24 outline topics (Content Outline v1.4), each with its outline area, and is marked
+  verified: the "Provisional topics" labels are gone for the PTCE.
+- A topic with no questions yet says "No questions yet" and cannot be opened.
+- Development content: questions and flashcards moved to the new topics; two questions replaced under new ids
+  (the old ones are kept, retired, for old answers); the HIPAA flashcard removed.
+- Results, Progress and practice read answers saved under the old topics; nothing is lost.
+- Settings > Developer refuses to load development content that would change the simulation in progress.
+
 ### Fixed (PROMPT 025, 025.1)
 
 - Settings > Account says "your progress is backed up" only after a send succeeded with nothing waiting or

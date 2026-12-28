@@ -32,6 +32,7 @@ them; if one looks wrong, raise it and ask.
 | D72, D73     | 2026-12-21 | Approved, details included (PROMPT 022)       |
 | D81          | 2026-12-27 | Approved (owner, PROMPT 024.1); amends D70    |
 | D82          | 2026-12-28 | Approved (owner, PROMPT 024.2)                |
+| D83          | 2026-12-28 | Approved in part (owner, PROMPT 026)          |
 
 ## D1. Only free content ships in the app
 
@@ -197,6 +198,47 @@ them; if one looks wrong, raise it and ask.
     Patient Safety, Order Entry). The config has 13 subtopics. Areas marked * include calculation-based
     knowledge: 1.4, 1.7, 2.2, 2.4, 3.3, 3.5, 4.1, 4.2 and 4.3.
   - `blueprintVerified` stays `false` until the owner approves the subtopics mapped to the 24 areas.
+- PROMPT 026 (owner approval, 2026-12-28): the 24 subtopics and their names are approved, one per outline
+  area, and each stores its area number (`outlineArea`). The PTCE is now `blueprintVerified: true` for the
+  domains, weights, scored counts, question count, time and the 24 areas. A test proves each area is
+  covered exactly once, in its own domain (test/config/shippedConfigs.test.ts). See D83.
+- Not checked against PTCB by this flag (still provisional; listed in exams/ptce/exam.config.ts): the
+  on-screen calculator and what it may do; 4 options per question; how the 10 pretest questions are placed
+  and shown; the readiness bands; the number of simulations (free and premium); and navigation rules
+  (going back, flags, review screen).
+
+## D83. The 24 PTCE subtopics, and old subtopic ids on a phone
+
+- Date: 2026-12-28. Status: Approved in part (owner, PROMPT 026). Points marked "(proposed)" were chosen
+  while building and await the PROMPT 026 review.
+- **Approved (owner):** the 24 subtopics and their names, one per PTCB outline area (D14). HIPAA is left out
+  of the bank. Medication Guides stay only under 2.4, as part of a REMS. Practice setup may list all the
+  topics. Each subtopic stores its outline area number.
+- **Approved (owner): moved questions.** PTCE-ORD-D013 moves to 3.3 (Patient Safety, pharmacist-referral);
+  to keep the domain mix of PTCE-DEV-1, PTCE-ORD-D006 (position 26) becomes scored and PTCE-SAF-D022
+  (position 88) becomes pretest. PTCE-ORD-D015 and PTCE-ORD-D019 are retired and replaced, in the same
+  positions and roles, by new drafts with new ids (D43): PTCE-ORD-D021 (4.2 supplies, position 66, pretest)
+  and PTCE-ORD-D022 (4.4 returns, position 84, scored). The HIPAA flashcard PTCE-FC-FED-D009 is removed.
+- **Former subtopics (config):** each domain lists the ids it no longer has and which subtopics each became
+  (`formerSubtopics`): dosage-forms → doses-forms or storage; strengths-dosage → doses-forms; rx-intake →
+  calculations or lot-exp-ndc; controlled-substances and recordkeeping → cs-prescriptions or cs-handling;
+  rems → restricted-programs. A former id is never a current one and points only inside its domain.
+- **Stored results stay as stored (D42).** Results, Progress and practice read old ids through
+  src/engine/subtopics.ts: today's id; a former id with one successor becomes it; a split one uses the
+  question's subtopic as installed now (same domain), or, in a result, question by question only when
+  today's form matches the stored totals exactly. Otherwise the answer counts for its domain only (Progress)
+  or the tally keeps its former name (Results). No answer is lost or counted twice.
+- **(proposed) Reading accepts a former subtopic.** A question installed before the change still reads, so a
+  phone that has not loaded the content again can resume, start and submit simulations. Writing content is
+  stricter: only a retired question may keep a former subtopic.
+- **(proposed) A simulation in progress blocks a content load that changes its form.** Loading development
+  content is refused, with nothing written, when a simulation in progress uses a form whose items the load
+  would change ("Finish that simulation first"). Loading the same content again is still allowed.
+- **(proposed) A topic with no questions yet** stays listed (owner: practice setup may list all topics), says
+  "No questions yet", shows no score or arrow, and cannot be pressed. A direct link to it opens the empty
+  state; a practice set of 0 questions is never started.
+- **Retired questions** stay installed so old answers and results show the question they answered. They are
+  never offered in practice, retakes or the Question of the Day.
 
 ## D15. The engine takes time as an input
 
