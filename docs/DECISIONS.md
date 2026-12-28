@@ -184,6 +184,19 @@ them; if one looks wrong, raise it and ask.
 - Reason: Questions are mapped to domains and subtopics, so a wrong outline means a wrong question
   bank. The flag makes the unverified state visible in code and tests, so content cannot go live on
   an unchecked outline by accident.
+- Outline check, 2026-12-28, by the reviewer (recorded in PROMPT 025.1): PTCB's PTCE Content Outline v1.4,
+  effective 2026-01-06 (https://ptcb.org/wp-content/uploads/2025/07/PTCE-Content-Outline.pdf; its footer reads
+  "v1.4 - August 2024").
+  - Domain weights: Medications 35%, Federal Requirements 18.75%, Patient Safety and Quality Assurance 23.75%,
+    Order Entry and Processing 22.5%. The config matches: 28, 15, 19 and 18 of 80 scored questions.
+  - 40 / 26.25 / 21.25 / 12.5 (Medications, Patient Safety, Order Entry, Federal Requirements) was the previous
+    outline.
+  - PTCB also states 90 questions, 80 scored, and 110 minutes (the reviewer; the outline PDF itself gives
+    only the domains, the areas and the weights).
+  - The outline has 24 knowledge areas: 8, 6, 6 and 4, in outline order (Medications, Federal Requirements,
+    Patient Safety, Order Entry). The config has 13 subtopics. Areas marked * include calculation-based
+    knowledge: 1.4, 1.7, 2.2, 2.4, 3.3, 3.5, 4.1, 4.2 and 4.3.
+  - `blueprintVerified` stays `false` until the owner approves the subtopics mapped to the 24 areas.
 
 ## D15. The engine takes time as an input
 

@@ -54,6 +54,20 @@ users (M8); the Question of the Day streak badge (PROMPT 017, with Progress). D5
 questions in the real bank, free practice content kept apart from premium forms) is an M7 content
 plan item.
 
+## M7 Content pipeline and gated premium delivery: prompts (proposed, PROMPT 025)
+
+The outline work comes first: the content format depends on it (owner, PROMPT 025.1). The scope of each prompt
+is confirmed when it is given.
+
+| Prompt | Scope                                                                                           |
+| ------ | ----------------------------------------------------------------------------------------------- |
+| 026    | The PTCE outline: subtopics mapped to PTCB's 24 knowledge areas (v1.4), config and dev content  |
+| 027    | Content format and tooling: the spreadsheet, review fields, `import-questions`, `validate-bank` |
+| 028    | Release builder: `export-bank`, free and premium releases, D43 and D55 checks, D50 separation   |
+| 029    | Server delivery: private bucket, releases table, the access-checked signed URL (D1, D2)         |
+| 030    | App download of premium content, D43's answer review notice, the source link                    |
+| 031    | A pilot of about 20 reviewed questions end to end, and the M7 phone check                       |
+
 M7 content notes (owner, PROMPT 016 review):
 
 - D55: each content release records superseded question IDs (old ID → new ID); the app moves

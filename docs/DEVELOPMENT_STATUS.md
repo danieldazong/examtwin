@@ -2,11 +2,16 @@
 
 - Current milestone: M7 Content pipeline and gated premium delivery, planning only (PROMPT 025). M6 Backend and
   accounts (PROMPT 019 to 024) closed on 2026-12-28.
-- PROMPT 025 (close M6, plan M7), on `prompt-025-m7-plan` from main at d78303b. Not merged.
-  - Fix: Settings > Account says "Signed in as {email}: your progress is backed up" only when nothing is waiting
-    or failed. While changes wait, are paused or failed it says only "Signed in as {email}", and the backup line
-    below says how it stands. Kept as before when the status has nothing to say yet (no backend reply, nothing
-    sent yet): see the PROMPT 025 report.
+- PROMPT 025 and 025.1 (close M6, plan M7, the outline facts), on `prompt-025-m7-plan` from main at d78303b.
+  Not merged.
+  - Fix: Settings > Account says "Signed in as {email}: your progress is backed up" only when the app knows it: a
+    send succeeded and nothing is waiting or failed. While changes wait, are paused or failed, and while there is
+    nothing to say yet (nothing sent since this phone signed in, or the database could not be read), it says only
+    "Signed in as {email}" (PROMPT 025.1, owner).
+  - The PTCE outline check of 2026-12-28 is recorded under D14 (DECISIONS.md): the config's domains and
+    weights match PTCB's outline v1.4. The 24 subtopics were proposed in the PROMPT 025.1 report.
+    `blueprintVerified` stays `false` until the owner approves the subtopics.
+  - M7 order (owner, PROMPT 025.1): the outline work comes first, before the content format (ROADMAP.md).
   - The M7 plan was given in the PROMPT 025 report, for the owner's decisions. No content was written.
 - M6 closed on 2026-12-28 (owner). The M6 phone check (TESTING.md) is done, with the moves below.
   - Seen in screenshots on 2026-12-28: the report form with the keyboard, no report link in a simulation,
@@ -595,9 +600,9 @@
 - CI and EAS must use Node 26 (see `.nvmrc`). CI already does.
 - `supabase/functions` must be excluded from `tsconfig.json` in M6.
 - Placeholder icons and the unused `expo-status-bar` dependency are to be handled in M3.
-- PTCE subtopics are provisional (taken from the designs) and the domain scored counts are
-  unconfirmed; `blueprintVerified` is `false` (D14). Check both against PTCB's official 2026 PTCE
-  Content Outline before any content goes live.
+- PTCE subtopics are provisional (taken from the designs); `blueprintVerified` is `false` (D14). The domain
+  weights and scored counts were checked against PTCB's outline v1.4 on 2026-12-28 and match (D14). The
+  subtopics wait for the 24-area mapping (first M7 prompt).
 - `supportEmail` in the Pharmacy field config (`support@examtwin.com`) is a placeholder until the
   domain is confirmed.
 - The development questions in `exams/ptce/dev/` are AI-drafted and have not been checked by a

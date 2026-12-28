@@ -8,10 +8,10 @@ All notable changes to this project are recorded here. The format follows
 M5 Study features is complete (PROMPT 018 merged at 328787a; the owner's M5 phone check passed on
 2026-12-18).
 
-### Fixed (PROMPT 025)
+### Fixed (PROMPT 025, 025.1)
 
-- Settings > Account no longer says "your progress is backed up" while changes are waiting, paused or failed.
-  It shows "Signed in as {email}", with the backup line below.
+- Settings > Account says "your progress is backed up" only after a send succeeded with nothing waiting or
+  failed. Otherwise it shows "Signed in as {email}", with the backup line below.
 
 M6 Backend and accounts is complete (PROMPT 024.2 merged at d78303b; the owner closed M6 on 2026-12-28).
 

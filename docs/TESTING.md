@@ -1239,14 +1239,16 @@ own message: yes"; (f) 200. If (f) is not 200, delete the printed user in Authen
 
 ### "Your progress is backed up" only when it is (PROMPT 025)
 
-| Test file                   | What it proves                                                                                                                                                                                                                                                                                                                       |
-| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `test/app/backup.test.tsx`  | An email account sees "Signed in as {email}: your progress is backed up" once everything was sent, and only "Signed in as {email}" while a change waits, while the backup is paused, and while a change failed; after Try again sends it, the full text is back. The wording for every status, and a guest never gets the email text |
-| `test/app/account.test.tsx` | The two signed-in tests now expect the short text with "Backup paused", since their fake has no connection (the owner's rule, not a weaker test)                                                                                                                                                                                     |
+| Test file                   | What it proves                                                                                                                                                                                                                                                                                                                                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `test/app/backup.test.tsx`  | An email account sees "Signed in as {email}: your progress is backed up" once everything was sent, and only "Signed in as {email}" while a change waits, while the backup is paused, while a change failed, and while there is nothing to say yet (PROMPT 025.1); after Try again sends it, the full text is back. The wording for every status, and a guest never gets the email text |
+| `test/app/account.test.tsx` | The two signed-in tests now expect the short text with "Backup paused", since their fake has no connection (the owner's rule, not a weaker test)                                                                                                                                                                                                                                       |
 
 - Mutation checks, each caught by at least one failing test (tests failed): the claim always shown (6); never
-  shown (3); shown while paused (4), while failed (2), while waiting (2); not shown when the status has nothing to
-  say yet (1). Logs: `.logs/mutation-025-*.log`.
+  shown (3); shown while paused (4), while failed (2), while waiting (2). Logs: `.logs/mutation-025-*.log`.
+- PROMPT 025.1: shown when there is nothing to say yet (2); always shown (7); never shown (4). Logs:
+  `.logs/mutation-0251-*.log`. (PROMPT 025's "not shown when there is nothing to say yet" mutation is now the
+  intended behaviour.)
 
 ### Live check of a deleted user (PROMPT 023.2, the owner runs it)
 

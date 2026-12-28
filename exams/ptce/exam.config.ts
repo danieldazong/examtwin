@@ -2,9 +2,10 @@
  * PTCE exam config (PRD section 2).
  *
  * PROVISIONAL SUBTOPICS: the subtopic lists below come from the approved designs, not from PTCB.
- * They must be checked against PTCB's official 2026 PTCE Content Outline before any content goes
- * live. The domain scored counts are also unconfirmed (PRD section 2, open question).
- * blueprintVerified MUST stay false until that check is done and approved by the owner.
+ * They must be mapped to the 24 knowledge areas of PTCB's PTCE Content Outline v1.4 (effective
+ * 2026-01-06) before any content goes live. The domain weights and scored counts were checked
+ * against that outline on 2026-12-28 and match (D14).
+ * blueprintVerified MUST stay false until the subtopics are approved by the owner.
  */
 import type { ExamConfig } from '@/config/schemas/examConfig';
 
